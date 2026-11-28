@@ -579,7 +579,9 @@ inline long nint(__float128 a) {
     return i;
 }
 static inline __float128 cabs1(const std::complex<__float128> &z) { return fabsq(z.real()) + fabsq(z.imag()); }
-inline __float128 pi(__float128 dummy) { return M_PIq; }
+// pi rounded to binary128, written as an exact sum of three doubles: no literal suffix (Q/F128) and no
+// libquadmath/glibc macro, so it also compiles with strict -std=c++17 (old glibc defines M_PIf128 with q).
+inline __float128 pi(__float128 /*dummy*/) { return ((__float128)0x1.921fb54442d18p+1 + (__float128)0x1.1a62633145c07p-53) + (__float128)(-0x1p-108); }
 
 #elif MPLAPACK_BINARY128_MATH == MPLAPACK_BINARY128_MATH_F128
 // Request IEC 60559 / TS 18661 (C23) extended floating and math/complex prototypes from glibc.
@@ -721,7 +723,9 @@ inline mplapackint nint(_Float128 a) {
 }
 
 static inline _Float128 cabs1(const std::complex<_Float128> &z) { return fabsf128(z.real()) + fabsf128(z.imag()); }
-inline _Float128 pi(_Float128 dummy) { return M_PIf128; }
+// pi rounded to binary128, written as an exact sum of three doubles: no literal suffix (Q/F128) and no
+// libquadmath/glibc macro, so it also compiles with strict -std=c++17 (old glibc defines M_PIf128 with q).
+inline _Float128 pi(_Float128 /*dummy*/) { return ((_Float128)0x1.921fb54442d18p+1 + (_Float128)0x1.1a62633145c07p-53) + (_Float128)(-0x1p-108); }
 
 #elif MPLAPACK_BINARY128_MATH == MPLAPACK_BINARY128_MATH_LDBL
 #include <cmath>
