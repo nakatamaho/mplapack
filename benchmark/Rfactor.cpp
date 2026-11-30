@@ -1,4 +1,4 @@
-// Reproducible factorization timings; intentionally separate from the legacy
+// Reproducible factorization and eigensolver timings; separate from the legacy
 // drivers and their benchmark/results output contracts.
 #include <mpblas.h>
 #include <mplapack.h>
@@ -109,6 +109,141 @@ INVERSE(REAL,R)
 INVERSE(COMPLEX,C)
 #undef INVERSE
 #undef INVERSE_ENTRY
+
+int repeat_count(INTEGER n, int requested_repeats) {
+    return requested_repeats>0?requested_repeats:(n<=2000?3:1);
+}
+
+REAL real_part(const REAL &x) { return x; }
+REAL real_part(const COMPLEX &x) { return x.real(); }
+
+REAL frobenius(const char *uplo, INTEGER n, REAL *a) {
+    return Rlansy("F",uplo,n,a,n,nullptr);
+}
+REAL frobenius(const char *uplo, INTEGER n, COMPLEX *a) {
+    return Clanhe("F",uplo,n,a,n,nullptr);
+}
+
+// Use the linked library's public driver, including in CUDA builds.
+void eigen(const char *jobz, const char *uplo, INTEGER n, REAL *a, REAL *w,
+           REAL *work, INTEGER lwork, REAL *, INTEGER &info) {
+    Rsyev(jobz,uplo,n,a,n,w,work,lwork,info);
+}
+void eigen(const char *jobz, const char *uplo, INTEGER n, COMPLEX *a, REAL *w,
+           COMPLEX *work, INTEGER lwork, REAL *rwork, INTEGER &info) {
+    Cheev(jobz,uplo,n,a,n,w,work,lwork,rwork,info);
+}
+
+REAL eigen_magnitude(const REAL &x) { return x<REAL(0)?REAL(-x):x; }
+REAL eigen_magnitude(const COMPLEX &x) { return abs(x); }
+
+template<class T> void check_eigenvectors(const char *name, INTEGER n, const std::vector<T> &a,
+                                          const std::vector<T> &g, const std::vector<REAL> &w,
+                                          const REAL &anorm, const REAL &roundoff) {
+    const INTEGER count=std::min(n,INTEGER(8));
+    const REAL residual_limit=roundoff*anorm;
+    const size_t stride=n;
+    const T *sample[8];
+    std::vector<T> residual(n);
+    for (INTEGER s=0;s<count;++s) {
+        const INTEGER col=count==1?0:s*(n-1)/(count-1);
+        const T *v=g.data()+col*stride;
+        sample[s]=v;
+        const T minus_lambda(REAL(-w[col]));
+        for (INTEGER i=0;i<n;++i) residual[i]=minus_lambda*v[i];
+        // Both triangles of A are available; traverse each column contiguously.
+        for (INTEGER j=0;j<n;++j)
+            for (INTEGER i=0;i<n;++i) residual[i]+=a[i+j*stride]*v[j];
+        for (const T &x:residual) {
+            const REAL magnitude=eigen_magnitude(x);
+            if (!(magnitude<=residual_limit))
+                throw std::runtime_error(std::string(name)+" eigenvector residual too large at column "+std::to_string(col));
+        }
+        for (INTEGER t=0;t<=s;++t) {
+            T dot(0);
+            for (INTEGER i=0;i<n;++i) dot+=adjoint(sample[t][i])*v[i];
+            if (t==s) dot-=T(1);
+            const REAL error=eigen_magnitude(dot);
+            if (!(error<=roundoff))
+                throw std::runtime_error(std::string(name)+(t==s?" eigenvector is not normalized at column ":
+                                                          " sampled eigenvectors are not orthogonal at column ")+
+                                         std::to_string(col));
+        }
+    }
+}
+
+template<class T> void run_eigen(INTEGER n, bool complex, bool upper, const char *jobz,
+                                 int requested_repeats, int warmups) {
+    const char *uplo=upper?"U":"L";
+    const char *name=complex?"Cheev":"Rsyev";
+    std::mt19937 rng(20261101);
+    std::vector<T> a(size_t(n)*n), g(a.size());
+    REAL trace=0;
+    for (INTEGER j=0;j<n;++j) {
+        REAL diagonal=scalar<REAL>(rng);
+        a[j+j*n]=T(diagonal);
+        trace+=real_part(a[j+j*n]);
+        for (INTEGER i=0;i<j;++i) {
+            T x=scalar<T>(rng);
+            a[i+j*n]=x;
+            a[j+i*n]=adjoint(x);
+        }
+    }
+    // Allow a modest constant for roundoff in the solver and the checks.
+    const REAL roundoff=REAL(16*n)*Rlamch("E");
+    const REAL anorm=frobenius(uplo,n,a.data());
+    std::vector<REAL> w(n), rwork(complex?3*n-2:0);
+    INTEGER info=-1;
+    T query;
+    eigen(jobz,uplo,n,g.data(),w.data(),&query,-1,rwork.data(),info);
+    if (info) throw std::runtime_error(std::string(name)+" workspace query info="+std::to_string(info));
+    const INTEGER lwork=castINTEGER(real_part(query));
+    std::vector<T> work(lwork);
+
+    const int repeats=repeat_count(n,requested_repeats);
+    double best=1e100;
+    for (int r=-warmups;r<repeats;++r) {
+        g=a;
+        info=-1;
+        auto start=std::chrono::steady_clock::now();
+        eigen(jobz,uplo,n,g.data(),w.data(),work.data(),lwork,rwork.data(),info);
+#ifdef MPLAPACK_FACTOR_CUDA
+        const cudaError_t status=cudaDeviceSynchronize();
+#endif
+        const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+#ifdef MPLAPACK_FACTOR_CUDA
+        const cudaError_t last_error=cudaGetLastError();
+        if (status!=cudaSuccess || last_error!=cudaSuccess)
+            throw std::runtime_error(std::string("CUDA runtime (timing invalid; possible CPU fallback): ")+
+                                     cudaGetErrorString(status!=cudaSuccess?status:last_error));
+#endif
+        if (info) throw std::runtime_error(std::string(name)+" info="+std::to_string(info));
+        REAL sum=0, correction=0, sum_abs=0;
+        for (INTEGER i=0;i<n;++i) {
+            if (i && !(w[i-1]<=w[i]))
+                throw std::runtime_error(std::string(name)+" eigenvalues are not ascending");
+            // Kahan summation: retain low bits lost when adding each eigenvalue.
+            const REAL y=w[i]-correction;
+            const REAL next=sum+y;
+            correction=(next-sum)-y;
+            sum=next;
+            sum_abs+=eigen_magnitude(w[i]);
+        }
+        const REAL tolerance=roundoff*std::max(anorm,sum_abs);
+        const REAL error=sum-trace;
+        if (!(error<=tolerance && error>=-tolerance))
+            throw std::runtime_error(std::string(name)+" eigenvalue sum does not match the trace");
+        if (*jobz=='V' && r==repeats-1)
+            check_eigenvectors(name,n,a,g,w,anorm,roundoff);
+        if (r>=0) best=std::min(best,seconds);
+    }
+    // Nominal real work: 4n^3/3 for eigenvalues only, 9n^3 with vectors;
+    // multiply by four for the complex driver.
+    const double flops=(*jobz=='N'?4.0/3:9.0)*double(n)*n*n*(complex?4:1);
+    std::printf("%s_%s_%s,%ld,%d,%.9g,%.9g\n",name,jobz,uplo,long(n),repeats,best,flops/best/1e9);
+    std::fflush(stdout);
+}
+
 template<class T> void run(INTEGER n, bool pot, bool complex, bool upper,INTEGER requested_rhs,bool entry,bool driver,int requested_repeats,int inverse_op,bool samples,int warmups) {
     std::mt19937 rng(20261101);
     std::vector<T> a(size_t(n)*n), g(a.size());
@@ -132,7 +267,7 @@ template<class T> void run(INTEGER n, bool pot, bool complex, bool upper,INTEGER
     const INTEGER lw=inverse_op==3?std::max(INTEGER(1),n*iMlaenv(1,inverse_names[3]," ",n,-1,-1,-1)):1;
     std::vector<T> work(lw);
     double best=1e100;
-    int repeats=requested_repeats>0?requested_repeats:(n<=2000?3:1);
+    int repeats=repeat_count(n,requested_repeats);
     for (int r=-warmups;r<repeats;++r) {
         g=a; b=original_b; INTEGER info=-1;
         auto start=std::chrono::steady_clock::now();
@@ -176,9 +311,17 @@ template<class T> void run(INTEGER n, bool pot, bool complex, bool upper,INTEGER
 int main(int argc, char **argv) {
     try {
         INTEGER limit=2048,rhs=-1; int repeats=-1,inverse_op=-1,warmups=0; bool pot=false, complex=false, upper=false,entry=false,driver=true,samples=false;
+        bool syev=false;
+        const char *jobz=nullptr;
         std::set<INTEGER> sizes;
         for (int i=1;i<argc;++i) {
             if (!std::strcmp(argv[i],"--samples")) samples=true;
+            else if (!std::strcmp(argv[i],"--syev")) syev=true;
+            else if (!std::strcmp(argv[i],"--jobz")) {
+                if (++i==argc || (std::strcmp(argv[i],"N") && std::strcmp(argv[i],"V")))
+                    throw std::runtime_error("--jobz requires N or V");
+                jobz=argv[i];
+            }
             else if (!std::strcmp(argv[i],"--trtri")) inverse_op=0;
             else if (!std::strcmp(argv[i],"--lauum")) inverse_op=1;
             else if (!std::strcmp(argv[i],"--potri")) inverse_op=2;
@@ -219,9 +362,16 @@ int main(int argc, char **argv) {
                 long n=std::stol(value,&end);
                 if (end!=value.size() || n<1 || n>100000) throw std::runtime_error("invalid size");
                 if (single) sizes.insert(n); else limit=n;
-            } else throw std::runtime_error("usage: Rfactor [--potrf | --gesv | --posv | --getrs | --potrs | --trtri | --lauum | --potri | --getri] [--nrhs N (0=n)] [--entry | --legacy] [--repeat N] [--warmup N] [--samples] [--complex] [--upper] [--max N | --n N ...]");
+            } else throw std::runtime_error("usage: Rfactor [--potrf | --gesv | --posv | --getrs | --potrs | --trtri | --lauum | --potri | --getri | --syev [--jobz N|V]] [--nrhs N (0=n)] [--entry | --legacy] [--repeat N] [--warmup N] [--samples] [--complex] [--upper] [--max N | --n N ...]\n"
+                                            "  --syev: Rsyev (Cheev with --complex), jobz V and uplo L by default.\n"
+                                            "  Nominal flops: 4n^3/3 for jobz N, 9n^3 for jobz V; 4x for complex.\n"
+                                            "  --syev cannot be combined with other routines, --nrhs, --entry, --legacy, or --samples.");
         }
+        if (!syev && jobz) throw std::runtime_error("--jobz requires --syev");
+        if (syev && (pot || rhs>=0 || inverse_op>=0 || entry || samples))
+            throw std::runtime_error("--syev cannot be combined with other routines, --nrhs, --entry, or --samples");
 #ifdef MPLAPACK_FACTOR_CUDA
+        if (syev && legacy_path) throw std::runtime_error("--syev cannot be combined with --legacy");
         const auto setup_start=std::chrono::steady_clock::now();
         int devices=0;
         if (cudaGetDeviceCount(&devices)!=cudaSuccess || !devices) return 77;
@@ -238,6 +388,13 @@ int main(int argc, char **argv) {
         REAL probe=0;
         if(mpfr_get_prec(probe.get_mpfr_t())!=precision)
             throw std::runtime_error("MPFR benchmark precision mismatch");
+        if (syev) {
+            COMPLEX complex_probe;
+            mpfr_prec_t real_precision, imag_precision;
+            mpc_get_prec2(&real_precision,&imag_precision,complex_probe.mpc_data());
+            if (real_precision!=precision || imag_precision!=precision)
+                throw std::runtime_error("MPC benchmark precision mismatch");
+        }
 #endif
         if (sizes.empty()) {
             for (INTEGER n=1;n<=limit;n*=2) sizes.insert(n);
@@ -245,7 +402,10 @@ int main(int argc, char **argv) {
         }
         std::puts(samples?"routine,n,nrhs,call,temperature,seconds":rhs<0?"routine,n,repeats,seconds,gflops":"routine,n,nrhs,repeats,seconds,gflops");
         for (INTEGER n:sizes) {
-            if (complex) run<COMPLEX>(n,pot,true,upper,rhs,entry,driver,repeats,inverse_op,samples,warmups); else run<REAL>(n,pot,false,upper,rhs,entry,driver,repeats,inverse_op,samples,warmups);
+            if (syev) {
+                if (complex) run_eigen<COMPLEX>(n,true,upper,jobz?jobz:"V",repeats,warmups);
+                else run_eigen<REAL>(n,false,upper,jobz?jobz:"V",repeats,warmups);
+            } else if (complex) run<COMPLEX>(n,pot,true,upper,rhs,entry,driver,repeats,inverse_op,samples,warmups); else run<REAL>(n,pot,false,upper,rhs,entry,driver,repeats,inverse_op,samples,warmups);
         }
     } catch (const std::exception &e) { std::fprintf(stderr,"%s\n",e.what()); return 1; }
 }

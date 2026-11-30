@@ -1,0 +1,658 @@
+2026-11-26T11:30:09 mpfr getrf_R n=512 start load=0.52 0.38 0.29 gpu_procs=0
+2026-11-26T11:30:13 mpfr getrf_R n=512 end rc=0 load=0.79 0.44 0.31 gpu_procs=0
+2026-11-26T11:30:13 mpfr getrf_R n=1024 start load=0.79 0.44 0.31 gpu_procs=0
+2026-11-26T11:30:39 mpfr getrf_R n=1024 end rc=0 load=1.82 0.71 0.41 gpu_procs=0
+2026-11-26T11:30:39 mpfr getrf_R n=2048 start load=1.82 0.71 0.41 gpu_procs=0
+2026-11-26T11:31:30 mpfr getrf_R n=2048 end rc=0 load=3.07 1.22 0.60 gpu_procs=0
+2026-11-26T11:31:30 mpfr getrf_R n=4096 start load=3.07 1.22 0.60 gpu_procs=0
+2026-11-26T11:37:56 mpfr getrf_R n=4096 end rc=0 load=4.00 3.26 1.78 gpu_procs=0
+2026-11-26T11:37:56 mpfr getrf_C n=512 start load=4.00 3.26 1.78 gpu_procs=0
+2026-11-26T11:38:13 mpfr getrf_C n=512 end rc=0 load=4.00 3.30 1.81 gpu_procs=0
+2026-11-26T11:38:13 mpfr getrf_C n=1024 start load=4.00 3.30 1.81 gpu_procs=0
+2026-11-26T11:40:20 mpfr getrf_C n=1024 end rc=0 load=3.92 3.51 2.09 gpu_procs=0
+2026-11-26T11:40:20 mpfr getrf_C n=2048 start load=3.92 3.51 2.09 gpu_procs=0
+2026-11-26T11:44:25 mpfr getrf_C n=2048 end rc=0 load=3.90 3.75 2.53 gpu_procs=0
+2026-11-26T11:44:26 mpfr getrf_C n=4096 skip (previous 241.411862s) load=3.90 3.75 2.53 gpu_procs=0
+2026-11-26T11:44:26 mpfr potrf_R_L n=512 start load=3.90 3.75 2.53 gpu_procs=0
+2026-11-26T11:44:28 mpfr potrf_R_L n=512 end rc=0 load=3.90 3.75 2.53 gpu_procs=0
+2026-11-26T11:44:28 mpfr potrf_R_L n=1024 start load=3.90 3.75 2.53 gpu_procs=0
+2026-11-26T11:44:44 mpfr potrf_R_L n=1024 end rc=0 load=3.92 3.77 2.55 gpu_procs=0
+2026-11-26T11:44:44 mpfr potrf_R_L n=2048 start load=3.92 3.77 2.55 gpu_procs=0
+2026-11-26T11:45:13 mpfr potrf_R_L n=2048 end rc=0 load=3.86 3.76 2.59 gpu_procs=0
+2026-11-26T11:45:13 mpfr potrf_R_L n=4096 start load=3.86 3.76 2.59 gpu_procs=0
+2026-11-26T11:48:51 mpfr potrf_R_L n=4096 end rc=0 load=4.00 3.86 2.88 gpu_procs=0
+2026-11-26T11:48:51 mpfr potrf_R_U n=512 start load=4.00 3.86 2.88 gpu_procs=0
+2026-11-26T11:48:53 mpfr potrf_R_U n=512 end rc=0 load=4.00 3.86 2.88 gpu_procs=0
+2026-11-26T11:48:53 mpfr potrf_R_U n=1024 start load=4.00 3.86 2.88 gpu_procs=0
+2026-11-26T11:49:07 mpfr potrf_R_U n=1024 end rc=0 load=4.00 3.87 2.90 gpu_procs=0
+2026-11-26T11:49:07 mpfr potrf_R_U n=2048 start load=4.00 3.87 2.90 gpu_procs=0
+2026-11-26T11:49:34 mpfr potrf_R_U n=2048 end rc=0 load=4.00 3.88 2.93 gpu_procs=0
+2026-11-26T11:49:34 mpfr potrf_R_U n=4096 start load=4.00 3.88 2.93 gpu_procs=0
+2026-11-26T11:52:53 mpfr potrf_R_U n=4096 end rc=0 load=3.97 3.88 3.11 gpu_procs=0
+2026-11-26T11:52:53 mpfr potrf_C_L n=512 start load=3.97 3.88 3.11 gpu_procs=0
+2026-11-26T11:53:01 mpfr potrf_C_L n=512 end rc=0 load=3.97 3.89 3.12 gpu_procs=0
+2026-11-26T11:53:01 mpfr potrf_C_L n=1024 start load=3.97 3.89 3.12 gpu_procs=0
+2026-11-26T11:54:04 mpfr potrf_C_L n=1024 end rc=0 load=3.99 3.91 3.18 gpu_procs=0
+2026-11-26T11:54:04 mpfr potrf_C_L n=2048 start load=3.99 3.91 3.18 gpu_procs=0
+2026-11-26T11:56:11 mpfr potrf_C_L n=2048 end rc=0 load=3.96 3.92 3.28 gpu_procs=0
+2026-11-26T11:56:11 mpfr potrf_C_L n=4096 start load=3.96 3.92 3.28 gpu_procs=0
+2026-11-26T12:12:39 mpfr potrf_C_L n=4096 end rc=0 load=3.83 3.97 3.77 gpu_procs=0
+2026-11-26T12:12:39 mpfr potrf_C_U n=512 start load=3.83 3.97 3.77 gpu_procs=0
+2026-11-26T12:12:48 mpfr potrf_C_U n=512 end rc=0 load=3.86 3.97 3.78 gpu_procs=0
+2026-11-26T12:12:48 mpfr potrf_C_U n=1024 start load=3.86 3.97 3.78 gpu_procs=0
+2026-11-26T12:13:53 mpfr potrf_C_U n=1024 end rc=0 load=4.01 3.99 3.80 gpu_procs=0
+2026-11-26T12:13:53 mpfr potrf_C_U n=2048 start load=4.01 3.99 3.80 gpu_procs=0
+2026-11-26T12:16:03 mpfr potrf_C_U n=2048 end rc=0 load=3.97 3.97 3.82 gpu_procs=0
+2026-11-26T12:16:03 mpfr potrf_C_U n=4096 start load=3.97 3.97 3.82 gpu_procs=0
+2026-11-26T12:32:53 mpfr potrf_C_U n=4096 end rc=0 load=3.96 3.95 3.91 gpu_procs=0
+2026-11-26T12:32:53 mpfr syev_R_N_L n=512 start load=3.96 3.95 3.91 gpu_procs=0
+2026-11-26T12:33:16 mpfr syev_R_N_L n=512 end rc=0 load=3.51 3.86 3.88 gpu_procs=0
+2026-11-26T12:33:16 mpfr syev_R_N_L n=1024 start load=3.51 3.86 3.88 gpu_procs=0
+2026-11-26T12:36:13 mpfr syev_R_N_L n=1024 end rc=0 load=3.61 3.76 3.84 gpu_procs=0
+2026-11-26T12:36:13 mpfr syev_R_N_L n=2048 start load=3.61 3.76 3.84 gpu_procs=0
+2026-11-26T12:42:05 mpfr syev_R_N_L n=2048 end rc=0 load=2.98 3.36 3.64 gpu_procs=0
+2026-11-26T12:42:05 mpfr syev_R_N_L n=4096 skip (previous 349.080712s) load=2.98 3.36 3.64 gpu_procs=0
+2026-11-26T12:42:05 mpfr syev_R_N_U n=512 start load=2.98 3.36 3.64 gpu_procs=0
+2026-11-26T12:42:28 mpfr syev_R_N_U n=512 end rc=0 load=3.13 3.35 3.63 gpu_procs=0
+2026-11-26T12:42:28 mpfr syev_R_N_U n=1024 start load=3.13 3.35 3.63 gpu_procs=0
+2026-11-26T12:45:24 mpfr syev_R_N_U n=1024 end rc=0 load=3.69 3.49 3.64 gpu_procs=0
+2026-11-26T12:45:24 mpfr syev_R_N_U n=2048 start load=3.69 3.49 3.64 gpu_procs=0
+2026-11-26T12:51:15 mpfr syev_R_N_U n=2048 end rc=0 load=3.19 3.30 3.51 gpu_procs=0
+2026-11-26T12:51:15 mpfr syev_R_N_U n=4096 skip (previous 347.826407s) load=3.19 3.30 3.51 gpu_procs=0
+2026-11-26T12:51:15 mpfr syev_R_V_L n=512 start load=3.19 3.30 3.51 gpu_procs=0
+2026-11-26T12:53:02 mpfr syev_R_V_L n=512 end rc=0 load=3.87 3.52 3.57 gpu_procs=0
+2026-11-26T12:53:02 mpfr syev_R_V_L n=1024 start load=3.87 3.52 3.57 gpu_procs=0
+2026-11-26T13:05:54 mpfr syev_R_V_L n=1024 end rc=0 load=4.14 4.01 3.84 gpu_procs=0
+2026-11-26T13:05:54 mpfr syev_R_V_L n=2048 start load=4.14 4.01 3.84 gpu_procs=0
+2026-11-26T13:29:56 mpfr syev_R_V_L n=2048 end rc=0 load=3.54 3.90 3.89 gpu_procs=0
+2026-11-26T13:29:56 mpfr syev_R_V_L n=4096 skip (previous 1434.36749s) load=3.54 3.90 3.89 gpu_procs=0
+2026-11-26T13:29:56 mpfr syev_R_V_U n=512 start load=3.54 3.90 3.89 gpu_procs=0
+2026-11-26T13:31:43 mpfr syev_R_V_U n=512 end rc=0 load=4.00 3.96 3.92 gpu_procs=0
+2026-11-26T13:31:43 mpfr syev_R_V_U n=1024 start load=4.00 3.96 3.92 gpu_procs=0
+2026-11-26T13:44:28 mpfr syev_R_V_U n=1024 end rc=0 load=4.04 3.98 3.97 gpu_procs=0
+2026-11-26T13:44:28 mpfr syev_R_V_U n=2048 start load=4.04 3.98 3.97 gpu_procs=0
+2026-11-26T14:08:34 mpfr syev_R_V_U n=2048 end rc=0 load=3.76 3.97 3.93 gpu_procs=0
+2026-11-26T14:08:34 mpfr syev_R_V_U n=4096 skip (previous 1437.72008s) load=3.76 3.97 3.93 gpu_procs=0
+2026-11-26T14:08:34 mpfr heev_C_N_L n=512 start load=3.76 3.97 3.93 gpu_procs=0
+2026-11-26T14:09:31 mpfr heev_C_N_L n=512 end rc=0 load=3.57 3.89 3.91 gpu_procs=0
+2026-11-26T14:09:31 mpfr heev_C_N_L n=1024 start load=3.57 3.89 3.91 gpu_procs=0
+2026-11-26T14:16:38 mpfr heev_C_N_L n=1024 end rc=0 load=3.35 3.59 3.77 gpu_procs=0
+2026-11-26T14:16:38 mpfr heev_C_N_L n=2048 start load=3.35 3.59 3.77 gpu_procs=0
+2026-11-26T14:30:00 mpfr heev_C_N_L n=2048 end rc=0 load=3.24 3.21 3.41 gpu_procs=0
+2026-11-26T14:30:00 mpfr heev_C_N_L n=4096 skip (previous 797.198039s) load=3.24 3.21 3.41 gpu_procs=0
+2026-11-26T14:30:00 mpfr heev_C_N_U n=512 start load=3.24 3.21 3.41 gpu_procs=0
+2026-11-26T14:31:00 mpfr heev_C_N_U n=512 end rc=0 load=3.68 3.36 3.45 gpu_procs=0
+2026-11-26T14:31:00 mpfr heev_C_N_U n=1024 start load=3.68 3.36 3.45 gpu_procs=0
+2026-11-26T14:38:28 mpfr heev_C_N_U n=1024 end rc=0 load=3.56 3.42 3.45 gpu_procs=0
+2026-11-26T14:38:28 mpfr heev_C_N_U n=2048 start load=3.56 3.42 3.45 gpu_procs=0
+2026-11-26T14:52:33 mpfr heev_C_N_U n=2048 end rc=0 load=2.93 3.15 3.28 gpu_procs=0
+2026-11-26T14:52:33 mpfr heev_C_N_U n=4096 skip (previous 839.17163s) load=2.93 3.15 3.28 gpu_procs=0
+2026-11-26T14:52:33 mpfr heev_C_V_L n=512 start load=2.93 3.15 3.28 gpu_procs=0
+2026-11-26T14:56:42 mpfr heev_C_V_L n=512 end rc=0 load=3.89 3.67 3.48 gpu_procs=0
+2026-11-26T14:56:43 mpfr heev_C_V_L n=1024 start load=3.89 3.67 3.48 gpu_procs=0
+2026-11-26T15:27:48 mpfr heev_C_V_L n=1024 end rc=0 load=3.62 3.93 3.93 gpu_procs=0
+2026-11-26T15:27:48 mpfr heev_C_V_L n=2048 skip (previous 463.874383s) load=3.62 3.93 3.93 gpu_procs=0
+2026-11-26T15:27:48 mpfr heev_C_V_U n=512 start load=3.62 3.93 3.93 gpu_procs=0
+2026-11-26T15:32:03 mpfr heev_C_V_U n=512 end rc=0 load=3.81 3.94 3.94 gpu_procs=0
+2026-11-26T15:32:03 mpfr heev_C_V_U n=1024 start load=3.81 3.94 3.94 gpu_procs=0
+2026-11-26T16:03:10 mpfr heev_C_V_U n=1024 end rc=0 load=3.98 3.94 3.92 gpu_procs=0
+2026-11-26T16:03:10 mpfr heev_C_V_U n=2048 skip (previous 463.576765s) load=3.98 3.94 3.92 gpu_procs=0
+2026-11-26T16:03:10 dd getrf_R n=512 start load=3.98 3.94 3.92 gpu_procs=0
+2026-11-26T16:03:11 dd getrf_R n=512 end rc=0 load=3.98 3.94 3.92 gpu_procs=0
+2026-11-26T16:03:11 dd getrf_R n=1024 start load=3.98 3.94 3.92 gpu_procs=0
+2026-11-26T16:03:13 dd getrf_R n=1024 end rc=0 load=3.99 3.95 3.92 gpu_procs=0
+2026-11-26T16:03:13 dd getrf_R n=2048 start load=3.99 3.95 3.92 gpu_procs=0
+2026-11-26T16:03:18 dd getrf_R n=2048 end rc=0 load=3.99 3.95 3.92 gpu_procs=0
+2026-11-26T16:03:18 dd getrf_R n=4096 start load=3.99 3.95 3.92 gpu_procs=0
+2026-11-26T16:03:52 dd getrf_R n=4096 end rc=0 load=3.99 3.95 3.93 gpu_procs=0
+2026-11-26T16:03:52 dd getrf_C n=512 start load=3.99 3.95 3.93 gpu_procs=0
+2026-11-26T16:03:52 dd getrf_C n=512 end rc=0 load=3.99 3.95 3.93 gpu_procs=0
+2026-11-26T16:03:52 dd getrf_C n=1024 start load=3.99 3.95 3.93 gpu_procs=0
+2026-11-26T16:03:55 dd getrf_C n=1024 end rc=0 load=3.99 3.95 3.93 gpu_procs=0
+2026-11-26T16:03:55 dd getrf_C n=2048 start load=3.99 3.95 3.93 gpu_procs=0
+2026-11-26T16:03:59 dd getrf_C n=2048 end rc=0 load=4.00 3.95 3.93 gpu_procs=0
+2026-11-26T16:03:59 dd getrf_C n=4096 start load=4.00 3.95 3.93 gpu_procs=0
+2026-11-26T16:04:29 dd getrf_C n=4096 end rc=0 load=3.94 3.94 3.93 gpu_procs=0
+2026-11-26T16:04:30 dd potrf_R_L n=512 start load=3.94 3.94 3.93 gpu_procs=0
+2026-11-26T16:04:30 dd potrf_R_L n=512 end rc=0 load=3.94 3.94 3.93 gpu_procs=0
+2026-11-26T16:04:30 dd potrf_R_L n=1024 start load=3.94 3.94 3.93 gpu_procs=0
+2026-11-26T16:04:31 dd potrf_R_L n=1024 end rc=0 load=3.94 3.94 3.93 gpu_procs=0
+2026-11-26T16:04:31 dd potrf_R_L n=2048 start load=3.94 3.94 3.93 gpu_procs=0
+2026-11-26T16:04:34 dd potrf_R_L n=2048 end rc=0 load=3.95 3.95 3.93 gpu_procs=0
+2026-11-26T16:04:34 dd potrf_R_L n=4096 start load=3.95 3.95 3.93 gpu_procs=0
+2026-11-26T16:04:52 dd potrf_R_L n=4096 end rc=0 load=3.96 3.95 3.93 gpu_procs=0
+2026-11-26T16:04:52 dd potrf_R_U n=512 start load=3.96 3.95 3.93 gpu_procs=0
+2026-11-26T16:04:52 dd potrf_R_U n=512 end rc=0 load=3.96 3.95 3.93 gpu_procs=0
+2026-11-26T16:04:52 dd potrf_R_U n=1024 start load=3.96 3.95 3.93 gpu_procs=0
+2026-11-26T16:04:54 dd potrf_R_U n=1024 end rc=0 load=3.96 3.95 3.93 gpu_procs=0
+2026-11-26T16:04:54 dd potrf_R_U n=2048 start load=3.96 3.95 3.93 gpu_procs=0
+2026-11-26T16:04:56 dd potrf_R_U n=2048 end rc=0 load=3.96 3.95 3.93 gpu_procs=0
+2026-11-26T16:04:56 dd potrf_R_U n=4096 start load=3.96 3.95 3.93 gpu_procs=0
+2026-11-26T16:05:15 dd potrf_R_U n=4096 end rc=0 load=3.97 3.95 3.93 gpu_procs=0
+2026-11-26T16:05:15 dd potrf_C_L n=512 start load=3.97 3.95 3.93 gpu_procs=0
+2026-11-26T16:05:15 dd potrf_C_L n=512 end rc=0 load=3.97 3.95 3.93 gpu_procs=0
+2026-11-26T16:05:15 dd potrf_C_L n=1024 start load=3.97 3.95 3.93 gpu_procs=0
+2026-11-26T16:05:17 dd potrf_C_L n=1024 end rc=0 load=3.97 3.95 3.93 gpu_procs=0
+2026-11-26T16:05:17 dd potrf_C_L n=2048 start load=3.97 3.95 3.93 gpu_procs=0
+2026-11-26T16:05:19 dd potrf_C_L n=2048 end rc=0 load=3.98 3.95 3.93 gpu_procs=0
+2026-11-26T16:05:19 dd potrf_C_L n=4096 start load=3.98 3.95 3.93 gpu_procs=0
+2026-11-26T16:05:39 dd potrf_C_L n=4096 end rc=0 load=3.80 3.91 3.92 gpu_procs=0
+2026-11-26T16:05:39 dd potrf_C_U n=512 start load=3.80 3.91 3.92 gpu_procs=0
+2026-11-26T16:05:40 dd potrf_C_U n=512 end rc=0 load=3.80 3.91 3.92 gpu_procs=0
+2026-11-26T16:05:40 dd potrf_C_U n=1024 start load=3.80 3.91 3.92 gpu_procs=0
+2026-11-26T16:05:41 dd potrf_C_U n=1024 end rc=0 load=3.80 3.91 3.92 gpu_procs=0
+2026-11-26T16:05:41 dd potrf_C_U n=2048 start load=3.80 3.91 3.92 gpu_procs=0
+2026-11-26T16:05:43 dd potrf_C_U n=2048 end rc=0 load=3.81 3.91 3.92 gpu_procs=0
+2026-11-26T16:05:43 dd potrf_C_U n=4096 start load=3.81 3.91 3.92 gpu_procs=0
+2026-11-26T16:05:58 dd potrf_C_U n=4096 end rc=0 load=3.92 3.93 3.92 gpu_procs=0
+2026-11-26T16:05:58 dd syev_R_N_L n=512 start load=3.92 3.93 3.92 gpu_procs=0
+2026-11-26T16:06:00 dd syev_R_N_L n=512 end rc=0 load=3.92 3.93 3.92 gpu_procs=0
+2026-11-26T16:06:00 dd syev_R_N_L n=1024 start load=3.92 3.93 3.92 gpu_procs=0
+2026-11-26T16:06:11 dd syev_R_N_L n=1024 end rc=0 load=4.16 3.99 3.94 gpu_procs=0
+2026-11-26T16:06:11 dd syev_R_N_L n=2048 start load=4.16 3.99 3.94 gpu_procs=0
+2026-11-26T16:06:34 dd syev_R_N_L n=2048 end rc=0 load=4.16 4.00 3.95 gpu_procs=0
+2026-11-26T16:06:34 dd syev_R_N_L n=4096 start load=4.16 4.00 3.95 gpu_procs=0
+2026-11-26T16:11:16 dd syev_R_N_L n=4096 end rc=0 load=3.77 3.77 3.85 gpu_procs=0
+2026-11-26T16:11:16 dd syev_R_N_U n=512 start load=3.77 3.77 3.85 gpu_procs=0
+2026-11-26T16:11:18 dd syev_R_N_U n=512 end rc=0 load=3.77 3.77 3.85 gpu_procs=0
+2026-11-26T16:11:18 dd syev_R_N_U n=1024 start load=3.77 3.77 3.85 gpu_procs=0
+2026-11-26T16:11:28 dd syev_R_N_U n=1024 end rc=0 load=3.69 3.74 3.84 gpu_procs=0
+2026-11-26T16:11:28 dd syev_R_N_U n=2048 start load=3.69 3.74 3.84 gpu_procs=0
+2026-11-26T16:11:51 dd syev_R_N_U n=2048 end rc=0 load=3.84 3.78 3.85 gpu_procs=0
+2026-11-26T16:11:51 dd syev_R_N_U n=4096 start load=3.84 3.78 3.85 gpu_procs=0
+2026-11-26T16:16:35 dd syev_R_N_U n=4096 end rc=0 load=3.69 3.73 3.81 gpu_procs=0
+2026-11-26T16:16:35 dd syev_R_V_L n=512 start load=3.69 3.73 3.81 gpu_procs=0
+2026-11-26T16:16:52 dd syev_R_V_L n=512 end rc=0 load=3.34 3.65 3.78 gpu_procs=0
+2026-11-26T16:16:52 dd syev_R_V_L n=1024 start load=3.34 3.65 3.78 gpu_procs=0
+2026-11-26T16:18:51 dd syev_R_V_L n=1024 end rc=0 load=1.81 2.96 3.51 gpu_procs=0
+2026-11-26T16:18:51 dd syev_R_V_L n=2048 start load=1.81 2.96 3.51 gpu_procs=0
+2026-11-26T16:22:43 dd syev_R_V_L n=2048 end rc=0 load=1.07 2.05 3.03 gpu_procs=0
+2026-11-26T16:22:43 dd syev_R_V_L n=4096 skip (previous 230.715819s) load=1.07 2.05 3.03 gpu_procs=0
+2026-11-26T16:22:43 dd syev_R_V_U n=512 start load=1.07 2.05 3.03 gpu_procs=0
+2026-11-26T16:22:59 dd syev_R_V_U n=512 end rc=0 load=1.31 2.05 3.01 gpu_procs=0
+2026-11-26T16:22:59 dd syev_R_V_U n=1024 start load=1.31 2.05 3.01 gpu_procs=0
+2026-11-26T16:24:59 dd syev_R_V_U n=1024 end rc=0 load=1.48 1.93 2.85 gpu_procs=0
+2026-11-26T16:24:59 dd syev_R_V_U n=2048 start load=1.48 1.93 2.85 gpu_procs=0
+2026-11-26T16:28:47 dd syev_R_V_U n=2048 end rc=0 load=1.06 1.59 2.53 gpu_procs=0
+2026-11-26T16:28:47 dd syev_R_V_U n=4096 skip (previous 227.580662s) load=1.06 1.59 2.53 gpu_procs=0
+2026-11-26T16:28:47 dd heev_C_N_L n=512 start load=1.06 1.59 2.53 gpu_procs=0
+2026-11-26T16:28:53 dd heev_C_N_L n=512 end rc=0 load=1.30 1.63 2.54 gpu_procs=0
+2026-11-26T16:28:53 dd heev_C_N_L n=1024 start load=1.30 1.63 2.54 gpu_procs=0
+2026-11-26T16:29:26 dd heev_C_N_L n=1024 end rc=0 load=2.47 1.88 2.59 gpu_procs=0
+2026-11-26T16:29:26 dd heev_C_N_L n=2048 start load=2.47 1.88 2.59 gpu_procs=0
+2026-11-26T16:30:27 dd heev_C_N_L n=2048 end rc=0 load=3.44 2.27 2.68 gpu_procs=0
+2026-11-26T16:30:27 dd heev_C_N_L n=4096 start load=3.44 2.27 2.68 gpu_procs=0
+2026-11-26T16:38:12 dd heev_C_N_L n=4096 end rc=0 load=4.07 3.72 3.25 gpu_procs=0
+2026-11-26T16:38:12 dd heev_C_N_U n=512 start load=4.07 3.72 3.25 gpu_procs=0
+2026-11-26T16:38:18 dd heev_C_N_U n=512 end rc=0 load=4.14 3.74 3.26 gpu_procs=0
+2026-11-26T16:38:18 dd heev_C_N_U n=1024 start load=4.14 3.74 3.26 gpu_procs=0
+2026-11-26T16:38:54 dd heev_C_N_U n=1024 end rc=0 load=3.97 3.74 3.28 gpu_procs=0
+2026-11-26T16:38:54 dd heev_C_N_U n=2048 start load=3.97 3.74 3.28 gpu_procs=0
+2026-11-26T16:39:59 dd heev_C_N_U n=2048 end rc=0 load=3.77 3.76 3.32 gpu_procs=0
+2026-11-26T16:39:59 dd heev_C_N_U n=4096 start load=3.77 3.76 3.32 gpu_procs=0
+2026-11-26T16:49:15 dd heev_C_N_U n=4096 end rc=0 load=3.66 3.94 3.66 gpu_procs=0
+2026-11-26T16:49:15 dd heev_C_V_L n=512 start load=3.66 3.94 3.66 gpu_procs=0
+2026-11-26T16:49:46 dd heev_C_V_L n=512 end rc=0 load=2.79 3.71 3.59 gpu_procs=0
+2026-11-26T16:49:46 dd heev_C_V_L n=1024 start load=2.79 3.71 3.59 gpu_procs=0
+2026-11-26T16:53:31 dd heev_C_V_L n=1024 end rc=0 load=1.55 2.63 3.18 gpu_procs=0
+2026-11-26T16:53:31 dd heev_C_V_L n=2048 start load=1.55 2.63 3.18 gpu_procs=0
+2026-11-26T17:00:43 dd heev_C_V_L n=2048 end rc=0 load=1.19 1.68 2.56 gpu_procs=0
+2026-11-26T17:00:43 dd heev_C_V_L n=4096 skip (previous 429.857431s) load=1.19 1.68 2.56 gpu_procs=0
+2026-11-26T17:00:43 dd heev_C_V_U n=512 start load=1.19 1.68 2.56 gpu_procs=0
+2026-11-26T17:01:20 dd heev_C_V_U n=512 end rc=0 load=1.43 1.70 2.53 gpu_procs=0
+2026-11-26T17:01:20 dd heev_C_V_U n=1024 start load=1.43 1.70 2.53 gpu_procs=0
+2026-11-26T17:05:09 dd heev_C_V_U n=1024 end rc=0 load=1.46 1.61 2.31 gpu_procs=0
+2026-11-26T17:05:09 dd heev_C_V_U n=2048 start load=1.46 1.61 2.31 gpu_procs=0
+2026-11-26T17:14:00 dd heev_C_V_U n=2048 end rc=0 load=1.07 1.33 1.91 gpu_procs=0
+2026-11-26T17:14:00 dd heev_C_V_U n=4096 skip (previous 529.537141s) load=1.07 1.33 1.91 gpu_procs=0
+2026-11-26T17:14:00 td getrf_R n=512 start load=1.07 1.33 1.91 gpu_procs=0
+2026-11-26T17:14:02 td getrf_R n=512 end rc=0 load=1.07 1.33 1.91 gpu_procs=0
+2026-11-26T17:14:02 td getrf_R n=1024 start load=1.07 1.33 1.91 gpu_procs=0
+2026-11-26T17:14:11 td getrf_R n=1024 end rc=0 load=1.52 1.42 1.93 gpu_procs=0
+2026-11-26T17:14:11 td getrf_R n=2048 start load=1.52 1.42 1.93 gpu_procs=0
+2026-11-26T17:14:28 td getrf_R n=2048 end rc=0 load=2.07 1.54 1.97 gpu_procs=0
+2026-11-26T17:14:28 td getrf_R n=4096 start load=2.07 1.54 1.97 gpu_procs=0
+2026-11-26T17:16:41 td getrf_R n=4096 end rc=0 load=3.73 2.39 2.23 gpu_procs=0
+2026-11-26T17:16:41 td getrf_C n=512 start load=3.73 2.39 2.23 gpu_procs=0
+2026-11-26T17:16:43 td getrf_C n=512 end rc=0 load=3.73 2.39 2.23 gpu_procs=0
+2026-11-26T17:16:43 td getrf_C n=1024 start load=3.73 2.39 2.23 gpu_procs=0
+2026-11-26T17:16:51 td getrf_C n=1024 end rc=0 load=3.77 2.45 2.25 gpu_procs=0
+2026-11-26T17:16:51 td getrf_C n=2048 start load=3.77 2.45 2.25 gpu_procs=0
+2026-11-26T17:17:05 td getrf_C n=2048 end rc=0 load=3.82 2.52 2.28 gpu_procs=0
+2026-11-26T17:17:05 td getrf_C n=4096 start load=3.82 2.52 2.28 gpu_procs=0
+2026-11-26T17:18:48 td getrf_C n=4096 end rc=0 load=3.96 2.95 2.46 gpu_procs=0
+2026-11-26T17:18:48 td potrf_R_L n=512 start load=3.96 2.95 2.46 gpu_procs=0
+2026-11-26T17:18:49 td potrf_R_L n=512 end rc=0 load=3.96 2.97 2.47 gpu_procs=0
+2026-11-26T17:18:49 td potrf_R_L n=1024 start load=3.96 2.97 2.47 gpu_procs=0
+2026-11-26T17:18:54 td potrf_R_L n=1024 end rc=0 load=3.96 2.98 2.48 gpu_procs=0
+2026-11-26T17:18:54 td potrf_R_L n=2048 start load=3.96 2.98 2.48 gpu_procs=0
+2026-11-26T17:19:03 td potrf_R_L n=2048 end rc=0 load=3.97 3.00 2.48 gpu_procs=0
+2026-11-26T17:19:03 td potrf_R_L n=4096 start load=3.97 3.00 2.48 gpu_procs=0
+2026-11-26T17:20:13 td potrf_R_L n=4096 end rc=0 load=3.48 3.09 2.55 gpu_procs=0
+2026-11-26T17:20:13 td potrf_R_U n=512 start load=3.48 3.09 2.55 gpu_procs=0
+2026-11-26T17:20:14 td potrf_R_U n=512 end rc=0 load=3.28 3.05 2.54 gpu_procs=0
+2026-11-26T17:20:14 td potrf_R_U n=1024 start load=3.28 3.05 2.54 gpu_procs=0
+2026-11-26T17:20:19 td potrf_R_U n=1024 end rc=0 load=3.34 3.07 2.55 gpu_procs=0
+2026-11-26T17:20:19 td potrf_R_U n=2048 start load=3.34 3.07 2.55 gpu_procs=0
+2026-11-26T17:20:29 td potrf_R_U n=2048 end rc=0 load=3.44 3.10 2.57 gpu_procs=0
+2026-11-26T17:20:29 td potrf_R_U n=4096 start load=3.44 3.10 2.57 gpu_procs=0
+2026-11-26T17:21:44 td potrf_R_U n=4096 end rc=0 load=3.42 3.17 2.63 gpu_procs=0
+2026-11-26T17:21:44 td potrf_C_L n=512 start load=3.42 3.17 2.63 gpu_procs=0
+2026-11-26T17:21:45 td potrf_C_L n=512 end rc=0 load=3.42 3.17 2.63 gpu_procs=0
+2026-11-26T17:21:45 td potrf_C_L n=1024 start load=3.42 3.17 2.63 gpu_procs=0
+2026-11-26T17:21:51 td potrf_C_L n=1024 end rc=0 load=3.46 3.18 2.64 gpu_procs=0
+2026-11-26T17:21:51 td potrf_C_L n=2048 start load=3.46 3.18 2.64 gpu_procs=0
+2026-11-26T17:22:00 td potrf_C_L n=2048 end rc=0 load=3.55 3.21 2.66 gpu_procs=0
+2026-11-26T17:22:00 td potrf_C_L n=4096 start load=3.55 3.21 2.66 gpu_procs=0
+2026-11-26T17:23:04 td potrf_C_L n=4096 end rc=0 load=3.89 3.38 2.76 gpu_procs=0
+2026-11-26T17:23:05 td potrf_C_U n=512 start load=3.89 3.38 2.76 gpu_procs=0
+2026-11-26T17:23:06 td potrf_C_U n=512 end rc=0 load=3.89 3.38 2.76 gpu_procs=0
+2026-11-26T17:23:06 td potrf_C_U n=1024 start load=3.89 3.38 2.76 gpu_procs=0
+2026-11-26T17:23:12 td potrf_C_U n=1024 end rc=0 load=3.90 3.39 2.76 gpu_procs=0
+2026-11-26T17:23:12 td potrf_C_U n=2048 start load=3.90 3.39 2.76 gpu_procs=0
+2026-11-26T17:23:21 td potrf_C_U n=2048 end rc=0 load=3.91 3.41 2.78 gpu_procs=0
+2026-11-26T17:23:21 td potrf_C_U n=4096 start load=3.91 3.41 2.78 gpu_procs=0
+2026-11-26T17:24:18 td potrf_C_U n=4096 end rc=0 load=3.97 3.51 2.85 gpu_procs=0
+2026-11-26T17:24:18 td syev_R_N_L n=512 start load=3.97 3.51 2.85 gpu_procs=0
+2026-11-26T17:24:25 td syev_R_N_L n=512 end rc=0 load=4.05 3.55 2.87 gpu_procs=0
+2026-11-26T17:24:25 td syev_R_N_L n=1024 start load=4.05 3.55 2.87 gpu_procs=0
+2026-11-26T17:25:01 td syev_R_N_L n=1024 end rc=0 load=3.87 3.55 2.90 gpu_procs=0
+2026-11-26T17:25:01 td syev_R_N_L n=2048 start load=3.87 3.55 2.90 gpu_procs=0
+2026-11-26T17:26:16 td syev_R_N_L n=2048 end rc=0 load=3.70 3.59 2.96 gpu_procs=0
+2026-11-26T17:26:16 td syev_R_N_L n=4096 start load=3.70 3.59 2.96 gpu_procs=0
+2026-11-26T17:38:17 td syev_R_N_L n=4096 end rc=0 load=3.13 3.24 3.09 gpu_procs=0
+2026-11-26T17:38:17 td syev_R_N_U n=512 start load=3.13 3.24 3.09 gpu_procs=0
+2026-11-26T17:38:23 td syev_R_N_U n=512 end rc=0 load=3.20 3.25 3.10 gpu_procs=0
+2026-11-26T17:38:23 td syev_R_N_U n=1024 start load=3.20 3.25 3.10 gpu_procs=0
+2026-11-26T17:38:59 td syev_R_N_U n=1024 end rc=0 load=3.40 3.31 3.12 gpu_procs=0
+2026-11-26T17:38:59 td syev_R_N_U n=2048 start load=3.40 3.31 3.12 gpu_procs=0
+2026-11-26T17:40:10 td syev_R_N_U n=2048 end rc=0 load=3.58 3.40 3.17 gpu_procs=0
+2026-11-26T17:40:10 td syev_R_N_U n=4096 start load=3.58 3.40 3.17 gpu_procs=0
+2026-11-26T17:51:28 td syev_R_N_U n=4096 end rc=0 load=3.12 3.33 3.24 gpu_procs=0
+2026-11-26T17:51:28 td syev_R_V_L n=512 start load=3.12 3.33 3.24 gpu_procs=0
+2026-11-26T17:52:56 td syev_R_V_L n=512 end rc=0 load=1.82 2.85 3.07 gpu_procs=0
+2026-11-26T17:52:56 td syev_R_V_L n=1024 start load=1.82 2.85 3.07 gpu_procs=0
+2026-11-26T18:02:46 td syev_R_V_L n=1024 end rc=0 load=1.12 1.55 2.27 gpu_procs=0
+2026-11-26T18:02:46 td syev_R_V_L n=2048 start load=1.12 1.55 2.27 gpu_procs=0
+2026-11-26T18:21:32 td syev_R_V_L n=2048 end rc=0 load=1.04 1.14 1.54 gpu_procs=0
+2026-11-26T18:21:32 td syev_R_V_L n=4096 skip (previous 1125.01113s) load=1.04 1.14 1.54 gpu_procs=0
+2026-11-26T18:21:32 td syev_R_V_U n=512 start load=1.04 1.14 1.54 gpu_procs=0
+2026-11-26T18:22:52 td syev_R_V_U n=512 end rc=0 load=1.25 1.21 1.53 gpu_procs=0
+2026-11-26T18:22:52 td syev_R_V_U n=1024 start load=1.25 1.21 1.53 gpu_procs=0
+2026-11-26T18:32:34 td syev_R_V_U n=1024 end rc=0 load=1.10 1.26 1.42 gpu_procs=0
+2026-11-26T18:32:34 td syev_R_V_U n=2048 start load=1.10 1.26 1.42 gpu_procs=0
+2026-11-26T18:53:16 td syev_R_V_U n=2048 end rc=0 load=1.15 1.17 1.29 gpu_procs=0
+2026-11-26T18:53:16 td syev_R_V_U n=4096 skip (previous 1241.02242s) load=1.15 1.17 1.29 gpu_procs=0
+2026-11-26T18:53:16 td heev_C_N_L n=512 start load=1.15 1.17 1.29 gpu_procs=0
+2026-11-26T18:53:36 td heev_C_N_L n=512 end rc=0 load=2.04 1.37 1.36 gpu_procs=0
+2026-11-26T18:53:36 td heev_C_N_L n=1024 start load=2.04 1.37 1.36 gpu_procs=0
+2026-11-26T18:55:41 td heev_C_N_L n=1024 end rc=0 load=3.64 2.24 1.68 gpu_procs=0
+2026-11-26T18:55:41 td heev_C_N_L n=2048 start load=3.64 2.24 1.68 gpu_procs=0
+2026-11-26T18:59:28 td heev_C_N_L n=2048 end rc=0 load=3.82 3.12 2.17 gpu_procs=0
+2026-11-26T18:59:28 td heev_C_N_L n=4096 skip (previous 226.845201s) load=3.82 3.12 2.17 gpu_procs=0
+2026-11-26T18:59:28 td heev_C_N_U n=512 start load=3.82 3.12 2.17 gpu_procs=0
+2026-11-26T18:59:49 td heev_C_N_U n=512 end rc=0 load=3.87 3.18 2.21 gpu_procs=0
+2026-11-26T18:59:49 td heev_C_N_U n=1024 start load=3.87 3.18 2.21 gpu_procs=0
+2026-11-26T19:02:03 td heev_C_N_U n=1024 end rc=0 load=3.59 3.32 2.40 gpu_procs=0
+2026-11-26T19:02:03 td heev_C_N_U n=2048 start load=3.59 3.32 2.40 gpu_procs=0
+2026-11-26T19:06:08 td heev_C_N_U n=2048 end rc=0 load=3.73 3.57 2.71 gpu_procs=0
+2026-11-26T19:06:08 td heev_C_N_U n=4096 skip (previous 244.248397s) load=3.73 3.57 2.71 gpu_procs=0
+2026-11-26T19:06:08 td heev_C_V_L n=512 start load=3.73 3.57 2.71 gpu_procs=0
+2026-11-26T19:08:26 td heev_C_V_L n=512 end rc=0 load=1.92 2.85 2.56 gpu_procs=0
+2026-11-26T19:08:26 td heev_C_V_L n=1024 start load=1.92 2.85 2.56 gpu_procs=0
+2026-11-26T19:25:16 td heev_C_V_L n=1024 end rc=0 load=1.08 1.40 1.81 gpu_procs=0
+2026-11-26T19:25:16 td heev_C_V_L n=2048 skip (previous 252.130994s) load=1.08 1.40 1.81 gpu_procs=0
+2026-11-26T19:25:16 td heev_C_V_U n=512 start load=1.08 1.40 1.81 gpu_procs=0
+2026-11-26T19:27:35 td heev_C_V_U n=512 end rc=0 load=1.56 1.47 1.78 gpu_procs=0
+2026-11-26T19:27:35 td heev_C_V_U n=1024 start load=1.56 1.47 1.78 gpu_procs=0
+2026-11-26T19:44:37 td heev_C_V_U n=1024 end rc=0 load=1.16 1.40 1.58 gpu_procs=0
+2026-11-26T19:44:37 td heev_C_V_U n=2048 skip (previous 255.013655s) load=1.16 1.40 1.58 gpu_procs=0
+2026-11-26T19:44:37 qd getrf_R n=512 start load=1.16 1.40 1.58 gpu_procs=0
+2026-11-26T19:44:40 qd getrf_R n=512 end rc=0 load=1.16 1.40 1.58 gpu_procs=0
+2026-11-26T19:44:40 qd getrf_R n=1024 start load=1.16 1.40 1.58 gpu_procs=0
+2026-11-26T19:44:59 qd getrf_R n=1024 end rc=0 load=1.97 1.57 1.63 gpu_procs=0
+2026-11-26T19:44:59 qd getrf_R n=2048 start load=1.97 1.57 1.63 gpu_procs=0
+2026-11-26T19:45:35 qd getrf_R n=2048 end rc=0 load=2.81 1.82 1.71 gpu_procs=0
+2026-11-26T19:45:35 qd getrf_R n=4096 start load=2.81 1.82 1.71 gpu_procs=0
+2026-11-26T19:50:19 qd getrf_R n=4096 end rc=0 load=3.93 3.15 2.32 gpu_procs=0
+2026-11-26T19:50:19 qd getrf_C n=512 start load=3.93 3.15 2.32 gpu_procs=0
+2026-11-26T19:50:21 qd getrf_C n=512 end rc=0 load=3.93 3.17 2.33 gpu_procs=0
+2026-11-26T19:50:21 qd getrf_C n=1024 start load=3.93 3.17 2.33 gpu_procs=0
+2026-11-26T19:50:35 qd getrf_C n=1024 end rc=0 load=3.94 3.20 2.35 gpu_procs=0
+2026-11-26T19:50:35 qd getrf_C n=2048 start load=3.94 3.20 2.35 gpu_procs=0
+2026-11-26T19:50:59 qd getrf_C n=2048 end rc=0 load=4.02 3.28 2.40 gpu_procs=0
+2026-11-26T19:50:59 qd getrf_C n=4096 start load=4.02 3.28 2.40 gpu_procs=0
+2026-11-26T19:54:01 qd getrf_C n=4096 end rc=0 load=3.99 3.63 2.70 gpu_procs=0
+2026-11-26T19:54:01 qd potrf_R_L n=512 start load=3.99 3.63 2.70 gpu_procs=0
+2026-11-26T19:54:02 qd potrf_R_L n=512 end rc=0 load=3.99 3.63 2.70 gpu_procs=0
+2026-11-26T19:54:02 qd potrf_R_L n=1024 start load=3.99 3.63 2.70 gpu_procs=0
+2026-11-26T19:54:13 qd potrf_R_L n=1024 end rc=0 load=3.92 3.62 2.71 gpu_procs=0
+2026-11-26T19:54:13 qd potrf_R_L n=2048 start load=3.92 3.62 2.71 gpu_procs=0
+2026-11-26T19:54:32 qd potrf_R_L n=2048 end rc=0 load=3.94 3.65 2.74 gpu_procs=0
+2026-11-26T19:54:32 qd potrf_R_L n=4096 start load=3.94 3.65 2.74 gpu_procs=0
+2026-11-26T19:57:00 qd potrf_R_L n=4096 end rc=0 load=3.60 3.69 2.89 gpu_procs=0
+2026-11-26T19:57:00 qd potrf_R_U n=512 start load=3.60 3.69 2.89 gpu_procs=0
+2026-11-26T19:57:02 qd potrf_R_U n=512 end rc=0 load=3.39 3.64 2.88 gpu_procs=0
+2026-11-26T19:57:02 qd potrf_R_U n=1024 start load=3.39 3.64 2.88 gpu_procs=0
+2026-11-26T19:57:12 qd potrf_R_U n=1024 end rc=0 load=3.35 3.62 2.88 gpu_procs=0
+2026-11-26T19:57:12 qd potrf_R_U n=2048 start load=3.35 3.62 2.88 gpu_procs=0
+2026-11-26T19:57:33 qd potrf_R_U n=2048 end rc=0 load=3.33 3.60 2.89 gpu_procs=0
+2026-11-26T19:57:33 qd potrf_R_U n=4096 start load=3.33 3.60 2.89 gpu_procs=0
+2026-11-26T20:00:12 qd potrf_R_U n=4096 end rc=0 load=3.48 3.61 3.02 gpu_procs=0
+2026-11-26T20:00:12 qd potrf_C_L n=512 start load=3.48 3.61 3.02 gpu_procs=0
+2026-11-26T20:00:13 qd potrf_C_L n=512 end rc=0 load=3.48 3.61 3.02 gpu_procs=0
+2026-11-26T20:00:13 qd potrf_C_L n=1024 start load=3.48 3.61 3.02 gpu_procs=0
+2026-11-26T20:00:20 qd potrf_C_L n=1024 end rc=0 load=3.52 3.62 3.02 gpu_procs=0
+2026-11-26T20:00:20 qd potrf_C_L n=2048 start load=3.52 3.62 3.02 gpu_procs=0
+2026-11-26T20:00:33 qd potrf_C_L n=2048 end rc=0 load=3.63 3.64 3.04 gpu_procs=0
+2026-11-26T20:00:33 qd potrf_C_L n=4096 start load=3.63 3.64 3.04 gpu_procs=0
+2026-11-26T20:02:14 qd potrf_C_L n=4096 end rc=0 load=3.90 3.72 3.13 gpu_procs=0
+2026-11-26T20:02:14 qd potrf_C_U n=512 start load=3.90 3.72 3.13 gpu_procs=0
+2026-11-26T20:02:15 qd potrf_C_U n=512 end rc=0 load=3.90 3.72 3.13 gpu_procs=0
+2026-11-26T20:02:15 qd potrf_C_U n=1024 start load=3.90 3.72 3.13 gpu_procs=0
+2026-11-26T20:02:23 qd potrf_C_U n=1024 end rc=0 load=4.08 3.76 3.15 gpu_procs=0
+2026-11-26T20:02:23 qd potrf_C_U n=2048 start load=4.08 3.76 3.15 gpu_procs=0
+2026-11-26T20:02:36 qd potrf_C_U n=2048 end rc=0 load=4.06 3.77 3.16 gpu_procs=0
+2026-11-26T20:02:36 qd potrf_C_U n=4096 start load=4.06 3.77 3.16 gpu_procs=0
+2026-11-26T20:04:10 qd potrf_C_U n=4096 end rc=0 load=4.01 3.84 3.25 gpu_procs=0
+2026-11-26T20:04:11 qd syev_R_N_L n=512 start load=3.77 3.79 3.23 gpu_procs=0
+2026-11-26T20:04:22 qd syev_R_N_L n=512 end rc=0 load=3.81 3.80 3.24 gpu_procs=0
+2026-11-26T20:04:22 qd syev_R_N_L n=1024 start load=3.81 3.80 3.24 gpu_procs=0
+2026-11-26T20:05:30 qd syev_R_N_L n=1024 end rc=0 load=3.92 3.83 3.29 gpu_procs=0
+2026-11-26T20:05:30 qd syev_R_N_L n=2048 start load=3.92 3.83 3.29 gpu_procs=0
+2026-11-26T20:07:37 qd syev_R_N_L n=2048 end rc=0 load=3.67 3.81 3.36 gpu_procs=0
+2026-11-26T20:07:37 qd syev_R_N_L n=4096 start load=3.67 3.81 3.36 gpu_procs=0
+2026-11-26T20:26:02 qd syev_R_N_L n=4096 end rc=0 load=2.72 3.34 3.41 gpu_procs=0
+2026-11-26T20:26:02 qd syev_R_N_U n=512 start load=2.72 3.34 3.41 gpu_procs=0
+2026-11-26T20:26:14 qd syev_R_N_U n=512 end rc=0 load=3.00 3.38 3.42 gpu_procs=0
+2026-11-26T20:26:14 qd syev_R_N_U n=1024 start load=3.00 3.38 3.42 gpu_procs=0
+2026-11-26T20:27:21 qd syev_R_N_U n=1024 end rc=0 load=3.42 3.45 3.44 gpu_procs=0
+2026-11-26T20:27:21 qd syev_R_N_U n=2048 start load=3.42 3.45 3.44 gpu_procs=0
+2026-11-26T20:29:27 qd syev_R_N_U n=2048 end rc=0 load=3.32 3.46 3.45 gpu_procs=0
+2026-11-26T20:29:28 qd syev_R_N_U n=4096 start load=3.32 3.46 3.45 gpu_procs=0
+2026-11-26T20:47:59 qd syev_R_N_U n=4096 end rc=0 load=2.83 3.13 3.23 gpu_procs=0
+2026-11-26T20:47:59 qd syev_R_V_L n=512 start load=2.83 3.13 3.23 gpu_procs=0
+2026-11-26T20:51:04 qd syev_R_V_L n=512 end rc=0 load=1.43 2.30 2.88 gpu_procs=0
+2026-11-26T20:51:04 qd syev_R_V_L n=1024 start load=1.43 2.30 2.88 gpu_procs=0
+2026-11-26T21:13:31 qd syev_R_V_L n=1024 end rc=0 load=1.25 1.35 1.72 gpu_procs=0
+2026-11-26T21:13:31 qd syev_R_V_L n=2048 skip (previous 336.144924s) load=1.25 1.35 1.72 gpu_procs=0
+2026-11-26T21:13:31 qd syev_R_V_U n=512 start load=1.25 1.35 1.72 gpu_procs=0
+2026-11-26T21:16:35 qd syev_R_V_U n=512 end rc=0 load=1.49 1.40 1.67 gpu_procs=0
+2026-11-26T21:16:35 qd syev_R_V_U n=1024 start load=1.49 1.40 1.67 gpu_procs=0
+2026-11-26T21:38:56 qd syev_R_V_U n=1024 end rc=0 load=1.28 1.35 1.44 gpu_procs=0
+2026-11-26T21:38:56 qd syev_R_V_U n=2048 skip (previous 334.985055s) load=1.28 1.35 1.44 gpu_procs=0
+2026-11-26T21:38:56 qd heev_C_N_L n=512 start load=1.28 1.35 1.44 gpu_procs=0
+2026-11-26T21:39:32 qd heev_C_N_L n=512 end rc=0 load=2.37 1.63 1.53 gpu_procs=0
+2026-11-26T21:39:32 qd heev_C_N_L n=1024 start load=2.37 1.63 1.53 gpu_procs=0
+2026-11-26T21:43:11 qd heev_C_N_L n=1024 end rc=0 load=3.88 2.76 2.01 gpu_procs=0
+2026-11-26T21:43:11 qd heev_C_N_L n=2048 start load=3.88 2.76 2.01 gpu_procs=0
+2026-11-26T21:49:50 qd heev_C_N_L n=2048 end rc=0 load=3.57 3.61 2.70 gpu_procs=0
+2026-11-26T21:49:50 qd heev_C_N_L n=4096 skip (previous 398.386412s) load=3.57 3.61 2.70 gpu_procs=0
+2026-11-26T21:49:50 qd heev_C_N_U n=512 start load=3.57 3.61 2.70 gpu_procs=0
+2026-11-26T21:50:28 qd heev_C_N_U n=512 end rc=0 load=3.78 3.66 2.76 gpu_procs=0
+2026-11-26T21:50:28 qd heev_C_N_U n=1024 start load=3.78 3.66 2.76 gpu_procs=0
+2026-11-26T21:54:23 qd heev_C_N_U n=1024 end rc=0 load=3.69 3.72 2.99 gpu_procs=0
+2026-11-26T21:54:23 qd heev_C_N_U n=2048 start load=3.69 3.72 2.99 gpu_procs=0
+2026-11-26T22:01:32 qd heev_C_N_U n=2048 end rc=0 load=3.55 3.68 3.25 gpu_procs=0
+2026-11-26T22:01:32 qd heev_C_N_U n=4096 skip (previous 427.575446s) load=3.55 3.68 3.25 gpu_procs=0
+2026-11-26T22:01:32 qd heev_C_V_L n=512 start load=3.55 3.68 3.25 gpu_procs=0
+2026-11-26T22:07:20 qd heev_C_V_L n=512 end rc=0 load=1.31 2.18 2.71 gpu_procs=0
+2026-11-26T22:07:20 qd heev_C_V_L n=1024 start load=1.31 2.18 2.71 gpu_procs=0
+2026-11-26T22:50:18 qd heev_C_V_L n=1024 end rc=0 load=1.37 1.39 1.53 gpu_procs=0
+2026-11-26T22:50:18 qd heev_C_V_L n=2048 skip (previous 643.530825s) load=1.37 1.39 1.53 gpu_procs=0
+2026-11-26T22:50:18 qd heev_C_V_U n=512 start load=1.37 1.39 1.53 gpu_procs=0
+2026-11-26T22:56:10 qd heev_C_V_U n=512 end rc=0 load=1.31 1.41 1.49 gpu_procs=0
+2026-11-26T22:56:10 qd heev_C_V_U n=1024 start load=1.31 1.41 1.49 gpu_procs=0
+2026-11-26T23:39:49 qd heev_C_V_U n=1024 end rc=0 load=1.11 1.21 1.35 gpu_procs=0
+2026-11-26T23:39:49 qd heev_C_V_U n=2048 skip (previous 653.539425s) load=1.11 1.21 1.35 gpu_procs=0
+2026-11-26T23:39:49 done errors=0 load=1.11 1.21 1.35 gpu_procs=0
+2026-11-29T10:59:39 dd getrf_R n=512 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd getrf_R n=1024 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd getrf_R n=2048 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd getrf_R n=4096 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd getrf_C n=512 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd getrf_C n=1024 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd getrf_C n=2048 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd getrf_C n=4096 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd potrf_R_L n=512 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd potrf_R_L n=1024 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd potrf_R_L n=2048 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd potrf_R_L n=4096 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd potrf_R_U n=512 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd potrf_R_U n=1024 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd potrf_R_U n=2048 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:39 dd potrf_R_U n=4096 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd potrf_C_L n=512 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd potrf_C_L n=1024 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd potrf_C_L n=2048 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd potrf_C_L n=4096 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd potrf_C_U n=512 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd potrf_C_U n=1024 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd potrf_C_U n=2048 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd potrf_C_U n=4096 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd syev_R_N_L n=512 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd syev_R_N_L n=1024 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd syev_R_N_L n=2048 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd syev_R_N_L n=4096 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd syev_R_N_U n=512 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd syev_R_N_U n=1024 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd syev_R_N_U n=2048 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd syev_R_N_U n=4096 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd syev_R_V_L n=512 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd syev_R_V_L n=1024 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd syev_R_V_L n=2048 have load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T10:59:40 dd syev_R_V_L n=4096 start load=4.10 4.08 4.01 gpu_procs=0
+2026-11-29T11:30:34 dd syev_R_V_L n=4096 end rc=0 load=1.16 1.20 1.71 gpu_procs=0
+2026-11-29T11:30:34 dd syev_R_V_U n=512 have load=1.16 1.20 1.71 gpu_procs=0
+2026-11-29T11:30:34 dd syev_R_V_U n=1024 have load=1.16 1.20 1.71 gpu_procs=0
+2026-11-29T11:30:34 dd syev_R_V_U n=2048 have load=1.16 1.20 1.71 gpu_procs=0
+2026-11-29T11:30:34 dd syev_R_V_U n=4096 start load=1.16 1.20 1.71 gpu_procs=0
+2026-11-29T12:01:50 dd syev_R_V_U n=4096 end rc=0 load=1.28 1.21 1.37 gpu_procs=0
+2026-11-29T12:01:50 dd heev_C_N_L n=512 have load=1.28 1.21 1.37 gpu_procs=0
+2026-11-29T12:01:50 dd heev_C_N_L n=1024 have load=1.28 1.21 1.37 gpu_procs=0
+2026-11-29T12:01:50 dd heev_C_N_L n=2048 have load=1.28 1.21 1.37 gpu_procs=0
+2026-11-29T12:01:50 dd heev_C_N_L n=4096 have load=1.28 1.21 1.37 gpu_procs=0
+2026-11-29T12:01:50 dd heev_C_N_U n=512 have load=1.28 1.21 1.37 gpu_procs=0
+2026-11-29T12:01:50 dd heev_C_N_U n=1024 have load=1.28 1.21 1.37 gpu_procs=0
+2026-11-29T12:01:50 dd heev_C_N_U n=2048 have load=1.28 1.21 1.37 gpu_procs=0
+2026-11-29T12:01:50 dd heev_C_N_U n=4096 have load=1.28 1.21 1.37 gpu_procs=0
+2026-11-29T12:01:50 dd heev_C_V_L n=512 have load=1.28 1.21 1.37 gpu_procs=0
+2026-11-29T12:01:50 dd heev_C_V_L n=1024 have load=1.28 1.21 1.37 gpu_procs=0
+2026-11-29T12:01:50 dd heev_C_V_L n=2048 have load=1.28 1.21 1.37 gpu_procs=0
+2026-11-29T12:01:50 dd heev_C_V_L n=4096 start load=1.28 1.21 1.37 gpu_procs=0
+2026-11-29T12:58:06 dd heev_C_V_L n=4096 end rc=0 load=1.39 1.29 1.29 gpu_procs=0
+2026-11-29T12:58:06 dd heev_C_V_U n=512 have load=1.39 1.29 1.29 gpu_procs=0
+2026-11-29T12:58:06 dd heev_C_V_U n=1024 have load=1.39 1.29 1.29 gpu_procs=0
+2026-11-29T12:58:06 dd heev_C_V_U n=2048 have load=1.39 1.29 1.29 gpu_procs=0
+2026-11-29T12:58:06 dd heev_C_V_U n=4096 start load=1.39 1.29 1.29 gpu_procs=0
+2026-11-29T14:07:20 dd heev_C_V_U n=4096 end rc=0 load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td getrf_R n=512 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td getrf_R n=1024 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td getrf_R n=2048 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td getrf_R n=4096 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td getrf_C n=512 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td getrf_C n=1024 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td getrf_C n=2048 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td getrf_C n=4096 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td potrf_R_L n=512 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td potrf_R_L n=1024 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td potrf_R_L n=2048 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td potrf_R_L n=4096 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td potrf_R_U n=512 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td potrf_R_U n=1024 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td potrf_R_U n=2048 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td potrf_R_U n=4096 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td potrf_C_L n=512 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td potrf_C_L n=1024 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td potrf_C_L n=2048 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td potrf_C_L n=4096 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td potrf_C_U n=512 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:20 td potrf_C_U n=1024 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:21 td potrf_C_U n=2048 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:21 td potrf_C_U n=4096 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:21 td syev_R_N_L n=512 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:21 td syev_R_N_L n=1024 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:21 td syev_R_N_L n=2048 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:21 td syev_R_N_L n=4096 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:21 td syev_R_N_U n=512 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:21 td syev_R_N_U n=1024 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:21 td syev_R_N_U n=2048 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:21 td syev_R_N_U n=4096 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:21 td syev_R_V_L n=512 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:21 td syev_R_V_L n=1024 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:21 td syev_R_V_L n=2048 have load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T14:07:21 td syev_R_V_L n=4096 start load=1.21 1.21 1.19 gpu_procs=0
+2026-11-29T16:49:31 td syev_R_V_L n=4096 end rc=0 load=1.00 1.03 1.06 gpu_procs=0
+2026-11-29T16:49:31 td syev_R_V_U n=512 have load=1.00 1.03 1.06 gpu_procs=0
+2026-11-29T16:49:31 td syev_R_V_U n=1024 have load=1.00 1.03 1.06 gpu_procs=0
+2026-11-29T16:49:31 td syev_R_V_U n=2048 have load=1.00 1.03 1.06 gpu_procs=0
+2026-11-29T16:49:31 td syev_R_V_U n=4096 start load=1.00 1.03 1.06 gpu_procs=0
+2026-11-29T19:16:57 td syev_R_V_U n=4096 end rc=0 load=1.06 1.09 1.09 gpu_procs=0
+2026-11-29T19:16:57 td heev_C_N_L n=512 have load=1.06 1.09 1.09 gpu_procs=0
+2026-11-29T19:16:57 td heev_C_N_L n=1024 have load=1.06 1.09 1.09 gpu_procs=0
+2026-11-29T19:16:57 td heev_C_N_L n=2048 have load=1.06 1.09 1.09 gpu_procs=0
+2026-11-29T19:16:57 td heev_C_N_L n=4096 start load=1.06 1.09 1.09 gpu_procs=0
+2026-11-29T19:46:11 td heev_C_N_L n=4096 end rc=0 load=3.48 3.90 3.57 gpu_procs=0
+2026-11-29T19:46:11 td heev_C_N_U n=512 have load=3.48 3.90 3.57 gpu_procs=0
+2026-11-29T19:46:11 td heev_C_N_U n=1024 have load=3.48 3.90 3.57 gpu_procs=0
+2026-11-29T19:46:11 td heev_C_N_U n=2048 have load=3.48 3.90 3.57 gpu_procs=0
+2026-11-29T19:46:11 td heev_C_N_U n=4096 start load=3.48 3.90 3.57 gpu_procs=0
+2026-11-29T20:17:48 td heev_C_N_U n=4096 end rc=0 load=3.28 3.70 3.74 gpu_procs=0
+2026-11-29T20:17:48 td heev_C_V_L n=512 have load=3.28 3.70 3.74 gpu_procs=0
+2026-11-29T20:17:48 td heev_C_V_L n=1024 have load=3.28 3.70 3.74 gpu_procs=0
+2026-11-29T20:17:48 td heev_C_V_L n=2048 start load=3.28 3.70 3.74 gpu_procs=0
+2026-11-29T20:50:05 td heev_C_V_L n=2048 end rc=0 load=1.21 1.29 1.65 gpu_procs=0
+2026-11-29T20:50:05 td heev_C_V_L n=4096 skip (previous 1931.78739s) load=1.21 1.29 1.65 gpu_procs=0
+2026-11-29T20:50:05 td heev_C_V_U n=512 have load=1.21 1.29 1.65 gpu_procs=0
+2026-11-29T20:50:05 td heev_C_V_U n=1024 have load=1.21 1.29 1.65 gpu_procs=0
+2026-11-29T20:50:05 td heev_C_V_U n=2048 start load=1.21 1.29 1.65 gpu_procs=0
+2026-11-29T21:22:41 td heev_C_V_U n=2048 end rc=0 load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:41 td heev_C_V_U n=4096 skip (previous 1951.38378s) load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:41 qd getrf_R n=512 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:41 qd getrf_R n=1024 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:41 qd getrf_R n=2048 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:41 qd getrf_R n=4096 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:41 qd getrf_C n=512 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:41 qd getrf_C n=1024 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:41 qd getrf_C n=2048 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:41 qd getrf_C n=4096 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:41 qd potrf_R_L n=512 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:41 qd potrf_R_L n=1024 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:41 qd potrf_R_L n=2048 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd potrf_R_L n=4096 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd potrf_R_U n=512 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd potrf_R_U n=1024 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd potrf_R_U n=2048 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd potrf_R_U n=4096 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd potrf_C_L n=512 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd potrf_C_L n=1024 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd potrf_C_L n=2048 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd potrf_C_L n=4096 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd potrf_C_U n=512 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd potrf_C_U n=1024 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd potrf_C_U n=2048 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd potrf_C_U n=4096 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd syev_R_N_L n=512 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd syev_R_N_L n=1024 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd syev_R_N_L n=2048 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd syev_R_N_L n=4096 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd syev_R_N_U n=512 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd syev_R_N_U n=1024 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd syev_R_N_U n=2048 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd syev_R_N_U n=4096 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:42 qd syev_R_V_L n=512 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:43 qd syev_R_V_L n=1024 have load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T21:22:43 qd syev_R_V_L n=2048 start load=1.10 1.13 1.31 gpu_procs=0
+2026-11-29T22:05:45 qd syev_R_V_L n=2048 end rc=0 load=1.12 1.15 1.17 gpu_procs=0
+2026-11-29T22:05:45 qd syev_R_V_L n=4096 skip (previous 2579.84306s) load=1.12 1.15 1.17 gpu_procs=0
+2026-11-29T22:05:45 qd syev_R_V_U n=512 have load=1.12 1.15 1.17 gpu_procs=0
+2026-11-29T22:05:45 qd syev_R_V_U n=1024 have load=1.12 1.15 1.17 gpu_procs=0
+2026-11-29T22:05:45 qd syev_R_V_U n=2048 start load=1.12 1.15 1.17 gpu_procs=0
+2026-11-29T22:48:33 qd syev_R_V_U n=2048 end rc=0 load=1.05 1.06 1.13 gpu_procs=0
+2026-11-29T22:48:33 qd syev_R_V_U n=4096 skip (previous 2564.65572s) load=1.05 1.06 1.13 gpu_procs=0
+2026-11-29T22:48:33 qd heev_C_N_L n=512 have load=1.05 1.06 1.13 gpu_procs=0
+2026-11-29T22:48:33 qd heev_C_N_L n=1024 have load=1.05 1.06 1.13 gpu_procs=0
+2026-11-29T22:48:33 qd heev_C_N_L n=2048 have load=1.05 1.06 1.13 gpu_procs=0
+2026-11-29T22:48:33 qd heev_C_N_L n=4096 start load=1.05 1.06 1.13 gpu_procs=0
+2026-11-29T23:39:15 qd heev_C_N_L n=4096 end rc=0 load=2.79 3.73 3.86 gpu_procs=0
+2026-11-29T23:39:15 qd heev_C_N_U n=512 have load=2.79 3.73 3.86 gpu_procs=0
+2026-11-29T23:39:15 qd heev_C_N_U n=1024 have load=2.79 3.73 3.86 gpu_procs=0
+2026-11-29T23:39:15 qd heev_C_N_U n=2048 have load=2.79 3.73 3.86 gpu_procs=0
+2026-11-29T23:39:15 qd heev_C_N_U n=4096 start load=2.79 3.73 3.86 gpu_procs=0
+2026-11-30T00:33:56 qd heev_C_N_U n=4096 end rc=0 load=2.62 3.46 3.64 gpu_procs=0
+2026-11-30T00:33:56 qd heev_C_V_L n=512 have load=2.62 3.46 3.64 gpu_procs=0
+2026-11-30T00:33:56 qd heev_C_V_L n=1024 have load=2.62 3.46 3.64 gpu_procs=0
+2026-11-30T00:33:56 qd heev_C_V_L n=2048 start load=2.62 3.46 3.64 gpu_procs=0
+2026-11-30T01:56:27 qd heev_C_V_L n=2048 end rc=0 load=1.18 1.12 1.10 gpu_procs=0
+2026-11-30T01:56:27 qd heev_C_V_L n=4096 skip (previous 4941.2385s) load=1.18 1.12 1.10 gpu_procs=0
+2026-11-30T01:56:27 qd heev_C_V_U n=512 have load=1.18 1.12 1.10 gpu_procs=0
+2026-11-30T01:56:27 qd heev_C_V_U n=1024 have load=1.18 1.12 1.10 gpu_procs=0
+2026-11-30T01:56:27 qd heev_C_V_U n=2048 start load=1.18 1.12 1.10 gpu_procs=0
+2026-11-30T03:19:27 qd heev_C_V_U n=2048 end rc=0 load=1.04 1.07 1.05 gpu_procs=0
+2026-11-30T03:19:27 qd heev_C_V_U n=4096 skip (previous 4970.42161s) load=1.04 1.07 1.05 gpu_procs=0
+2026-11-30T03:19:27 mpfr getrf_R n=512 have load=1.04 1.07 1.05 gpu_procs=0
+2026-11-30T03:19:27 mpfr getrf_R n=1024 have load=1.04 1.07 1.05 gpu_procs=0
+2026-11-30T03:19:27 mpfr getrf_R n=2048 have load=1.04 1.07 1.05 gpu_procs=0
+2026-11-30T03:19:27 mpfr getrf_R n=4096 have load=1.04 1.07 1.05 gpu_procs=0
+2026-11-30T03:19:27 mpfr getrf_C n=512 have load=1.04 1.07 1.05 gpu_procs=0
+2026-11-30T03:19:27 mpfr getrf_C n=1024 have load=1.04 1.07 1.05 gpu_procs=0
+2026-11-30T03:19:27 mpfr getrf_C n=2048 have load=1.04 1.07 1.05 gpu_procs=0
+2026-11-30T03:19:27 mpfr getrf_C n=4096 start load=1.04 1.07 1.05 gpu_procs=0
+2026-11-30T03:51:22 mpfr getrf_C n=4096 end rc=0 load=3.93 3.97 3.67 gpu_procs=0
+2026-11-30T03:51:22 mpfr potrf_R_L n=512 have load=3.93 3.97 3.67 gpu_procs=0
+2026-11-30T03:51:22 mpfr potrf_R_L n=1024 have load=3.93 3.97 3.67 gpu_procs=0
+2026-11-30T03:51:22 mpfr potrf_R_L n=2048 have load=3.93 3.97 3.67 gpu_procs=0
+2026-11-30T03:51:23 mpfr potrf_R_L n=4096 have load=3.93 3.97 3.67 gpu_procs=0
+2026-11-30T03:51:23 mpfr potrf_R_U n=512 have load=3.93 3.97 3.67 gpu_procs=0
+2026-11-30T03:51:23 mpfr potrf_R_U n=1024 have load=3.93 3.97 3.67 gpu_procs=0
+2026-11-30T03:51:23 mpfr potrf_R_U n=2048 have load=3.93 3.97 3.67 gpu_procs=0
+2026-11-30T03:51:23 mpfr potrf_R_U n=4096 have load=3.93 3.97 3.67 gpu_procs=0
+2026-11-30T03:51:23 mpfr potrf_C_L n=512 have load=3.93 3.97 3.67 gpu_procs=0
+2026-11-30T03:51:23 mpfr potrf_C_L n=1024 have load=3.93 3.97 3.67 gpu_procs=0
+2026-11-30T03:51:23 mpfr potrf_C_L n=2048 have load=3.93 3.97 3.67 gpu_procs=0
+2026-11-30T03:51:23 mpfr potrf_C_L n=4096 have load=3.93 3.97 3.67 gpu_procs=0
+2026-11-30T03:51:23 mpfr potrf_C_U n=512 have load=3.93 3.97 3.67 gpu_procs=0
+2026-11-30T03:51:23 mpfr potrf_C_U n=1024 have load=3.78 3.93 3.66 gpu_procs=0
+2026-11-30T03:51:23 mpfr potrf_C_U n=2048 have load=3.78 3.93 3.66 gpu_procs=0
+2026-11-30T03:51:23 mpfr potrf_C_U n=4096 have load=3.78 3.93 3.66 gpu_procs=0
+2026-11-30T03:51:23 mpfr syev_R_N_L n=512 have load=3.78 3.93 3.66 gpu_procs=0
+2026-11-30T03:51:23 mpfr syev_R_N_L n=1024 have load=3.78 3.93 3.66 gpu_procs=0
+2026-11-30T03:51:23 mpfr syev_R_N_L n=2048 have load=3.78 3.93 3.66 gpu_procs=0
+2026-11-30T03:51:23 mpfr syev_R_N_L n=4096 start load=3.78 3.93 3.66 gpu_procs=0
+2026-11-30T04:36:30 mpfr syev_R_N_L n=4096 end rc=0 load=2.09 2.83 2.95 gpu_procs=0
+2026-11-30T04:36:30 mpfr syev_R_N_U n=512 have load=2.09 2.83 2.95 gpu_procs=0
+2026-11-30T04:36:30 mpfr syev_R_N_U n=1024 have load=2.09 2.83 2.95 gpu_procs=0
+2026-11-30T04:36:30 mpfr syev_R_N_U n=2048 have load=2.09 2.83 2.95 gpu_procs=0
+2026-11-30T04:36:30 mpfr syev_R_N_U n=4096 start load=2.09 2.83 2.95 gpu_procs=0
+2026-11-30T05:21:26 mpfr syev_R_N_U n=4096 end rc=0 load=1.98 2.60 2.69 gpu_procs=0
+2026-11-30T05:21:26 mpfr syev_R_V_L n=512 have load=1.98 2.60 2.69 gpu_procs=0
+2026-11-30T05:21:26 mpfr syev_R_V_L n=1024 have load=1.98 2.60 2.69 gpu_procs=0
+2026-11-30T05:21:26 mpfr syev_R_V_L n=2048 have load=1.98 2.60 2.69 gpu_procs=0
+2026-11-30T05:21:27 mpfr syev_R_V_L n=4096 start load=1.98 2.60 2.69 gpu_procs=0
+2026-11-30T08:24:15 mpfr syev_R_V_L n=4096 end rc=0 load=3.46 3.97 3.99 gpu_procs=0
+2026-11-30T08:24:15 mpfr syev_R_V_U n=512 have load=3.46 3.97 3.99 gpu_procs=0
+2026-11-30T08:24:15 mpfr syev_R_V_U n=1024 have load=3.46 3.97 3.99 gpu_procs=0
+2026-11-30T08:24:15 mpfr syev_R_V_U n=2048 have load=3.46 3.97 3.99 gpu_procs=0
+2026-11-30T08:24:15 mpfr syev_R_V_U n=4096 start load=3.46 3.97 3.99 gpu_procs=0
+2026-11-30T11:24:54 mpfr syev_R_V_U n=4096 end rc=0 load=3.14 3.82 3.93 gpu_procs=0
+2026-11-30T11:24:54 mpfr heev_C_N_L n=512 have load=3.14 3.82 3.93 gpu_procs=0
+2026-11-30T11:24:54 mpfr heev_C_N_L n=1024 have load=3.14 3.82 3.93 gpu_procs=0
+2026-11-30T11:24:54 mpfr heev_C_N_L n=2048 have load=3.14 3.82 3.93 gpu_procs=0
+2026-11-30T11:24:54 mpfr heev_C_N_L n=4096 start load=3.14 3.82 3.93 gpu_procs=0
+2026-11-30T13:06:14 mpfr heev_C_N_L n=4096 end rc=0 load=2.47 3.23 3.27 gpu_procs=0
+2026-11-30T13:06:15 mpfr heev_C_N_U n=512 have load=2.47 3.23 3.27 gpu_procs=0
+2026-11-30T13:06:15 mpfr heev_C_N_U n=1024 have load=2.47 3.23 3.27 gpu_procs=0
+2026-11-30T13:06:15 mpfr heev_C_N_U n=2048 have load=2.35 3.20 3.25 gpu_procs=0
+2026-11-30T13:06:15 mpfr heev_C_N_U n=4096 start load=2.35 3.20 3.25 gpu_procs=0
+2026-11-30T14:53:00 mpfr heev_C_N_U n=4096 end rc=0 load=1.95 2.88 3.01 gpu_procs=0
+2026-11-30T14:53:00 mpfr heev_C_V_L n=512 have load=1.95 2.88 3.01 gpu_procs=0
+2026-11-30T14:53:00 mpfr heev_C_V_L n=1024 have load=1.95 2.88 3.01 gpu_procs=0
+2026-11-30T14:53:01 mpfr heev_C_V_L n=2048 start load=1.95 2.88 3.01 gpu_procs=0
+2026-11-30T15:51:59 mpfr heev_C_V_L n=2048 end rc=0 load=3.02 3.81 3.93 gpu_procs=0
+2026-11-30T15:51:59 mpfr heev_C_V_L n=4096 skip (previous 3508.98171s) load=3.02 3.81 3.93 gpu_procs=0
+2026-11-30T15:51:59 mpfr heev_C_V_U n=512 have load=3.02 3.81 3.93 gpu_procs=0
+2026-11-30T15:51:59 mpfr heev_C_V_U n=1024 have load=3.02 3.81 3.93 gpu_procs=0
+2026-11-30T15:51:59 mpfr heev_C_V_U n=2048 start load=3.02 3.81 3.93 gpu_procs=0
+2026-11-30T16:51:30 mpfr heev_C_V_U n=2048 end rc=0 load=3.10 3.80 3.93 gpu_procs=0
+2026-11-30T16:51:30 mpfr heev_C_V_U n=4096 skip (previous 3541.75291s) load=3.10 3.80 3.93 gpu_procs=0
+2026-11-30T16:51:30 done errors=0 load=3.10 3.80 3.93 gpu_procs=0
