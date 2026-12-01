@@ -94,13 +94,46 @@ struct blas_thread_context {
     mpfr_rnd_t rnd;
     mpfr_exp_t emin, emax;
     mplapack_freal_state freal; // the fixed-precision kernels (../mpfr/openmp/Rfreal_state.h)
-    blas_thread_context() : prec(mpfrxx::default_precision_bits()), rnd(mpfr_get_default_rounding_mode()), emin(mpfr_get_emin()), emax(mpfr_get_emax()), freal(mplapack_freal_tls) {}
+    // Reading the initialization flag does not resolve MPC's lazy defaults.
+    // In particular, real-only calls must not freeze a partial MPC environment
+    // override against the current MPFR defaults.
+    bool has_mpc;
+    mpfrxx::mpc_default_options mpc;
+    blas_thread_context() : prec(mpfrxx::default_precision_bits()), rnd(mpfr_get_default_rounding_mode()), emin(mpfr_get_emin()), emax(mpfr_get_emax()), freal(mplapack_freal_tls), has_mpc(mpfrxx::mpc_defaults_initialized_storage()), mpc(has_mpc ? mpfrxx::default_mpc_options() : mpfrxx::mpc_default_options{}) {}
     struct scope {
+        // Snapshot MPC before changing MPFR: MPC can inherit either default.
+        // Restore the override state, not just its effective values, so a
+        // thread that was inheriting MPFR defaults continues to do so.
+        struct mpc_scope {
+            bool active, old_initialized;
+            mpfrxx::mpc_precision_override_state old_prec;
+            mpfrxx::mpc_rounding_override_state old_rnd;
+            explicit mpc_scope(const blas_thread_context &c) : active(c.has_mpc)
+            {
+                if (!active)
+                    return;
+                old_initialized = mpfrxx::mpc_defaults_initialized_storage();
+                old_prec = mpfrxx::mpc_precision_override_storage();
+                old_rnd = mpfrxx::mpc_rounding_override_storage();
+                // Install the snapshot without loading the worker's environment.
+                mpfrxx::mpc_defaults_initialized_storage() = true;
+                mpfrxx::set_mpc_precision_override(c.mpc.real_precision_bits, c.mpc.imag_precision_bits);
+                mpfrxx::set_mpc_rounding_override(c.mpc.real_rounding_mode, c.mpc.imag_rounding_mode);
+            }
+            ~mpc_scope()
+            {
+                if (!active)
+                    return;
+                mpfrxx::mpc_rounding_override_storage() = old_rnd;
+                mpfrxx::mpc_precision_override_storage() = old_prec;
+                mpfrxx::mpc_defaults_initialized_storage() = old_initialized;
+            }
+        } mpc;
         MplapackMpfrPrecisionScope p;
         mpfr_rnd_t old_rnd;
         mpfr_exp_t old_emin, old_emax;
         mplapack_freal_state old_freal;
-        explicit scope(const blas_thread_context &c) : p(c.prec), old_rnd(mpfr_get_default_rounding_mode()), old_emin(mpfr_get_emin()), old_emax(mpfr_get_emax()), old_freal(mplapack_freal_tls)
+        explicit scope(const blas_thread_context &c) : mpc(c), p(c.prec), old_rnd(mpfr_get_default_rounding_mode()), old_emin(mpfr_get_emin()), old_emax(mpfr_get_emax()), old_freal(mplapack_freal_tls)
         {
             mpfr_set_default_rounding_mode(c.rnd);
             mpfr_set_emin(c.emin);
