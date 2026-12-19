@@ -1,5 +1,6 @@
 // Reproducible factorization and eigensolver timings; separate from the legacy
 // drivers and their benchmark/results output contracts.
+// Standalone GETRS accepts --trans N|T|C (default N).
 #include <mpblas.h>
 #include <mplapack.h>
 #include <algorithm>
@@ -69,14 +70,14 @@ void factor(bool pot, bool upper, INTEGER n, COMPLEX *a, INTEGER *p, INTEGER &in
     if (pot) Cpotrf(upper?"U":"L",n,a,n,info); else Cgetrf(n,n,a,n,p,info);
 }
 #define SOLVE(H,K) \
-void solve(bool pot,bool upper,INTEGER n,INTEGER rhs,H *a,INTEGER *p,H *b,INTEGER &info,bool entry,bool driver) { \
+void solve(bool pot,bool upper,const char *trans,INTEGER n,INTEGER rhs,H *a,INTEGER *p,H *b,INTEGER &info,bool entry,bool driver) { \
     if(entry) { \
         SOLVE_ENTRY(K) \
     } else if(driver) { if(pot) SOLVE_CPU(K##posv)(upper?"U":"L",n,rhs,a,n,b,n,info); else SOLVE_CPU(K##gesv)(n,rhs,a,n,p,b,n,info); } \
-    else { if(pot) SOLVE_CPU(K##potrs)(upper?"U":"L",n,rhs,a,n,b,n,info); else SOLVE_CPU(K##getrs)("N",n,rhs,a,n,p,b,n,info); } \
+    else { if(pot) SOLVE_CPU(K##potrs)(upper?"U":"L",n,rhs,a,n,b,n,info); else SOLVE_CPU(K##getrs)(trans,n,rhs,a,n,p,b,n,info); } \
 }
 #ifdef MPLAPACK_FACTOR_CUDA
-#define SOLVE_ENTRY(K) if(!(driver?(pot?ENTRY(K##posv)(upper?"U":"L",n,rhs,a,n,b,n,info):ENTRY(K##gesv)(n,rhs,a,n,p,b,n,info)):(pot?ENTRY(K##potrs)(upper?"U":"L",n,rhs,a,n,b,n,info):ENTRY(K##getrs)("N",n,rhs,a,n,p,b,n,info)))) throw std::runtime_error("entry rejected");
+#define SOLVE_ENTRY(K) if(!(driver?(pot?ENTRY(K##posv)(upper?"U":"L",n,rhs,a,n,b,n,info):ENTRY(K##gesv)(n,rhs,a,n,p,b,n,info)):(pot?ENTRY(K##potrs)(upper?"U":"L",n,rhs,a,n,b,n,info):ENTRY(K##getrs)(trans,n,rhs,a,n,p,b,n,info)))) throw std::runtime_error("entry rejected");
 #else
 #define SOLVE_ENTRY(K) throw std::runtime_error("--entry requires CUDA benchmark");
 #endif
@@ -244,7 +245,49 @@ template<class T> void run_eigen(INTEGER n, bool complex, bool upper, const char
     std::fflush(stdout);
 }
 
-template<class T> void run(INTEGER n, bool pot, bool complex, bool upper,INTEGER requested_rhs,bool entry,bool driver,int requested_repeats,int inverse_op,bool samples,int warmups) {
+// GETRS uses packed factors with P*A=L*U. Apply op(A) to the computed
+// solution, including the pivots, before comparing with the original RHS.
+#define APPLY_GETRS(H,K) \
+REAL apply_getrs(const char *trans,INTEGER n,INTEGER rhs,H *a,INTEGER *p,H *x) { \
+    const bool notran=*trans=='N'; \
+    if (!notran) K##laswp(rhs,x,n,1,n,p,1); \
+    K##trmm("L",notran?"U":"L",trans,notran?"N":"U",n,rhs,H(1),a,n,x,n); \
+    K##trmm("L",notran?"L":"U",trans,notran?"U":"N",n,rhs,H(1),a,n,x,n); \
+    if (notran) K##laswp(rhs,x,n,1,n,p,-1); \
+    std::vector<REAL> work(n); \
+    const char *norm=notran?"I":"1"; \
+    const REAL lnorm=K##lantr(norm,"L","U",n,n,a,n,work.data()); \
+    return lnorm*K##lantr(norm,"U","N",n,n,a,n,work.data()); \
+}
+APPLY_GETRS(REAL,R)
+APPLY_GETRS(COMPLEX,C)
+#undef APPLY_GETRS
+
+template<class T> void check_getrs(const std::string &name,const char *trans,INTEGER n,INTEGER rhs,T *a,INTEGER *p,
+                                   const std::vector<T> &x,const std::vector<T> &original_b) {
+    std::vector<T> product=x;
+    // The product of the factor norms bounds the infinity norm of op(A).
+    const REAL anorm=apply_getrs(trans,n,rhs,a,p,product.data());
+    const REAL roundoff=REAL(16*n)*Rlamch("E");
+    for (INTEGER j=0;j<rhs;++j) {
+        REAL xnorm=0, bnorm=0;
+        const size_t start=size_t(j)*n;
+        for (size_t k=start;k<start+n;++k) {
+            xnorm=std::max(xnorm,eigen_magnitude(x[k]));
+            bnorm=std::max(bnorm,eigen_magnitude(original_b[k]));
+        }
+        const REAL tolerance=roundoff*(anorm*xnorm+bnorm);
+        // An infinite x would give an infinite tolerance that any residual meets
+        // (inf - inf is NaN for every type here; a NaN in x fails the loop below).
+        if (!((tolerance-tolerance)==REAL(0)))
+            throw std::runtime_error(name+" solve gave a non-finite solution");
+        for (size_t k=start;k<start+n;++k)
+            if (!(eigen_magnitude(T(product[k]-original_b[k]))<=tolerance))
+                throw std::runtime_error(name+" solve residual too large");
+    }
+}
+
+template<class T> void run(INTEGER n, bool pot, bool complex, bool upper,INTEGER requested_rhs,bool entry,bool driver,int requested_repeats,int inverse_op,bool samples,int warmups,const char *trans) {
     std::mt19937 rng(20261101);
     std::vector<T> a(size_t(n)*n), g(a.size());
     for (INTEGER j=0;j<n;++j) for (INTEGER i=0;i<=j;++i) {
@@ -254,9 +297,11 @@ template<class T> void run(INTEGER n, bool pot, bool complex, bool upper,INTEGER
     // Synthetic GETRI factors of a well-conditioned matrix: U retains the
     // dominant diagonal, while unit L has small subdiagonal entries. Do not
     // accidentally benchmark an exponentially ill-conditioned random unit L.
-    if(inverse_op==3) for(INTEGER j=0;j<n;++j) for(INTEGER i=j+1;i<n;++i)
-        a[i+j*n] /= T(2*n);
     INTEGER rhs=requested_rhs==0?n:requested_rhs;
+    // The standalone GETRS uses the same synthetic factors: a random unit L
+    // would make x overflow for large n and the residual check meaningless.
+    if(inverse_op==3 || (inverse_op<0 && rhs>=0 && !driver && !pot)) for(INTEGER j=0;j<n;++j) for(INTEGER i=j+1;i<n;++i)
+        a[i+j*n] /= T(2*n);
     std::vector<T> original_b(rhs<0?0:size_t(n)*rhs),b;
     for(auto &v:original_b) v=scalar<T>(rng);
     std::vector<INTEGER> piv(n);
@@ -264,6 +309,8 @@ template<class T> void run(INTEGER n, bool pot, bool complex, bool upper,INTEGER
     // This avoids timing (or repeatedly paying for) an unrelated factorization.
     if((rhs>=0 && !driver) || inverse_op>=0) for(INTEGER i=0;i<n;++i) piv[i]=n;
     const char *inverse_names[]={complex?"Ctrtri":"Rtrtri",complex?"Clauum":"Rlauum",complex?"Cpotri":"Rpotri",complex?"Cgetri":"Rgetri"};
+    std::string routine=inverse_op>=0?inverse_names[inverse_op]:rhs<0?(pot?(complex?"Cpotrf":"Rpotrf"):(complex?"Cgetrf":"Rgetrf")):driver?(pot?(complex?"Cposv":"Rposv"):(complex?"Cgesv":"Rgesv")):(pot?(complex?"Cpotrs":"Rpotrs"):(complex?"Cgetrs":"Rgetrs"));
+    if (*trans!='N') { routine+='_'; routine+=*trans; }
     const INTEGER lw=inverse_op==3?std::max(INTEGER(1),n*iMlaenv(1,inverse_names[3]," ",n,-1,-1,-1)):1;
     std::vector<T> work(lw);
     double best=1e100;
@@ -273,7 +320,7 @@ template<class T> void run(INTEGER n, bool pot, bool complex, bool upper,INTEGER
         auto start=std::chrono::steady_clock::now();
         if(inverse_op>=0) inverse(inverse_op,upper,n,g.data(),piv.data(),work.data(),lw,info,entry);
         else if(rhs<0) factor(pot,upper,n,g.data(),piv.data(),info,entry);
-        else solve(pot,upper,n,rhs,g.data(),piv.data(),b.data(),info,entry,driver);
+        else solve(pot,upper,trans,n,rhs,g.data(),piv.data(),b.data(),info,entry,driver);
 #ifdef MPLAPACK_FACTOR_CUDA
         cudaError_t status = cudaDeviceSynchronize();
 #endif
@@ -288,9 +335,10 @@ template<class T> void run(INTEGER n, bool pot, bool complex, bool upper,INTEGER
         if (info) throw std::runtime_error("factorization info="+std::to_string(info));
         if(r<0) { cold_setup_seconds=0; continue; }
         best=std::min(best,seconds);
+        if (r==repeats-1 && inverse_op<0 && rhs>=0 && !driver && !pot)
+            check_getrs(routine,trans,n,rhs,a.data(),piv.data(),b,original_b);
         if(samples) {
-            const char *name=inverse_op>=0?inverse_names[inverse_op]:rhs<0?(pot?(complex?"Cpotrf":"Rpotrf"):(complex?"Cgetrf":"Rgetrf")):driver?(pot?(complex?"Cposv":"Rposv"):(complex?"Cgesv":"Rgesv")):(pot?(complex?"Cpotrs":"Rpotrs"):(complex?"Cgetrs":"Rgetrs"));
-            std::printf("%s,%ld,%ld,%d,%s,%.9g\n",name,long(n),long(rhs),r,(r || warmups)?"warm":"cold",seconds);
+            std::printf("%s,%ld,%ld,%d,%s,%.9g\n",routine.c_str(),long(n),long(rhs),r,(r || warmups)?"warm":"cold",seconds);
             std::fflush(stdout);
         }
     }
@@ -302,17 +350,16 @@ template<class T> void run(INTEGER n, bool pot, bool complex, bool upper,INTEGER
         return;
     }
     double flops=((rhs>=0 && !driver?0:(pot?1.0:2.0)*double(n)*double(n)*double(n)/3)+(rhs<0?0:2.0*n*n*rhs))*(complex?4:1);
-    const char *routine=rhs<0?(pot?(complex?"Cpotrf":"Rpotrf"):(complex?"Cgetrf":"Rgetrf")):driver?(pot?(complex?"Cposv":"Rposv"):(complex?"Cgesv":"Rgesv")):(pot?(complex?"Cpotrs":"Rpotrs"):(complex?"Cgetrs":"Rgetrs"));
-    if(rhs<0) std::printf("%s,%ld,%d,%.9g,%.9g\n",routine,long(n),repeats,best,flops/best/1e9);
-    else std::printf("%s,%ld,%ld,%d,%.9g,%.9g\n",routine,long(n),long(rhs),repeats,best,flops/best/1e9);
+    if(rhs<0) std::printf("%s,%ld,%d,%.9g,%.9g\n",routine.c_str(),long(n),repeats,best,flops/best/1e9);
+    else std::printf("%s,%ld,%ld,%d,%.9g,%.9g\n",routine.c_str(),long(n),long(rhs),repeats,best,flops/best/1e9);
     std::fflush(stdout);
 }
 }
 int main(int argc, char **argv) {
     try {
         INTEGER limit=2048,rhs=-1; int repeats=-1,inverse_op=-1,warmups=0; bool pot=false, complex=false, upper=false,entry=false,driver=true,samples=false;
-        bool syev=false;
-        const char *jobz=nullptr;
+        bool syev=false, getrs=false, other_routine=false;
+        const char *jobz=nullptr, *trans=nullptr;
         std::set<INTEGER> sizes;
         for (int i=1;i<argc;++i) {
             if (!std::strcmp(argv[i],"--samples")) samples=true;
@@ -322,15 +369,20 @@ int main(int argc, char **argv) {
                     throw std::runtime_error("--jobz requires N or V");
                 jobz=argv[i];
             }
+            else if (!std::strcmp(argv[i],"--trans")) {
+                if (++i==argc || (std::strcmp(argv[i],"N") && std::strcmp(argv[i],"T") && std::strcmp(argv[i],"C")))
+                    throw std::runtime_error("--trans requires N, T, or C");
+                trans=argv[i];
+            }
             else if (!std::strcmp(argv[i],"--trtri")) inverse_op=0;
             else if (!std::strcmp(argv[i],"--lauum")) inverse_op=1;
             else if (!std::strcmp(argv[i],"--potri")) inverse_op=2;
             else if (!std::strcmp(argv[i],"--getri")) inverse_op=3;
-            else if (!std::strcmp(argv[i],"--potrf")) pot=true;
-            else if (!std::strcmp(argv[i],"--gesv")) { pot=false; rhs=1; }
-            else if (!std::strcmp(argv[i],"--posv")) { pot=true; rhs=1; }
-            else if (!std::strcmp(argv[i],"--getrs")) { pot=false; rhs=1; driver=false; }
-            else if (!std::strcmp(argv[i],"--potrs")) { pot=true; rhs=1; driver=false; }
+            else if (!std::strcmp(argv[i],"--potrf")) { pot=true; other_routine=true; }
+            else if (!std::strcmp(argv[i],"--gesv")) { pot=false; rhs=1; other_routine=true; }
+            else if (!std::strcmp(argv[i],"--posv")) { pot=true; rhs=1; other_routine=true; }
+            else if (!std::strcmp(argv[i],"--getrs")) { pot=false; rhs=1; driver=false; getrs=true; }
+            else if (!std::strcmp(argv[i],"--potrs")) { pot=true; rhs=1; driver=false; other_routine=true; }
             else if (!std::strcmp(argv[i],"--entry")) entry=true;
             else if (!std::strcmp(argv[i],"--legacy")) {
 #ifdef MPLAPACK_FACTOR_CUDA
@@ -362,11 +414,15 @@ int main(int argc, char **argv) {
                 long n=std::stol(value,&end);
                 if (end!=value.size() || n<1 || n>100000) throw std::runtime_error("invalid size");
                 if (single) sizes.insert(n); else limit=n;
-            } else throw std::runtime_error("usage: Rfactor [--potrf | --gesv | --posv | --getrs | --potrs | --trtri | --lauum | --potri | --getri | --syev [--jobz N|V]] [--nrhs N (0=n)] [--entry | --legacy] [--repeat N] [--warmup N] [--samples] [--complex] [--upper] [--max N | --n N ...]\n"
+            } else throw std::runtime_error("usage: Rfactor [--potrf | --gesv | --posv | --getrs [--trans N|T|C] | --potrs | --trtri | --lauum | --potri | --getri | --syev [--jobz N|V]] [--nrhs N (0=n)] [--entry | --legacy] [--repeat N] [--warmup N] [--samples] [--complex] [--upper] [--max N | --n N ...]\n"
+                                            "  --trans: GETRS only, defaults to N; C is equivalent to T for real types.\n"
                                             "  --syev: Rsyev (Cheev with --complex), jobz V and uplo L by default.\n"
                                             "  Nominal flops: 4n^3/3 for jobz N, 9n^3 for jobz V; 4x for complex.\n"
                                             "  --syev cannot be combined with other routines, --nrhs, --entry, --legacy, or --samples.");
         }
+        if (trans && (!getrs || other_routine || inverse_op>=0 || syev))
+            throw std::runtime_error("--trans requires --getrs without another routine");
+        if (!trans) trans="N";
         if (!syev && jobz) throw std::runtime_error("--jobz requires --syev");
         if (syev && (pot || rhs>=0 || inverse_op>=0 || entry || samples))
             throw std::runtime_error("--syev cannot be combined with other routines, --nrhs, --entry, or --samples");
@@ -405,7 +461,7 @@ int main(int argc, char **argv) {
             if (syev) {
                 if (complex) run_eigen<COMPLEX>(n,true,upper,jobz?jobz:"V",repeats,warmups);
                 else run_eigen<REAL>(n,false,upper,jobz?jobz:"V",repeats,warmups);
-            } else if (complex) run<COMPLEX>(n,pot,true,upper,rhs,entry,driver,repeats,inverse_op,samples,warmups); else run<REAL>(n,pot,false,upper,rhs,entry,driver,repeats,inverse_op,samples,warmups);
+            } else if (complex) run<COMPLEX>(n,pot,true,upper,rhs,entry,driver,repeats,inverse_op,samples,warmups,trans); else run<REAL>(n,pot,false,upper,rhs,entry,driver,repeats,inverse_op,samples,warmups,trans);
         }
     } catch (const std::exception &e) { std::fprintf(stderr,"%s\n",e.what()); return 1; }
 }
