@@ -220,6 +220,53 @@ template<class E> L3_HD void factor_chol_leaf(factor_job<E> &j,bool upper,long n
     if(j.status[0]) j.status[0]=2;
 }
 #ifndef MPLAPACK_MPFR_CUDA_HOST_EMULATION
+#ifndef MPLAPACK_MPFR_FACTOR_COMPLEX
+// As in 31f12ac2d, keep the SM's warps together between multiply and add:
+// the 512-bit step overflows Volta's instruction cache. Only whole blocks
+// may exit early; even lanes above the diagonal must reach every barrier.
+template<class G,class J> __global__ __launch_bounds__(G::threads,G::min_blocks)
+void factor_right_lockstep_kernel(J j,int *failed) {
+    constexpr int MR=G::MR,NR=G::NR,KR=G::KR;
+    static_assert(MR>=NR && NR>=KR,"one thread per shared tile entry");
+    // value_gemm_lockstep_fits() counts only the GEMM tiles; active[] is extra.
+    static_assert(sizeof(typename G::shared)+KR*NR*sizeof(bool)<=48*1024,"static shared memory");
+    const long i0=j.first+(long)blockIdx.x*MR,j0=j.first+(long)blockIdx.y*NR;
+    if(i0+MR<=j0) return;
+    __shared__ __align__(16) unsigned char storage[sizeof(typename G::shared)];
+    auto &sh=*reinterpret_cast<typename G::shared*>(storage);
+    __shared__ bool active[KR][NR];
+    static_assert(sizeof(typename G::shared)+sizeof(bool)*KR*NR<=48*1024,"lower Lockstep tiles exceed static shared memory");
+    const int t=threadIdx.x,x=t%MR,y=t/MR;
+    const long i=i0+x,col=j0+y;
+    const bool in=j.mine(i,col),rank=i/j.nb==col/j.nb;
+    typename J::V acc=j.p.reg(0);
+    j.init(acc,i,col);
+    for(long q=0;q<j.k;q+=KR) {
+        const int l=y;
+        if(l<KR && q+l<j.k) {
+            if(i<j.n) sh.a[l][x]=j.p.at(j.a,i,j.col+q+l);
+            if(x<NR && j0+x<j.first+j.cols) {
+                auto b=j.p.at(j.a,j0+x,j.col+q+l);
+                active[l][x]=!j.p.iszero(b);
+                // Real scaling is identical for SYRK and GEMM.
+                j.p.scaled(sh.b[l][x],b,false,j.constants);
+            }
+        }
+        __syncthreads();
+        for(int r=0;r<KR && q+r<j.k;++r) {
+            // Only the eventual diagonal block skips original zeros.
+            const bool use=in && (!rank || active[r][y]);
+            auto product=j.p.reg(2);
+            if(use) j.p.product(product,sh.b[r][y],sh.a[r][x]);
+            __syncthreads();
+            if(use) j.p.accumulate(acc,product,i==col);
+        }
+        __syncthreads();
+    }
+    j.finish(acc,i,col);
+    if(failed && !j.p.ok()) atomicExch(failed,1);
+}
+#endif
 template<class E> __global__ void factor_chol_leaf_kernel(factor_job<E> j,bool upper,long n,int *failed) {
     j.e.thread(0); factor_chol_leaf(j,upper,n);
     if(!j.e.ok) atomicExch(failed,1);
@@ -513,6 +560,18 @@ template<class E> class factor_context {
             j.p.e=engine.update(); j.a=a; j.constants=constants;
             j.n=n; j.nb=nb; j.col=col; j.k=k; j.first=first; j.cols=cols;
 #ifndef MPLAPACK_MPFR_CUDA_HOST_EMULATION
+#ifndef MPLAPACK_MPFR_FACTOR_COMPLEX
+            if constexpr(value_gemm_lockstep_fits<typename U::V>()) {
+                const gemm_shape g{true,false,n-first,cols,k,a.ld,a.ld,a.ld,0,1};
+                if(value_gemm_lockstep_shape<typename U::V>(g)) {
+                    using G=value_gemm_job<U,true,false,true>;
+                    dim3 grid((unsigned)((g.m+G::MR-1)/G::MR),(unsigned)((g.n+G::NR-1)/G::NR));
+                    factor_right_lockstep_kernel<G><<<grid,G::threads,0,stream()>>>(j,failed.p);
+                    error=cudaGetLastError();
+                    return;
+                }
+            }
+#endif
             error=mplapack_lapack_gpu::right_chol_device(j,stream(),failed.p);
 #else
             error=mplapack_lapack_gpu::right_chol_host(j);

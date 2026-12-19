@@ -26,7 +26,9 @@
  *
  */
 
-// Rlasr of the optimized libraries: try freal before the reference routine.
+// Rlasr of the optimized libraries: try MPFR freal first, then use the
+// reference code on independent column ranges (side L) or row ranges (side R).
+// Each element sees the same rotation order as in one reference call.
 
 #include <mpblas.h>
 #include <mplapack.h>
@@ -38,10 +40,29 @@
 #include "../../reference/Rlasr.cpp"
 #undef Rlasr
 
+#include "../../../mpblas/optimized/common/Rblas_split_common.h"
+
 void Rlasr(const char *side, const char *pivot, const char *direct, INTEGER const m, INTEGER const n, REAL *c, REAL *s, REAL *a, INTEGER const lda) {
 #if defined(MPLAPACK_BUILD_WITH_MPFR) && !defined(MPLAPACK_FREAL_INSTANCE)
     if (Rlasr_freal(side, pivot, direct, m, n, c, s, a, lda))
         return;
+#endif
+#ifdef _OPENMP
+    if (!omp_in_parallel()) {
+        const bool left = Mlsame(side, "L");
+        if ((left || Mlsame(side, "R")) && (Mlsame(pivot, "V") || Mlsame(pivot, "T") || Mlsame(pivot, "B")) &&
+            (Mlsame(direct, "F") || Mlsame(direct, "B")) && m > 0 && n > 0 && lda >= m) {
+            const INTEGER parts = left ? n : m;
+            const INTEGER rotations = (left ? m : n) - 1;
+            if (mplapack_blas::blas_split(4.0 * rotations * parts, parts, [&](long p0, long p1) {
+                    if (left)
+                        Rlasr_reference_cpu(side, pivot, direct, m, p1 - p0, c, s, a + p0 * lda, lda);
+                    else
+                        Rlasr_reference_cpu(side, pivot, direct, p1 - p0, n, c, s, a + p0, lda);
+                }))
+                return;
+        }
+    }
 #endif
     Rlasr_reference_cpu(side, pivot, direct, m, n, c, s, a, lda);
 }

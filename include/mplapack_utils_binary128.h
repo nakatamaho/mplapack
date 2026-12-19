@@ -721,7 +721,9 @@ inline mplapackint nint(_Float128 a) {
 }
 
 static inline _Float128 cabs1(const std::complex<_Float128> &z) { return fabsf128(z.real()) + fabsf128(z.imag()); }
-inline _Float128 pi(_Float128 dummy) { return M_PIf128; }
+// Not M_PIf128: older glibc (e.g. RHEL 8) defines it with the GNU 'q' suffix in C++, which strict
+// -std=c++17 rejects. This branch is selected only when the F128 suffix was detected to compile.
+inline _Float128 pi(_Float128 /*dummy*/) { return 3.14159265358979323846264338327950288F128; }
 
 #elif MPLAPACK_BINARY128_MATH == MPLAPACK_BINARY128_MATH_LDBL
 #include <cmath>

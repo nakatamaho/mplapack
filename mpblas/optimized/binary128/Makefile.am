@@ -110,6 +110,8 @@ $(MPLAPACK_OPT_REFERENCE_SOURCES) \
 ../../../mplapack/optimized/common/Rlauum.cpp \
 ../../../mplapack/optimized/common/Clauum.cpp \
 ../../../mplapack/optimized/common/Rsteqr.cpp \
+../../../mplapack/optimized/common/Rgebrd.cpp \
+../../../mplapack/optimized/common/Cgebrd.cpp \
 ../../../mplapack/optimized/common/Csteqr.cpp \
 ../../../mplapack/optimized/common/Rlasr.cpp \
 ../../../mplapack/optimized/common/Clasr.cpp \
@@ -117,6 +119,9 @@ $(MPLAPACK_BINARY128_OPTIMIZED_SOURCES)
 
 libmplapack_binary128_opt_la_LDFLAGS = $(AM_LDFLAGS) -version-info $(MPLAPACK_LT_VERSION_INFO) -Wl,-rpath,$(libdir)
 libmplapack_binary128_opt_la_LIBADD = $(OPENMP_LIBS)
+if BINARY128_USE_QUADMATH
+libmplapack_binary128_opt_la_LIBADD += $(QUADMATH_LDFLAGS) -lquadmath
+endif
 if IS_MACOS
 libmplapack_binary128_opt_la_LDFLAGS += -Wl,-flat_namespace,-undefined,dynamic_lookup
 endif
