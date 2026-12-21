@@ -19,14 +19,18 @@ entries without changing those historical timing conclusions.
   dimensions, pointers or pivots, n=0, GETRI workspace queries, disabled or
   below-threshold calls, memory/transfer/kernel errors reject publication.
 * A stays on the device through every step: one matrix upload/download,
-  O(n*nb) scratch for GETRI, O(1) device status otherwise. Only referenced
+  O(n*nb) scratch for blocked TRTRI (also inside POTRI/GETRI), GETRI's
+  separate workspace and O(1) device status. Only referenced
   triangles are uploaded/published; padding and unit-diagonal storage are
   preserved. Pivots are input-only. A non-unit zero diagonal returns the
   first singular index before any inverse arithmetic or A modification.
 * Default uses the reference iMlaenv blocking, flags, full reductions and
   scalar representations, with BF operators and `-fmad=false` /
-  `-ffp-contract=off`. No reduction axis is split. TRMM/TRSM distribute only
-  independent columns/rows; GEMM distributes output elements. The current
+  `-ffp-contract=off`. No reduction axis is split. TRTRI's left-N TRMM
+  snapshots the scaled input and zero decisions before distributing independent
+  output elements. Right-N TRSM distributes rows; GEMM distributes output
+  elements. Blocked TRTI2 snapshots one column at a time in shared memory.
+  The current
   fast setting retains the same reference-order device arithmetic.
 * Device leaves and their missing BLAS dependencies are generated from the
   **unchanged** FABLE sources by `misc/gen_inverse_device_reference.py`.
@@ -85,6 +89,10 @@ checks product/inverse residuals. n=0/query numerical wrapper cases use the
 CPU's no-computation semantics; separate direct-entry rejection checks
 require untouched A/work/pivots/info for these cases. Device tests exit 77
 without a device; host emulation needs neither a GPU nor nvcc.
+
+The BF device test also compares TRTRI, POTRI and GETRI against the old
+CUDA schedule at n=65/131/256. `--time-trtri` instead runs real lower
+nonunit TRTRI with verbose timings at n=131 (warmup), 1024 and 2048.
 
 CMake registers full, quick, and fast-quick tests with SKIP_RETURN_CODE 77.
 Autotools `make check` includes the host variant. Full numerical sweeps,
