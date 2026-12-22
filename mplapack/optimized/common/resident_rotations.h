@@ -12,7 +12,6 @@ template<class Scalar, class Element = Scalar> struct Resident {
     virtual void drain() = 0;
     virtual void download(Element *) = 0;
 };
-#if defined(MPLAPACK_BUILD_WITH_DD)
-std::unique_ptr<Resident<dd_real>> make_dd(size_t rows, size_t cols);
-#endif
+template<class Scalar, class Element>
+std::unique_ptr<Resident<Scalar, Element>> make_rows(size_t rows, size_t cols);
 }

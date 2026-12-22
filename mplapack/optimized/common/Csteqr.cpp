@@ -38,7 +38,11 @@
 #include "../../reference/Csteqr.cpp"
 #undef Csteqr
 
+#ifdef MPLAPACK_STEQR_CPU_DISPATCH
+static void steqr_cpu(const char *compz, INTEGER const n, REAL *d, REAL *e, COMPLEX *z, INTEGER const ldz, REAL *work, INTEGER &info) {
+#else
 void Csteqr(const char *compz, INTEGER const n, REAL *d, REAL *e, COMPLEX *z, INTEGER const ldz, REAL *work, INTEGER &info) {
+#endif
 #if defined(MPLAPACK_BUILD_WITH_MPFR) && !defined(MPLAPACK_FREAL_INSTANCE)
     if (Csteqr_freal(compz, n, d, e, z, ldz, work, info))
         return;

@@ -124,7 +124,7 @@ Rtrtri.cpp Ctrtri.cpp Rlauum.cpp Clauum.cpp Rpotri.cpp Cpotri.cpp Rgetri.cpp Cge
 Rsteqr.cpp Rsteqr_gpu_cuda.cu \
 ../../../../mplapack/optimized/common/Rgebrd.cpp \
 ../../../../mplapack/optimized/common/Cgebrd.cpp \
-../../../../mplapack/optimized/common/Csteqr.cpp \
+Csteqr.cpp \
 ../../../../mplapack/optimized/common/Rlasr.cpp \
 ../../../../mplapack/optimized/common/Clasr.cpp \
 Rgetrs.cpp Rpotrs.cpp Rgesv.cpp Rposv.cpp Cgetrs.cpp Cpotrs.cpp Cgesv.cpp Cposv.cpp Rsolver_gpu_cuda.cu \

@@ -33,11 +33,11 @@ and an update stream are connected by ready/done events: each block row's
 next-panel segment is solved first, then the far segment overlaps the next
 diagonal factorization. Both streams are joined before publishing results.
 
-# STEQR eigenvector rotations (real dd)
+# STEQR eigenvector rotations (dd)
 
-`Rsteqr_dd_cuda` keeps Z on the calling thread's current CUDA device while
-scalar iteration runs on the host. It neither selects a device nor distributes
-work across GPUs. Controls are read on each call:
+`Rsteqr_dd_cuda` and `Csteqr_dd_cuda` keep Z on the calling thread's current CUDA device while
+scalar iteration runs on the host. Neither selects a device or distributes
+work across GPUs. Complex Z uses two independent real lanes per row. Controls are read on each call:
 
 - `MPLAPACK_DD_STEQR_CUDA=1` opts in (disabled by default).
 - `MPLAPACK_DD_LAPACK_CUDA=0` vetoes offload even when opted in.
@@ -51,12 +51,13 @@ work across GPUs. Controls are read on each call:
 
 Only `COMPZ='V'` (case insensitive), valid dimensions and buffers, finite
 D/E/Z and at least one rotation sweep qualify. The build requires `QD_BF_ADD`
-and `QD_BF_MUL`. Only x86/SSE hosts with round-to-nearest in both the host
-and MXCSR checks and with FTZ and DAZ off are eligible.
+and `QD_BF_MUL`. Offload requires an x86/SSE host build with
+`FLT_EVAL_METHOD == 0` (no excess precision), round-to-nearest in both
+the host and MXCSR checks, and FTZ and DAZ off.
 
 On ineligibility, allocation or CUDA failure, or nonfinite downloaded Z,
 the entry returns false without changing D, E, Z, WORK or INFO. Public
-`Rsteqr` then runs the CPU path. A completed offload can return true with
+`Rsteqr` or `Csteqr` then runs the CPU path. A completed offload can return true with
 positive INFO and partial results if iteration did not converge.
 
 For Volta (V100), pass this make argument on a clean Automake rebuild in

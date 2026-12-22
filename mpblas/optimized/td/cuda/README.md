@@ -30,3 +30,30 @@ against the old per-call GPU path are superseded by the CPU-library retune.
 See the dd LU notes for reference ordering, pivot semantics, two-stream
 scheduling and transactional A/ipiv/info publication. The dispatchers use
 the optimized CPU LU when an entry returns false.
+
+# STEQR eigenvector rotations (td)
+
+`Rsteqr_td_cuda` and `Csteqr_td_cuda` keep Z on the calling thread's current CUDA device while
+scalar iteration runs on the host. Neither selects a device or distributes
+work across GPUs. Complex Z uses two independent real lanes per row. Controls are read on each call:
+
+- `MPLAPACK_TD_STEQR_CUDA=1` opts in (disabled by default).
+- `MPLAPACK_TD_LAPACK_CUDA=0` vetoes offload even when opted in.
+- `MPLAPACK_TD_CUDA_NGPUS` must be unset or exactly `1`.
+- `MPLAPACK_TD_STEQR_CUDA_MIN=N` sets a nonnegative minimum n (effective
+  default and floor 2). Invalid values decline offload.
+- `MPLAPACK_TD_STEQR_CUDA_VERBOSE=1` reports n, sweep and rotation counts
+  and wall seconds on stderr. Upload includes host copies, validation,
+  allocation, packing and transfer; apply includes host iteration through
+  stream drain; download ends before final validation, swaps and commit.
+
+Only `COMPZ='V'` (case insensitive), valid dimensions and buffers, finite
+D/E/Z and at least one rotation sweep qualify. The build requires `QD_BF_ADD`
+and `QD_BF_MUL`. Offload requires an x86/SSE host build with
+`FLT_EVAL_METHOD == 0` (no excess precision), round-to-nearest in both
+the host and MXCSR checks, and FTZ and DAZ off.
+
+On ineligibility, allocation or CUDA failure, or nonfinite downloaded Z,
+the entry returns false without changing D, E, Z, WORK or INFO. Public
+`Rsteqr` or `Csteqr` then runs the CPU path. A completed offload can return true with
+positive INFO and partial results if iteration did not converge.

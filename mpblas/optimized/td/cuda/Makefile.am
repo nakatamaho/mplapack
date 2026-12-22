@@ -19,7 +19,7 @@ NVCC_TD_CUDA_FLAGS = -std=c++17 -fmad=false -I$(srcdir) -I$(top_builddir)/includ
 .cu.lo:
 	$(top_srcdir)/misc/cudalt.py $@ $(NVCC) $(NVCC_GLIBC_FEATURE_FLAGS) $(NVCC_TD_CUDA_FLAGS) --compiler-options=\"$(CFLAGS) $(DEFAULT_INCLUDES) $(INCLUDES) $(CPPFLAGS) \" $(AMPERE_FLAGS) $(HOPPER_FLAGS) -c $<
 
-Rgemm_gpu_cuda.lo Rgemm_gpu_cuda.o Rpotrf_gpu_cuda.lo Rpotrf_gpu_cuda.o Rgetrf_gpu_cuda.lo Rgetrf_gpu_cuda.o Rsolver_gpu_cuda.lo Rsolver_gpu_cuda.o Rinverse_gpu_cuda.lo Rinverse_gpu_cuda.o: NVCC_TD_CUDA_FLAGS += -Xcompiler=-ffp-contract=off
+Rgemm_gpu_cuda.lo Rgemm_gpu_cuda.o Rpotrf_gpu_cuda.lo Rpotrf_gpu_cuda.o Rsteqr_gpu_cuda.lo Rsteqr_gpu_cuda.o Rgetrf_gpu_cuda.lo Rgetrf_gpu_cuda.o Rsolver_gpu_cuda.lo Rsolver_gpu_cuda.o Rinverse_gpu_cuda.lo Rinverse_gpu_cuda.o: NVCC_TD_CUDA_FLAGS += -Xcompiler=-ffp-contract=off
 
 # Header dependencies of the .cu objects, written by nvcc through
 # misc/cudalt.py (automake does not track the .cu.lo suffix rule).
@@ -119,10 +119,10 @@ $(MPLAPACK_ACCEL_REFERENCE_SOURCES) \
 Rtrtri.cpp Ctrtri.cpp Rlauum.cpp Clauum.cpp Rpotri.cpp Cpotri.cpp Rgetri.cpp Cgetri.cpp Rinverse_gpu_cuda.cu \
 ../../../../mplapack/optimized/common/Rlaswp.cpp \
 ../../../../mplapack/optimized/common/Claswp.cpp \
-../../../../mplapack/optimized/common/Rsteqr.cpp \
+Rsteqr.cpp Rsteqr_gpu_cuda.cu \
 ../../../../mplapack/optimized/common/Rgebrd.cpp \
 ../../../../mplapack/optimized/common/Cgebrd.cpp \
-../../../../mplapack/optimized/common/Csteqr.cpp \
+Csteqr.cpp \
 ../../../../mplapack/optimized/common/Rlasr.cpp \
 ../../../../mplapack/optimized/common/Clasr.cpp \
 Rgetrs.cpp Rpotrs.cpp Rgesv.cpp Rposv.cpp Cgetrs.cpp Cpotrs.cpp Cgesv.cpp Cposv.cpp Rsolver_gpu_cuda.cu \
