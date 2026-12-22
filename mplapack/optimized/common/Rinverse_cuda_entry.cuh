@@ -85,6 +85,13 @@ template<class H> static bool inverse_call(const char *name,int kind,const char 
         mplapack_lapack_gpu::buffer<long> pivots;
         if(matrix.allocate(n,n) || (kind==3 && (workspace.allocate(wcount) || pivots.allocate(n))))return false;
         mplapack_inverse_gpu::context<InverseOps,complex> ctx;if(ctx.error)return false;
+#if defined(__CUDACC__)
+        bool needs_panel=kind!=1 && nbtri>1 && nbtri<n;
+#ifdef MPLAPACK_INVERSE_COMPARE_DEVICE
+        needs_panel=needs_panel && !mplapack_inverse_gpu::old_device_schedule;
+#endif
+        if(needs_panel && ctx.panel.allocate(size_t(n)*nbtri))return false;
+#endif
         std::vector<E> stage(size_t(n)*n),wstage(wcount);
         std::vector<long> p(kind==3?size_t(n):0);
         using Clock=std::chrono::steady_clock;auto start=Clock::now();
