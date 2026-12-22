@@ -33,6 +33,40 @@ and an update stream are connected by ready/done events: each block row's
 next-panel segment is solved first, then the far segment overlaps the next
 diagonal factorization. Both streams are joined before publishing results.
 
+# STEQR eigenvector rotations (real dd)
+
+`Rsteqr_dd_cuda` keeps Z on the calling thread's current CUDA device while
+scalar iteration runs on the host. It neither selects a device nor distributes
+work across GPUs. Controls are read on each call:
+
+- `MPLAPACK_DD_STEQR_CUDA=1` opts in (disabled by default).
+- `MPLAPACK_DD_LAPACK_CUDA=0` vetoes offload even when opted in.
+- `MPLAPACK_DD_CUDA_NGPUS` must be unset or exactly `1`.
+- `MPLAPACK_DD_STEQR_CUDA_MIN=N` sets a nonnegative minimum n (effective
+  default and floor 2). Invalid values decline offload.
+- `MPLAPACK_DD_STEQR_CUDA_VERBOSE=1` reports n, sweep and rotation counts
+  and wall seconds on stderr. Upload includes host copies, validation,
+  allocation, packing and transfer; apply includes host iteration through
+  stream drain; download ends before final validation, swaps and commit.
+
+Only `COMPZ='V'` (case insensitive), valid dimensions and buffers, finite
+D/E/Z and at least one rotation sweep qualify. The build requires `QD_BF_ADD`
+and `QD_BF_MUL`. Only x86/SSE hosts with round-to-nearest in both the host
+and MXCSR checks and with FTZ and DAZ off are eligible.
+
+On ineligibility, allocation or CUDA failure, or nonfinite downloaded Z,
+the entry returns false without changing D, E, Z, WORK or INFO. Public
+`Rsteqr` then runs the CPU path. A completed offload can return true with
+positive INFO and partial results if iteration did not converge.
+
+For Volta (V100), pass this make argument on a clean Automake rebuild in
+`mpblas/optimized/dd/cuda` with CUDA 12.6. It adds `sm_70` while retaining
+Ampere and the separate Hopper flags:
+
+```sh
+AMPERE_FLAGS='-gencode arch=compute_70,code=sm_70 -gencode arch=compute_80,code=sm_80 -m64 -O3 --ptxas-options=-v'
+```
+
 # Device-resident LU (dd)
 
 `Rgetrf_dd_cuda` / `Cgetrf_dd_cuda`, declared in `mpblas_dd_cuda.h`, use

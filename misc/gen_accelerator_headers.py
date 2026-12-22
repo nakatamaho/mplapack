@@ -36,7 +36,7 @@ SOLVERS = [kind + routine for kind in ("R", "C") for routine in ("getrs", "potrs
 INVERSES = [kind + routine for kind in ("R", "C") for routine in ("trtri", "lauum", "potri", "getri")]
 
 LIBRARIES = [
-    ("dd", "cuda", "ENABLE_CUDA", ["Rgemm", "Rpotrf", "Cpotrf", "Rgetrf", "Cgetrf"] + SOLVERS + INVERSES + BLAS_CUDA + CBLAS_CUDA),
+    ("dd", "cuda", "ENABLE_CUDA", ["Rgemm", "Rsteqr", "Rpotrf", "Cpotrf", "Rgetrf", "Cgetrf"] + SOLVERS + INVERSES + BLAS_CUDA + CBLAS_CUDA),
     ("td", "cuda", "ENABLE_TD_CUDA", ["Rgemm", "Rpotrf", "Cpotrf", "Rgetrf", "Cgetrf"] + SOLVERS + INVERSES + BLAS_CUDA + CBLAS_CUDA),
     ("qd", "cuda", "ENABLE_QD_CUDA", ["Rgemm", "Rpotrf", "Cpotrf", "Rgetrf", "Cgetrf"] + SOLVERS + INVERSES + BLAS_CUDA + CBLAS_CUDA),
     ("mpfr", "cuda", "ENABLE_MPFR_CUDA", ["Rgemm", "Rpotrf", "Cpotrf", "Rgetrf", "Cgetrf"] + SOLVERS + INVERSES + MPFR_CUDA + CBLAS_CUDA),

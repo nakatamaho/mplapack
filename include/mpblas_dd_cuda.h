@@ -48,6 +48,7 @@
 // existing enable/minimum gates apply. No CPU fallback on false.
 
 bool Rgemm_dd_cuda(const char *transa, const char *transb, mplapackint const m, mplapackint const n, mplapackint const k, dd_real const alpha, dd_real *a, mplapackint const lda, dd_real *b, mplapackint const ldb, dd_real const beta, dd_real *c, mplapackint const ldc);
+bool Rsteqr_dd_cuda(const char *compz, mplapackint const n, dd_real *d, dd_real *e, dd_real *z, mplapackint const ldz, dd_real *work, mplapackint &info);
 bool Rpotrf_dd_cuda(const char *uplo, mplapackint const n, dd_real *a, mplapackint const lda, mplapackint &info);
 bool Cpotrf_dd_cuda(const char *uplo, mplapackint const n, dd_complex *a, mplapackint const lda, mplapackint &info);
 bool Rgetrf_dd_cuda(mplapackint const m, mplapackint const n, dd_real *a, mplapackint const lda, mplapackint *ipiv, mplapackint &info);
