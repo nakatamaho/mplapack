@@ -11,6 +11,8 @@
 #include "blas3_kernel_cuda.h"
 #ifndef MPLAPACK_MPFR_FACTOR_COMPLEX
 #include "Rgemm_tiled_cuda.h"
+#elif !defined(MPLAPACK_MPFR_CUDA_HOST_EMULATION)
+#include "Cgemm_lockstep_cuda.h"
 #endif
 #include "mpfr_cuda_stack.h"
 #include "../../common/Rpotrf_right_common.h"
@@ -220,7 +222,23 @@ template<class E> L3_HD void factor_chol_leaf(factor_job<E> &j,bool upper,long n
     if(j.status[0]) j.status[0]=2;
 }
 #ifndef MPLAPACK_MPFR_CUDA_HOST_EMULATION
-#ifndef MPLAPACK_MPFR_FACTOR_COMPLEX
+#ifdef MPLAPACK_MPFR_FACTOR_COMPLEX
+// Upper Cholesky forms a conjugate dot and applies -cone at finish.
+template<class E> struct complex_factor_rectangle : upper_update_job<E> {
+    using V=typename E::V;
+    static constexpr bool nota=false;
+    __device__ void init(V &v,long,long) { this->e.zero(v); }
+    __device__ V left(long i,long l) { return conj(this->e.at(this->a,l,i)); }
+    __device__ V right(long l,long j) { return this->e.at(this->b,l,j); }
+    __device__ void accumulate(V &v,const V &product) {
+        this->e.checked(product); this->e.add(v,v,product);
+    }
+    __device__ void finish(const V &v,long i,long j,int *failed) {
+        upper_update_job<E>::finish(v,i,j);
+        if(!this->e.ok) atomicExch(failed,1);
+    }
+};
+#endif
 // As in 31f12ac2d, keep the SM's warps together between multiply and add:
 // the 512-bit step overflows Volta's instruction cache. Only whole blocks
 // may exit early; even lanes above the diagonal must reach every barrier.
@@ -248,8 +266,9 @@ void factor_right_lockstep_kernel(J j,int *failed) {
             if(x<NR && j0+x<j.first+j.cols) {
                 auto b=j.p.at(j.a,j0+x,j.col+q+l);
                 active[l][x]=!j.p.iszero(b);
-                // Real scaling is identical for SYRK and GEMM.
-                j.p.scaled(sh.b[l][x],b,false,j.constants);
+                // Complex tiles are panel-aligned: HERK uses real -1,
+                // GEMM uses -cone. Real scaling ignores the distinction.
+                j.p.scaled(sh.b[l][x],b,i0/j.nb==j0/j.nb,j.constants);
             }
         }
         __syncthreads();
@@ -266,7 +285,6 @@ void factor_right_lockstep_kernel(J j,int *failed) {
     j.finish(acc,i,col);
     if(failed && !j.p.ok()) atomicExch(failed,1);
 }
-#endif
 template<class E> __global__ void factor_chol_leaf_kernel(factor_job<E> j,bool upper,long n,int *failed) {
     j.e.thread(0); factor_chol_leaf(j,upper,n);
     if(!j.e.ok) atomicExch(failed,1);
@@ -487,6 +505,20 @@ template<class E> class factor_context {
             u.s=j.s; u.g=j.g; u.op=j.op;
 #ifdef MPLAPACK_MPFR_FACTOR_COMPLEX
             if constexpr(E::Traits::value_math && sizeof(typename E::V)<=320) {
+#ifndef MPLAPACK_MPFR_CUDA_HOST_EMULATION
+                using F=typename E::DR::F;
+                if constexpr(value_gemm_lockstep_fits<F>()) {
+                    // Keep LU NN on execute(u,units): the resident tiled NN
+                    // path failed the 512-bit Cgetrf n=513 bit comparison.
+                    if(!error && units>0 && j.op==1 && !u.g.nota && u.g.notb &&
+                       complex_lockstep_grid_fits<typename E::Update::V>(u.g.n) && value_gemm_lockstep_shape<F>(u.g)) {
+                        complex_factor_rectangle<typename E::Update> t{{u.e,u.a,u.b,u.c,u.constants,
+                            u.g.m,u.g.n,u.g.k,false}};
+                        error=complex_lockstep_device(t,stream(),failed.p);
+                        return;
+                    }
+                }
+#endif
                 bool dot_rank=j.op==0 && j.s.upper && j.s.trans;
                 bool dot_gemm=j.op==1 && !j.g.nota && j.g.notb;
                 if(!error && units>0 && (dot_rank || dot_gemm)) {
@@ -560,18 +592,25 @@ template<class E> class factor_context {
             j.p.e=engine.update(); j.a=a; j.constants=constants;
             j.n=n; j.nb=nb; j.col=col; j.k=k; j.first=first; j.cols=cols;
 #ifndef MPLAPACK_MPFR_CUDA_HOST_EMULATION
-#ifndef MPLAPACK_MPFR_FACTOR_COMPLEX
-            if constexpr(value_gemm_lockstep_fits<typename U::V>()) {
+#ifdef MPLAPACK_MPFR_FACTOR_COMPLEX
+            using F=typename U::DR::F;
+            using G=complex_lockstep<typename U::V>;
+            // Both origins start at first. Never mix HERK and GEMM scaling.
+            const bool eligible=nb%G::MR==0 && first%nb==0 && complex_lockstep_grid_fits<typename U::V>(cols);
+#else
+            using F=typename U::V;
+            using G=value_gemm_job<U,true,false,true>;
+            constexpr bool eligible=true;
+#endif
+            if constexpr(value_gemm_lockstep_fits<F>()) {
                 const gemm_shape g{true,false,n-first,cols,k,a.ld,a.ld,a.ld,0,1};
-                if(value_gemm_lockstep_shape<typename U::V>(g)) {
-                    using G=value_gemm_job<U,true,false,true>;
+                if(eligible && value_gemm_lockstep_shape<F>(g)) {
                     dim3 grid((unsigned)((g.m+G::MR-1)/G::MR),(unsigned)((g.n+G::NR-1)/G::NR));
                     factor_right_lockstep_kernel<G><<<grid,G::threads,0,stream()>>>(j,failed.p);
                     error=cudaGetLastError();
                     return;
                 }
             }
-#endif
             error=mplapack_lapack_gpu::right_chol_device(j,stream(),failed.p);
 #else
             error=mplapack_lapack_gpu::right_chol_host(j);

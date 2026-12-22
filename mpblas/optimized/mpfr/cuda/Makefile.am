@@ -152,7 +152,7 @@ Rgemm.cpp Rgemm_bridge_cuda.cpp Rgemm_device_cuda.cu Rgemm_kernel_cuda.h Rgemm_t
 Rgemm_rt_cuda.cu Rgemm_rt_cuda.h Rgemm_winograd_cuda.h mpfr_pack_cuda.h \
 Rsyrk.cpp Rsyr2k.cpp Rsymm.cpp Rtrmm.cpp Rtrsm.cpp \
 blas3_bridge_cuda.cpp blas3_device_cuda.cu blas3_kernel_cuda.h \
-Cblas_mpfr_bridge_cuda.cpp Cblas_mpfr_device_cuda.cu Cblas_mpfr_dev_types.h Cblas_mpfr_device_cuda.h \
+Cblas_mpfr_bridge_cuda.cpp Cblas_mpfr_device_cuda.cu Cblas_mpfr_dev_types.h Cblas_mpfr_device_cuda.h Cgemm_lockstep_cuda.h \
 Cblas_mpfr_device_rt_cuda.cu Cblas_mpfr_device_rt64_cuda.cu Cblas_mpfr_device_rt128_cuda.cu Cblas_mpfr_device_rt256_cuda.cu
 
 libmplapack_mpfr_opt_cuda_la_LDFLAGS = $(AM_LDFLAGS) $(CUDA_LDFLAGS) -version-info $(MPLAPACK_LT_VERSION_INFO) -Wl,-rpath,$(libdir)
