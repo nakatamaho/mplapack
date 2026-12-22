@@ -379,7 +379,9 @@ endforeach()
 if(MPLAPACK_ENABLE_CUDA)
   file(GLOB _mplapack_cuda_sources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/*.cu")
-  # Split kernels are textually included by the six CUDA translation units.
+  set_property(SOURCE "mpblas/optimized/dd/cuda/Rsteqr_gpu_cuda.cu" APPEND PROPERTY
+    COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-ffp-contract=off>")
+  # Split kernels are textually included by the CUDA translation units.
   list(FILTER _mplapack_cuda_sources EXCLUDE REGEX
     "/(Rgemm_(fermi|tesla)_(NN|NT|TN|TT)_[0p]|Rsyrk_[NT][LU]_[0p])\\.cu$")
   # cuda/Rgemm.cpp and the Level 1/2/3 BLAS of optimized/common/blas_cuda
@@ -390,6 +392,7 @@ if(MPLAPACK_ENABLE_CUDA)
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Rgemm.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Rgemm_bridge_cuda.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Rpotrf.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Rsteqr.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Cpotrf.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Rgetrf.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Cgetrf.cpp"
@@ -816,6 +819,14 @@ if(MPLAPACK_BUILD_TESTS)
       set_target_properties(${_exe} PROPERTIES CUDA_ARCHITECTURES "${MPLAPACK_CUDA_ARCHITECTURES}" CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON)
       add_test(NAME ${b}_cuda_Rgetrf_device COMMAND ${_exe})
       set_tests_properties(${b}_cuda_Rgetrf_device PROPERTIES TIMEOUT 1800 SKIP_RETURN_CODE 77 ENVIRONMENT "OMP_NUM_THREADS=1;MPLAPACK_${_B}_CUDA=0")
+      if(b STREQUAL "dd")
+        set(_exe dd_cuda_Rsteqr_device_test)
+        add_executable(${_exe} mplapack/optimized/common/test/Rsteqr_gpu_device_test.cpp)
+        target_link_libraries(${_exe} PRIVATE mplapack_dd_opt_cuda CUDA::cudart)
+        mplapack_configure_dd_arithmetic(${_exe})
+        add_test(NAME dd_cuda_Rsteqr_device COMMAND ${_exe})
+        set_tests_properties(dd_cuda_Rsteqr_device PROPERTIES SKIP_RETURN_CODE 77 ENVIRONMENT "OMP_NUM_THREADS=1;MPLAPACK_DD_CUDA_NGPUS=1")
+      endif()
       set(_exe ${b}_cuda_Rpotrf_device_test)
       add_executable(${_exe} mplapack/optimized/common/test/Rpotrf_gpu_device_test.cu)
       target_compile_options(${_exe} PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:-fmad=false>" "$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-ffp-contract=off>")
