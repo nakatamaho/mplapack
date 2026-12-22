@@ -393,6 +393,7 @@ if(MPLAPACK_ENABLE_CUDA)
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Rgemm_bridge_cuda.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Rpotrf.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Rsteqr.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Csteqr.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Cpotrf.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Rgetrf.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Cgetrf.cpp"
@@ -423,9 +424,12 @@ foreach(_b qd td)
   # cuda/Rgemm.cpp shadows optimized/<b>/Rgemm.cpp and common/blas_cuda/R*.cpp
   # the CPU dispatchers of common/blas; the *_cuda files are helpers.
   set(_dir "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/${_b}/cuda")
+  set_property(SOURCE "${_dir}/Rsteqr_gpu_cuda.cu" APPEND PROPERTY
+    COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-ffp-contract=off>")
   mplapack_add_accelerator_backend(${_b} cuda ${_solver_${_b}_sources} ${_inverse_${_b}_sources}
     "${_dir}/Rsolver_gpu_cuda.cu" "${_dir}/Rinverse_gpu_cuda.cu"
     "${_dir}/Rgemm.cpp" "${_dir}/Rgemm_bridge_cuda.cpp" "${_dir}/Rgemm_gpu_cuda.cu"
+    "${_dir}/Rsteqr.cpp" "${_dir}/Csteqr.cpp" "${_dir}/Rsteqr_gpu_cuda.cu"
     "${_dir}/Rpotrf.cpp" "${_dir}/Cpotrf.cpp" "${_dir}/Rpotrf_gpu_cuda.cu"
     "${_dir}/Rgetrf.cpp" "${_dir}/Cgetrf.cpp" "${_dir}/Rgetrf_gpu_cuda.cu"
     ${_mplapack_blas_cuda_sources})
@@ -819,14 +823,18 @@ if(MPLAPACK_BUILD_TESTS)
       set_target_properties(${_exe} PROPERTIES CUDA_ARCHITECTURES "${MPLAPACK_CUDA_ARCHITECTURES}" CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON)
       add_test(NAME ${b}_cuda_Rgetrf_device COMMAND ${_exe})
       set_tests_properties(${b}_cuda_Rgetrf_device PROPERTIES TIMEOUT 1800 SKIP_RETURN_CODE 77 ENVIRONMENT "OMP_NUM_THREADS=1;MPLAPACK_${_B}_CUDA=0")
-      if(b STREQUAL "dd")
-        set(_exe dd_cuda_Rsteqr_device_test)
+      foreach(_kind R C)
+        set(_test ${b}_cuda_${_kind}steqr_device)
+        set(_exe ${_test}_test)
         add_executable(${_exe} mplapack/optimized/common/test/Rsteqr_gpu_device_test.cpp)
-        target_link_libraries(${_exe} PRIVATE mplapack_dd_opt_cuda CUDA::cudart)
+        if(_kind STREQUAL "C")
+          target_compile_definitions(${_exe} PRIVATE MPLAPACK_STEQR_COMPLEX)
+        endif()
+        target_link_libraries(${_exe} PRIVATE mplapack_${b}_opt_cuda CUDA::cudart)
         mplapack_configure_dd_arithmetic(${_exe})
-        add_test(NAME dd_cuda_Rsteqr_device COMMAND ${_exe})
-        set_tests_properties(dd_cuda_Rsteqr_device PROPERTIES SKIP_RETURN_CODE 77 ENVIRONMENT "OMP_NUM_THREADS=1;MPLAPACK_DD_CUDA_NGPUS=1")
-      endif()
+        add_test(NAME ${_test} COMMAND ${_exe})
+        set_tests_properties(${_test} PROPERTIES TIMEOUT 1800 SKIP_RETURN_CODE 77 ENVIRONMENT "OMP_NUM_THREADS=1;MPLAPACK_${_B}_CUDA_NGPUS=1")
+      endforeach()
       set(_exe ${b}_cuda_Rpotrf_device_test)
       add_executable(${_exe} mplapack/optimized/common/test/Rpotrf_gpu_device_test.cu)
       target_compile_options(${_exe} PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:-fmad=false>" "$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-ffp-contract=off>")
