@@ -91,7 +91,8 @@ template<class H> static bool inverse_call(const char *name,int kind,const char 
         if(cudaMemGetInfo(&free,&total)!=cudaSuccess || free<overhead || wcount>(free-overhead)/sizeof(E) ||
            size_t(n)*size_t(n)>(free-overhead)/sizeof(E)-wcount)return false;
 #endif
-        mplapack_lapack_gpu::matrix<E> matrix;
+        mplapack_lapack_gpu::matrix<E> matrix,destination;
+        auto *published=&matrix;
         mplapack_lapack_gpu::buffer<E> workspace;
         mplapack_lapack_gpu::buffer<long> pivots;
         if(matrix.allocate(n,n) || (kind==3 && (workspace.allocate(wcount) || pivots.allocate(n))))return false;
@@ -99,9 +100,38 @@ template<class H> static bool inverse_call(const char *name,int kind,const char 
 #if defined(__CUDACC__)
         bool needs_panel=kind!=1 && nbtri>1 && nbtri<n;
 #ifdef MPLAPACK_INVERSE_COMPARE_DEVICE
-        needs_panel=needs_panel && !mplapack_inverse_gpu::old_device_schedule;
+        needs_panel=needs_panel && !mplapack_inverse_gpu::old_tri();
 #endif
         if(needs_panel && ctx.panel.allocate(size_t(n)*nbtri))return false;
+        bool batch=(kind==1 || kind==2) && nblau>1 && nblau<n && nblau<=64 && (n-1)/nblau<65535;
+#ifdef MPLAPACK_INVERSE_COMPARE_DEVICE
+        batch=batch && !mplapack_inverse_gpu::old_device_schedule;
+#endif
+        // Recheck after the input, context and any POTRI panel are resident.
+        if(batch) {
+            if(cudaMemGetInfo(&free,&total)!=cudaSuccess)return false;
+#ifdef MPLAPACK_INVERSE_COMPARE_DEVICE
+            if(mplapack_inverse_gpu::force_destination==mplapack_inverse_gpu::destination_fault::budget) free=overhead;
+#endif
+            batch=free>=overhead && size_t(n)*n<=(free-overhead)/sizeof(E);
+        }
+        if(batch) {
+            if(cudaPeekAtLastError()!=cudaSuccess)return false;
+            const int status=
+#ifdef MPLAPACK_INVERSE_COMPARE_DEVICE
+                mplapack_inverse_gpu::force_destination==mplapack_inverse_gpu::destination_fault::allocation ?
+                    int(cudaErrorMemoryAllocation) :
+#endif
+                destination.allocate(n,n);
+            if(status==cudaErrorMemoryAllocation) {
+                // The buffer's own budget check can return OOM without setting a CUDA error.
+                const auto pending=cudaPeekAtLastError();
+                if(pending==cudaErrorMemoryAllocation) {
+                    if(cudaGetLastError()!=cudaErrorMemoryAllocation)return false;
+                } else if(pending!=cudaSuccess)return false;
+                batch=false;
+            } else if(status!=cudaSuccess)return false;
+        }
 #endif
         std::vector<E> stage(size_t(n)*n),wstage(wcount);
         std::vector<long> p(kind==3?size_t(n):0);
@@ -115,10 +145,31 @@ template<class H> static bool inverse_call(const char *name,int kind,const char 
 #endif
         auto uploaded=Clock::now();long result=0;
         if(kind==0 || kind==2)result=ctx.tri(upper,unit,n,nbtri,matrix.data(),n);
-        if(!result && (kind==1 || kind==2))ctx.lauum(upper,n,nblau,matrix.data(),n);
+        if(!result && (kind==1 || kind==2)) {
+#if defined(__CUDACC__)
+#ifdef MPLAPACK_INVERSE_COMPARE_DEVICE
+            ctx.timer.active=mplapack_inverse_gpu::time_lauum;
+            ctx.timer.record(ctx.stream(),0,ctx.error);
+            if(ctx.timer.active && !batch && !mplapack_inverse_gpu::old_device_schedule)return false;
+#endif
+            if(batch) {
+                ctx.template batched_lauum<IR>(upper,n,nblau,matrix.data(),destination.data());
+                published=&destination;
+            } else
+#endif
+            {
+                ctx.lauum(upper,n,nblau,matrix.data(),n);
+#ifdef MPLAPACK_INVERSE_COMPARE_DEVICE
+                ++mplapack_inverse_gpu::inplace_calls;
+#endif
+            }
+        }
         if(kind==3)result=ctx.getri(n,nbtri,nb,nbmin,matrix.data(),workspace.data(),pivots.data(),n);
         ctx.finish();if(ctx.error)return false;auto computed=Clock::now();
-        if(matrix.copy(stage.data(),n,true) || (kind==3 && !result && mplapack_lapack_gpu::transfer(wstage.data(),workspace.data(),wcount,true)))return false;
+        #ifdef MPLAPACK_INVERSE_COMPARE_DEVICE
+        ctx.timer.report(ctx.error);if(ctx.error)return false;
+#endif
+        if(published->copy(stage.data(),n,true) || (kind==3 && !result && mplapack_lapack_gpu::transfer(wstage.data(),workspace.data(),wcount,true)))return false;
         // All transfers have succeeded: publish only reference-visible storage.
         for(long j=0;j<n;++j)for(long i=0;i<n;++i)if((kind==3 || (upper?i<=j:i>=j)) && !(unit && i==j))inverse_unpack(stage[i+j*n],a[i+j*lda]);
         if(kind==3) {

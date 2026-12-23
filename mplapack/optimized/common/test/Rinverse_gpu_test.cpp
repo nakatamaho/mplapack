@@ -39,11 +39,16 @@ INVERSE_CONTRACT_API(COMPLEX,C)
 #undef INVERSE_CONTRACT_API
 static void inverse_test_setting(const char *suffix,const char *value) {std::string key=std::string(TEST_PREFIX)+suffix;setenv(key.c_str(),value,1);}
 #ifdef MPLAPACK_INVERSE_COMPARE_DEVICE
+template<class T> static bool check_lau_cpu(const char *,bool,INTEGER,INTEGER,const std::vector<T>&,const std::vector<T>&);
 // The device test compiles the entry itself. Only this TU can switch to
 // the original lane kernels and two-thread leaf. Compare all caller storage.
 template<class T> static int compare_schedules(INTEGER n,bool full,bool timing=false) {
     using API=inverse_contract_api<T>;
     using mplapack_inverse_gpu::old_device_schedule;
+    using mplapack_inverse_gpu::batched_calls;
+    using mplapack_inverse_gpu::inplace_calls;
+    using mplapack_inverse_gpu::destination_fault;
+    using mplapack_inverse_gpu::force_destination;
     const INTEGER ld=n+3,lw=n*64;
     std::vector<T> input(ld*n,T(17));
     std::vector<INTEGER> piv(n);
@@ -65,30 +70,68 @@ template<class T> static int compare_schedules(INTEGER n,bool full,bool timing=f
         }
     }
     int bad=0;
-    for(const char *u:{"L","U"}) for(int op=0;op<4;++op) {
-        if((op==3 && *u=='U') || (timing && (op!=0 || *u!='L'))) continue;
+    for(const char *u:{"L","U"}) for(int op=0;op<5;++op) {
+        const bool lau=op==2 || op==4;
+        const bool bench=mplapack_inverse_gpu::time_lauum;
+        if((op==3 && *u=='U') || (timing && (bench?!lau:(op!=0 || *u!='L')))) continue;
+        if(!timing && !lau && n!=65 && n!=131 && n!=256) continue;
         if constexpr(std::is_same<T,COMPLEX>::value) {
             // Exercise both complex division branches within each panel.
             if(full) for(INTEGER j=0;j<n;++j)
-                input[j+j*ld]=T(component(1.125),component(op==2?0.0:(j%2?2.0:-0.5)));
+                input[j+j*ld]=T(component(1.125),component(j%2?2.0:-0.5));
         }
         auto run=[&](std::vector<T> &a,std::vector<T> &w,INTEGER &info) {
             auto p=piv;
+            const auto batches=batched_calls,inplace=inplace_calls;
             bool ok=op<2?API::tri(u,op?"U":"N",n,a.data(),ld,info):
                     op==2?API::pot(u,n,a.data(),ld,info):
+                    op==4?API::lau(u,n,a.data(),ld,info):
                     API::get(n,a.data(),ld,p.data(),w.data(),lw,info);
+            if(lau && !timing) {
+                const auto nb=iMlaenv(1,std::is_same<T,COMPLEX>::value?"Clauum":"Rlauum",u,n,-1,-1,-1);
+                const bool expect_batch=!old_device_schedule && force_destination==destination_fault::none &&
+                                        nb>1 && nb<n && nb<=64;
+                if(batched_calls-batches!=unsigned(expect_batch) || inplace_calls-inplace!=unsigned(!expect_batch)) {
+                    std::fprintf(stderr,"unexpected LAUUM dispatch nb=%ld expected_batch=%d fault=%d\n",
+                                 long(nb),int(expect_batch),int(force_destination));
+                    return false;
+                }
+            }
             return ok && !info && p==piv;
         };
         auto a=input;
         std::vector<T> w(lw,T(5));
         INTEGER info=-1;
-        bool ok=run(a,w,info);
-        if(!timing) {
+        auto measured=[&](auto &matrix,auto &work,INTEGER &i) {
+            auto start=std::chrono::steady_clock::now();
+            bool accepted=run(matrix,work,i);
+            if(bench) std::fprintf(stderr,"%s %s %s%s %s n=%ld wall_ms=%.4f\n",TEST_PREFIX,
+                old_device_schedule?"old":"new",std::is_same<T,COMPLEX>::value?"C":"R",op==2?"potri":"lauum",u,long(n),
+                std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count());
+            return accepted;
+        };
+        bool ok=measured(a,w,info);
+        if(!timing && lau) ok=check_lau_cpu(u,op==2,n,ld,input,a) && ok;
+        // Ragged, blocked case in both quick and full runs. Compare padding and the unused triangle too.
+        if(!timing && lau && n==65 && full) {
+            for(auto fault:{destination_fault::budget,destination_fault::allocation}) {
+                auto fallback=input;
+                INTEGER fi=-1;
+                force_destination=fault;
+                bool accepted=run(fallback,w,fi);
+                force_destination=destination_fault::none;
+                if(!accepted || fi!=info || std::memcmp(a.data(),fallback.data(),a.size()*sizeof(T))) {
+                    std::fprintf(stderr,"destination fallback failure fault=%d\n",int(fault));
+                    ok=false;
+                }
+            }
+        }
+        if(!timing || bench) {
             auto ref=input;
             std::vector<T> rw(lw,T(5));
             INTEGER ri=-1;
             old_device_schedule=true;
-            bool accepted=run(ref,rw,ri);
+            bool accepted=measured(ref,rw,ri);
             old_device_schedule=false;
             ok=ok && accepted && info==ri && !std::memcmp(a.data(),ref.data(),a.size()*sizeof(T)) &&
                 !std::memcmp(w.data(),rw.data(),w.size()*sizeof(T));
@@ -196,6 +239,17 @@ static int inverse_gate_tests() {
 #undef main
 #undef MPLAPACK_INVERSE_TEST_ACTUAL
 #ifdef MPLAPACK_INVERSE_COMPARE_DEVICE
+namespace {
+template<class T> static bool check_lau_cpu(const char *u,bool pot,INTEGER n,INTEGER ld,const std::vector<T> &input,const std::vector<T> &gpu) {
+    auto cpu=input;
+    INTEGER info=-1;
+    if(pot) inverse_potri(u,n,cpu.data(),ld,info,true);
+    else inverse_lauum(u,n,cpu.data(),ld,info,true);
+    if(!info && !std::memcmp(cpu.data(),gpu.data(),cpu.size()*sizeof(T))) return true;
+    std::fprintf(stderr,"CPU mismatch: ");
+    return false;
+}
+}
 static int inverse_default_rounding() {
     unsetenv(TEST_PREFIX "_LAPACK_CUDA_MIN");
     unsetenv(TEST_PREFIX "_LAPACK_INVERSE_CUDA_MIN");
@@ -235,8 +289,9 @@ static int inverse_default_rounding() {
                 std::fprintf(stderr,"FAIL default Rlauum %s below threshold\n",u);
                 ++bad;
             }
+            const auto batches=mplapack_inverse_gpu::batched_calls;
             bool accepted=pot?API::pot(u,n,gpu.data(),n,gi):API::lau(u,n,gpu.data(),n,gi);
-            if(!accepted || ri || gi || std::memcmp(cpu.data(),gpu.data(),cpu.size()*sizeof(REAL))) {
+            if(!accepted || mplapack_inverse_gpu::batched_calls!=batches+1 || ri || gi || std::memcmp(cpu.data(),gpu.data(),cpu.size()*sizeof(REAL))) {
                 std::fprintf(stderr,"FAIL default R%s %s n=%ld dense=%d accepted=%d\n",
                              pot?"potri":"lauum",u,long(n),int(dense),int(accepted));
                 ++bad;
@@ -252,15 +307,12 @@ int main(int argc,char **argv) {
 #endif
     int bad=inverse_gate_tests();
 #ifdef MPLAPACK_INVERSE_COMPARE_DEVICE
-    if(!(argc>1 && !std::strcmp(argv[1],"--time-trtri"))) {
-        // The bitwise oracle requires the default CPU reduction order.
-        const char *env=std::getenv("MPLAPACK_MPBLAS_FAST");
-        const bool had_env=env!=nullptr;
-        const std::string saved=env?env:"";
-        unsetenv("MPLAPACK_MPBLAS_FAST");
-        bad+=inverse_default_rounding();
-        if(had_env) setenv("MPLAPACK_MPBLAS_FAST",saved.c_str(),1);
-    }
+    const bool quick_device=argc>1 && (!std::strcmp(argv[1],"--quick") || !std::strcmp(argv[1],"--inverse-quick"));
+    const char *fast_env=std::getenv("MPLAPACK_MPBLAS_FAST");
+    const std::string saved_fast=fast_env?fast_env:"";
+    const bool restore_fast=fast_env!=nullptr;
+    unsetenv("MPLAPACK_MPBLAS_FAST");
+    if(!(argc>1 && !std::strncmp(argv[1],"--time-",7))) bad+=inverse_default_rounding();
 #endif
     inverse_test_setting("_LAPACK_CUDA_MIN","0");inverse_test_setting("_LAPACK_INVERSE_CUDA_MIN","0");
     inverse_test_setting("_LAPACK_CUDA","1");
@@ -271,10 +323,21 @@ int main(int argc,char **argv) {
         for(int n:{131,1024,2048}) bad+=compare_schedules<REAL>(n,false,true);
         return bad?1:0;
     }
-    for(int n:{65,131,256}) for(bool full:{false,true}) {
+    if(argc>1 && !std::strcmp(argv[1],"--time-lauum")) {
+        inverse_test_setting("_CUDA_VERBOSE","1");
+        mplapack_inverse_gpu::time_lauum=true;
+        for(int n:{131,1024,2048}) {
+            bad+=compare_schedules<REAL>(n,false,true);
+            bad+=compare_schedules<COMPLEX>(n,false,true);
+        }
+        return bad?1:0;
+    }
+    for(int n:{31,32,33,63,64,65,95,96,97,127,128,129,131,256,703,704}) for(bool full:{false,true}) {
+        if(quick_device && (n>97 || !full)) continue;
         bad+=compare_schedules<REAL>(n,full);
         bad+=compare_schedules<COMPLEX>(n,full);
     }
+    if(restore_fast) setenv("MPLAPACK_MPBLAS_FAST",saved_fast.c_str(),1);
     std::printf("old/new inverse device comparisons and contracts: %d failures\n",bad);
 #endif
     const bool quick=argc>1 && (!std::strcmp(argv[1],"--quick") || !std::strcmp(argv[1],"--inverse-quick"));
