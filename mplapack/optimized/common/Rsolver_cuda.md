@@ -1,9 +1,11 @@
 # Resident CUDA solvers (factorization goal 08)
 
 Resident dd/td/qd TRTRI/LAUUM/POTRI/GETRI (real/complex), added by goal 09,
-are documented in [Rinverse_cuda.md](Rinverse_cuda.md). Their separate
-inverse minimum remains opt-in: the follow-up measurements were cut short.
-Current gates use the [CPU-library warm-call retune](../../../benchmark/results/2026/x86_64-pc-linux-gnu-Ryzen-Threadripper-3970X-TeslaA100/gate-retune/README.md),
+default to [per-routine minima](Rinverse_cuda.md#eligibility-read-at-every-call)
+measured on one Tesla V100 vs four Xeon Gold 5122 cores. On other machines
+set `<P>_LAPACK_INVERSE_CUDA_MIN` to override all eight. MPFR stays opt-in; its shared inverse leaves get the same arithmetic corrections.
+
+Current factor and solver gates use the [CPU-library warm-call retune](../../../benchmark/results/2026/x86_64-pc-linux-gnu-Ryzen-Threadripper-3970X-TeslaA100/gate-retune/README.md),
 not the historical timings later in this document. Only existing constants
 changed; arithmetic and overrides are unchanged.
 

@@ -74,7 +74,7 @@ template<class E> struct trti2_leaf_job {
 #if defined(__CUDA_ARCH__)
                 __syncthreads();
 #endif
-                for(long i=tid;i<jc;i+=T) x[i]=x[i]*ajj;
+                if(ajj!=one) for(long i=tid;i<jc;i+=T) x[i]=ajj*x[i];
 #if defined(__CUDA_ARCH__)
                 __syncthreads();
 #endif
@@ -115,7 +115,7 @@ template<class E> struct trti2_leaf_job {
 #if defined(__CUDA_ARCH__)
                     __syncthreads();
 #endif
-                    for(long i=tid;i<m;i+=T) x[i]=x[i]*ajj;
+                    if(ajj!=one) for(long i=tid;i<m;i+=T) x[i]=ajj*x[i];
 #if defined(__CUDA_ARCH__)
                     __syncthreads();
 #endif
@@ -143,12 +143,8 @@ template<class E> struct lauu2_leaf_job {
 #endif
                 if(i<n-1) {
                     if(tid==0) {
-                        E s=E();
-                        for(long l=0;l<n-i;++l) {
-                            const E v=a[i+(i+l)*ld];
-                            s=s+v*v;
-                        }
-                        a[i+i*ld]=s;
+                        E *x=a+i+i*ld;
+                        *x=Rdot_dev<E,void>(n-i,x,ld,x,ld);
                     }
 #if defined(__CUDA_ARCH__)
                     __syncthreads();
@@ -160,7 +156,7 @@ template<class E> struct lauu2_leaf_job {
                         if(beta==one) temp=a[r+i*ld];
                         else if(beta==zero) temp=zero;
                         else temp=beta*a[r+i*ld];
-                        for(long l=0;l<n-i-1;++l) temp=temp+one*a[r+(i+1+l)*ld]*a[i+(i+1+l)*ld];
+                        for(long l=0;l<n-i-1;++l) temp=temp+one*a[i+(i+1+l)*ld]*a[r+(i+1+l)*ld];
                         a[r+i*ld]=temp;
                     }
 #if defined(__CUDA_ARCH__)
@@ -168,7 +164,7 @@ template<class E> struct lauu2_leaf_job {
 #endif
                 } else {
                     const E beta=aii[i];
-                    if(beta!=one) for(long r=tid;r<=i;r+=T) a[r+i*ld]=beta==zero?zero:beta*a[r+i*ld];
+                    if(beta!=one) for(long r=tid;r<=i;r+=T) a[r+i*ld]=beta*a[r+i*ld];
 #if defined(__CUDA_ARCH__)
                     __syncthreads();
 #endif
@@ -184,12 +180,9 @@ template<class E> struct lauu2_leaf_job {
 #endif
                 if(i<n-1) {
                     if(tid==0) {
-                        E s=E();
-                        for(long l=0;l<n-i;++l) {
-                            const E v=a[(i+l)+i*ld];
-                            s=s+v*v;
-                        }
-                        a[i+i*ld]=s;
+                        // Unit stride: remainder first, then sums of five products.
+                        E *x=a+i+i*ld;
+                        *x=Rdot_dev<E,void>(n-i,x,1,x,1);
                     }
 #if defined(__CUDA_ARCH__)
                     __syncthreads();
@@ -201,7 +194,7 @@ template<class E> struct lauu2_leaf_job {
                         if(beta==one) temp=a[i+l*ld];
                         else if(beta==zero) temp=zero;
                         else temp=beta*a[i+l*ld];
-                        E d=E();
+                        E d=zero;
                         for(long r=0;r<n-i-1;++r) d=d+a[i+1+r+l*ld]*a[i+1+r+i*ld];
                         a[i+l*ld]=temp+one*d;
                     }
@@ -210,7 +203,7 @@ template<class E> struct lauu2_leaf_job {
 #endif
                 } else {
                     const E beta=aii[i];
-                    if(beta!=one) for(long l=tid;l<=i;l+=T) a[i+l*ld]=beta==zero?zero:beta*a[i+l*ld];
+                    if(beta!=one) for(long l=tid;l<=i;l+=T) a[i+l*ld]=beta*a[i+l*ld];
 #if defined(__CUDA_ARCH__)
                     __syncthreads();
 #endif

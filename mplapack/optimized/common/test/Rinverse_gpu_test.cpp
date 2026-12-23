@@ -139,18 +139,132 @@ template<class T> static int inverse_contracts() {
     std::printf("inverse rejection contracts: %d cases, %d failures\n",cases,bad);return bad;
 }
 }
+// Test the production gate without cubic host emulation at the largest minima.
+static int inverse_gate_tests() {
+#if defined(MPLAPACK_BUILD_WITH_DD)
+    constexpr int last_cpu[2][4]={{585,650,624,130},{299,1768,832,195}};
+#elif defined(MPLAPACK_BUILD_WITH_TD)
+    constexpr int last_cpu[2][4]={{338,572,520,65},{65,923,624,64}};
+#else
+    constexpr int last_cpu[2][4]={{260,512,455,65},{91,1274,767,64}};
+#endif
+    int bad=0;
+    struct parse_case { const char *text; long expected; };
+    const parse_case cases[]={
+        {"",-1},{"-1",-1},{"bad",-1},{"0x",-1},{"0 ",-1},{" +41",41},{"0",0},
+        {"99999999999999999999999999999999",std::numeric_limits<long>::max()}
+    };
+    for(const auto &p:cases) for(const char *key:{"_LAPACK_CUDA_MIN","_LAPACK_INVERSE_CUDA_MIN","_LAPACK_CUDA"}) {
+        inverse_test_setting(key,p.text);
+        if(inverse_setting(key,-1)!=p.expected) {
+            std::fprintf(stderr,"FAIL inverse parser %s='%s'\n",key,p.text);
+            ++bad;
+        }
+    }
+    for(int c=0;c<2;++c)for(int k=0;k<4;++k) {
+        auto check=[&](int minimum) {
+            if(inverse_enabled(k,c,minimum-1) || !inverse_enabled(k,c,minimum)) {
+                std::fprintf(stderr,"FAIL inverse gate complex=%d kind=%d expected minimum=%d\n",c,k,minimum);
+                ++bad;
+            }
+        };
+        unsetenv(TEST_PREFIX "_LAPACK_CUDA_MIN");
+        unsetenv(TEST_PREFIX "_LAPACK_INVERSE_CUDA_MIN");
+        unsetenv(TEST_PREFIX "_LAPACK_CUDA");
+        const int def=64*(last_cpu[c][k]/64+1);
+        check(def);
+        inverse_test_setting("_LAPACK_CUDA_MIN","1junk");
+        inverse_test_setting("_LAPACK_INVERSE_CUDA_MIN","");
+        inverse_test_setting("_LAPACK_CUDA","0junk");
+        check(def);
+        inverse_test_setting("_LAPACK_CUDA_MIN","41");
+        check(41);
+        inverse_test_setting("_LAPACK_INVERSE_CUDA_MIN","invalid");
+        check(41);
+        inverse_test_setting("_LAPACK_INVERSE_CUDA_MIN","2049");
+        check(2049);
+        inverse_test_setting("_LAPACK_INVERSE_CUDA_MIN","0");
+        if(!inverse_enabled(k,c,1))++bad;
+        inverse_test_setting("_LAPACK_CUDA","0");
+        if(inverse_enabled(k,c,2049))++bad;
+    }
+    return bad;
+}
 #define MPLAPACK_INVERSE_TEST_ACTUAL(R) direct_##R
 #define main inverse_numeric_main
 #include "Rfactor_test.cpp"
 #undef main
 #undef MPLAPACK_INVERSE_TEST_ACTUAL
+#ifdef MPLAPACK_INVERSE_COMPARE_DEVICE
+static int inverse_default_rounding() {
+    unsetenv(TEST_PREFIX "_LAPACK_CUDA_MIN");
+    unsetenv(TEST_PREFIX "_LAPACK_INVERSE_CUDA_MIN");
+    unsetenv(TEST_PREFIX "_LAPACK_CUDA");
+#if defined(MPLAPACK_BUILD_WITH_DD)
+    constexpr INTEGER n=704;
+#else
+    constexpr INTEGER n=576;
+#endif
+    int bad=0;
+    using API=inverse_contract_api<REAL>;
+    std::mt19937 rng(698);
+    for(bool dense:{false,true}) for(const char *u:{"L","U"}) {
+        std::vector<REAL> input(n*n,REAL(0));
+        auto at=[&](INTEGER i,INTEGER j)->REAL& {return input[*u=='L'?i+j*n:j+i*n];};
+        for(INTEGER j=0;j<n;++j) at(j,j)=REAL(1);
+        if(!dense) {
+            // dd: column 698 (or its transpose). Inversion just negates the tail.
+            for(INTEGER k=1;k<=6;++k) at(n-7+k,n-7)=REAL(k==1?0x1p-27:0x1p-54);
+        } else {
+            for(INTEGER j=0;j<n;++j) for(INTEGER i=j;i<n;++i) {
+                REAL &v=at(i,j);
+                double scale=i==j?1.0:(rng()&1?0x1p-12:-0x1p-12);
+                for(double &limb:v.x) {
+                    limb=scale*(1.0+rng()*0x1p-32);
+                    scale=(rng()&1?-1:1)*std::abs(scale)*0x1p-56;
+                }
+            }
+        }
+        for(bool pot:{false,true}) {
+            auto cpu=input,gpu=input;
+            INTEGER ri=-1,gi=-1;
+            if(pot) inverse_potri(u,n,cpu.data(),n,ri,true);
+            else inverse_lauum(u,n,cpu.data(),n,ri,true);
+            if(!dense && !pot && (API::lau(u,n-1,gpu.data(),n,gi) || gi!=-1 ||
+                    std::memcmp(input.data(),gpu.data(),input.size()*sizeof(REAL)))) {
+                std::fprintf(stderr,"FAIL default Rlauum %s below threshold\n",u);
+                ++bad;
+            }
+            bool accepted=pot?API::pot(u,n,gpu.data(),n,gi):API::lau(u,n,gpu.data(),n,gi);
+            if(!accepted || ri || gi || std::memcmp(cpu.data(),gpu.data(),cpu.size()*sizeof(REAL))) {
+                std::fprintf(stderr,"FAIL default R%s %s n=%ld dense=%d accepted=%d\n",
+                             pot?"potri":"lauum",u,long(n),int(dense),int(accepted));
+                ++bad;
+            }
+        }
+    }
+    return bad;
+}
+#endif
 int main(int argc,char **argv) {
 #if defined(__CUDACC__)
     int count=0;if(cudaGetDeviceCount(&count)!=cudaSuccess || !count)return 77;
 #endif
+    int bad=inverse_gate_tests();
+#ifdef MPLAPACK_INVERSE_COMPARE_DEVICE
+    if(!(argc>1 && !std::strcmp(argv[1],"--time-trtri"))) {
+        // The bitwise oracle requires the default CPU reduction order.
+        const char *env=std::getenv("MPLAPACK_MPBLAS_FAST");
+        const bool had_env=env!=nullptr;
+        const std::string saved=env?env:"";
+        unsetenv("MPLAPACK_MPBLAS_FAST");
+        bad+=inverse_default_rounding();
+        if(had_env) setenv("MPLAPACK_MPBLAS_FAST",saved.c_str(),1);
+    }
+#endif
     inverse_test_setting("_LAPACK_CUDA_MIN","0");inverse_test_setting("_LAPACK_INVERSE_CUDA_MIN","0");
     inverse_test_setting("_LAPACK_CUDA","1");
-    int bad=inverse_contracts<REAL>()+inverse_contracts<COMPLEX>();
+    bad+=inverse_contracts<REAL>()+inverse_contracts<COMPLEX>();
 #ifdef MPLAPACK_INVERSE_COMPARE_DEVICE
     if(argc>1 && !std::strcmp(argv[1],"--time-trtri")) {
         inverse_test_setting("_CUDA_VERBOSE","1");
