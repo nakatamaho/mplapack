@@ -1,0 +1,111 @@
+2026-12-22T20:16:58 dd trtri_R ngpus=1 start load=3.09 1.67 1.60 gpu_procs=1
+2026-12-22T20:17:38 dd trtri_R ngpus=1 end rc=0 rows=169 load=2.56 1.71 1.62 gpu_procs=1
+2026-12-22T20:17:38 dd lauum_R ngpus=1 start load=2.56 1.71 1.62 gpu_procs=1
+2026-12-22T20:20:06 dd lauum_R ngpus=1 end rc=0 rows=169 load=2.17 1.86 1.69 gpu_procs=1
+2026-12-22T20:20:06 dd potri_R ngpus=1 start load=2.17 1.86 1.69 gpu_procs=1
+2026-12-22T20:22:55 dd potri_R ngpus=1 end rc=0 rows=169 load=2.01 1.93 1.75 gpu_procs=1
+2026-12-22T20:22:55 dd getri_R ngpus=1 start load=2.01 1.93 1.75 gpu_procs=1
+2026-12-22T20:24:11 dd getri_R ngpus=1 end rc=0 rows=169 load=2.00 1.95 1.77 gpu_procs=1
+2026-12-22T20:24:11 dd trtri_C ngpus=1 start load=2.00 1.95 1.77 gpu_procs=1
+2026-12-22T20:25:34 dd trtri_C ngpus=1 end rc=0 rows=169 load=2.00 1.96 1.79 gpu_procs=1
+2026-12-22T20:25:34 dd lauum_C ngpus=1 start load=2.00 1.96 1.79 gpu_procs=1
+2026-12-22T20:34:02 dd lauum_C ngpus=1 end rc=0 rows=169 load=2.00 2.01 1.92 gpu_procs=1
+2026-12-22T20:34:02 dd potri_C ngpus=1 start load=2.00 2.01 1.92 gpu_procs=1
+2026-12-22T20:43:15 dd potri_C ngpus=1 end rc=0 rows=169 load=3.19 2.58 2.19 gpu_procs=1
+2026-12-22T20:43:16 dd getri_C ngpus=1 start load=3.19 2.58 2.19 gpu_procs=1
+2026-12-22T20:46:33 dd getri_C ngpus=1 end rc=0 rows=169 load=2.13 2.33 2.17 gpu_procs=1
+2026-12-22T20:46:33 done errors=0 load=2.13 2.33 2.17 gpu_procs=1
+2026-12-22T20:46:34 td trtri_R ngpus=1 start load=2.13 2.33 2.17 gpu_procs=1
+2026-12-22T20:47:46 td trtri_R ngpus=1 end rc=0 rows=169 load=2.11 2.27 2.16 gpu_procs=1
+2026-12-22T20:47:46 td lauum_R ngpus=1 start load=2.11 2.27 2.16 gpu_procs=1
+2026-12-22T20:55:08 td lauum_R ngpus=1 end rc=0 rows=169 load=2.02 2.12 2.13 gpu_procs=1
+2026-12-22T20:55:08 td potri_R ngpus=1 start load=2.02 2.12 2.13 gpu_procs=1
+2026-12-22T21:03:13 td potri_R ngpus=1 end rc=0 rows=169 load=2.12 2.05 2.08 gpu_procs=1
+2026-12-22T21:03:13 td getri_R ngpus=1 start load=2.12 2.05 2.08 gpu_procs=1
+2026-12-22T21:05:53 td getri_R ngpus=1 end rc=0 rows=169 load=2.02 2.04 2.07 gpu_procs=1
+2026-12-22T21:05:53 td trtri_C ngpus=1 start load=2.02 2.04 2.07 gpu_procs=1
+2026-12-22T21:08:38 td trtri_C ngpus=1 end rc=0 rows=169 load=2.07 2.03 2.06 gpu_procs=1
+2026-12-22T21:08:38 td lauum_C ngpus=1 start load=2.07 2.03 2.06 gpu_procs=1
+2026-12-22T21:29:39 td lauum_C ngpus=1 end rc=0 rows=169 load=2.01 2.02 2.02 gpu_procs=1
+2026-12-22T21:29:39 td potri_C ngpus=1 start load=2.01 2.02 2.02 gpu_procs=1
+2026-12-22T21:52:29 td potri_C ngpus=1 end rc=0 rows=169 load=2.04 2.05 2.00 gpu_procs=1
+2026-12-22T21:52:29 td getri_C ngpus=1 start load=2.04 2.05 2.00 gpu_procs=1
+2026-12-22T21:59:15 td getri_C ngpus=1 end rc=0 rows=169 load=2.07 2.14 2.06 gpu_procs=1
+2026-12-22T21:59:15 done errors=0 load=2.07 2.14 2.06 gpu_procs=1
+2026-12-22T21:59:16 qd trtri_R ngpus=1 start load=2.07 2.14 2.06 gpu_procs=1
+2026-12-22T22:01:06 qd trtri_R ngpus=1 end rc=0 rows=169 load=2.01 2.10 2.05 gpu_procs=1
+2026-12-22T22:01:06 qd lauum_R ngpus=1 start load=2.01 2.10 2.05 gpu_procs=1
+2026-12-22T22:13:38 qd lauum_R ngpus=1 end rc=0 rows=169 load=2.06 2.02 2.00 gpu_procs=1
+2026-12-22T22:13:38 qd potri_R ngpus=1 start load=2.06 2.02 2.00 gpu_procs=1
+2026-12-22T22:27:22 qd potri_R ngpus=1 end rc=0 rows=169 load=2.04 2.05 2.02 gpu_procs=1
+2026-12-22T22:27:22 qd getri_R ngpus=1 start load=2.04 2.05 2.02 gpu_procs=1
+2026-12-22T22:31:44 qd getri_R ngpus=1 end rc=0 rows=169 load=2.04 2.04 2.00 gpu_procs=1
+2026-12-22T22:31:44 qd trtri_C ngpus=1 start load=2.04 2.04 2.00 gpu_procs=1
+2026-12-22T22:36:44 qd trtri_C ngpus=1 end rc=0 rows=169 load=2.00 2.02 2.00 gpu_procs=1
+2026-12-22T22:36:44 qd lauum_C ngpus=1 start load=2.00 2.02 2.00 gpu_procs=1
+2026-12-22T23:20:25 qd lauum_C ngpus=1 end rc=0 rows=169 load=2.01 2.09 2.07 gpu_procs=1
+2026-12-22T23:20:25 qd potri_C ngpus=1 start load=2.01 2.09 2.07 gpu_procs=1
+2026-12-23T00:07:49 qd potri_C ngpus=1 end rc=0 rows=169 load=2.02 2.06 2.01 gpu_procs=1
+2026-12-23T00:07:49 qd getri_C ngpus=1 start load=2.02 2.06 2.01 gpu_procs=1
+2026-12-23T00:21:20 qd getri_C ngpus=1 end rc=0 rows=169 load=2.04 2.06 2.02 gpu_procs=1
+2026-12-23T00:21:20 done errors=0 load=2.04 2.06 2.02 gpu_procs=1
+2026-12-23T00:33:30 dd trtri_R ngpus=2 waiting (foreign GPU process) load=4.71 4.62 3.58 gpu_procs=1
+2026-12-23T00:43:30 dd trtri_R ngpus=2 waiting (foreign GPU process) load=1.20 1.66 2.44 gpu_procs=1
+2026-12-23T00:53:30 dd trtri_R ngpus=2 waiting (foreign GPU process) load=1.02 1.15 1.78 gpu_procs=1
+2026-12-23T01:03:30 dd trtri_R ngpus=2 waiting (foreign GPU process) load=1.04 1.10 1.44 gpu_procs=1
+2026-12-23T01:13:30 dd trtri_R ngpus=2 waiting (foreign GPU process) load=1.06 1.15 1.32 gpu_procs=1
+2026-12-23T01:23:30 dd trtri_R ngpus=2 waiting (foreign GPU process) load=1.44 1.71 1.56 gpu_procs=1
+2026-12-23T01:33:31 dd trtri_R ngpus=2 waiting (foreign GPU process) load=1.20 1.31 1.43 gpu_procs=1
+2026-12-23T01:43:31 dd trtri_R ngpus=2 waiting (foreign GPU process) load=1.03 1.12 1.25 gpu_procs=1
+2026-12-23T01:53:31 dd trtri_R ngpus=2 waiting (foreign GPU process) load=1.10 1.17 1.21 gpu_procs=1
+2026-12-23T13:05:15 dd trtri_R ngpus=2 start load=4.14 3.05 2.87 gpu_procs=0
+2026-12-23T13:05:55 dd trtri_R ngpus=2 end rc=0 rows=169 load=2.83 2.84 2.81 gpu_procs=0
+2026-12-23T13:05:56 dd lauum_R ngpus=2 start load=2.83 2.84 2.81 gpu_procs=0
+2026-12-23T13:08:24 dd lauum_R ngpus=2 end rc=0 rows=169 load=1.19 2.15 2.55 gpu_procs=0
+2026-12-23T13:08:24 dd potri_R ngpus=2 start load=1.19 2.15 2.55 gpu_procs=0
+2026-12-23T13:11:13 dd potri_R ngpus=2 end rc=0 rows=169 load=1.27 1.76 2.33 gpu_procs=0
+2026-12-23T13:11:14 dd getri_R ngpus=2 start load=1.27 1.76 2.33 gpu_procs=0
+2026-12-23T13:12:30 dd getri_R ngpus=2 end rc=0 rows=169 load=1.25 1.63 2.23 gpu_procs=0
+2026-12-23T13:12:30 dd trtri_C ngpus=2 start load=1.25 1.63 2.23 gpu_procs=0
+2026-12-23T13:13:53 dd trtri_C ngpus=2 end rc=0 rows=169 load=1.14 1.50 2.13 gpu_procs=0
+2026-12-23T13:13:53 dd lauum_C ngpus=2 start load=1.14 1.50 2.13 gpu_procs=0
+2026-12-23T13:22:21 dd lauum_C ngpus=2 end rc=0 rows=169 load=1.01 1.29 1.79 gpu_procs=0
+2026-12-23T13:22:21 dd potri_C ngpus=2 start load=1.01 1.29 1.79 gpu_procs=0
+2026-12-23T13:31:35 dd potri_C ngpus=2 end rc=0 rows=169 load=1.01 1.12 1.47 gpu_procs=0
+2026-12-23T13:31:35 dd getri_C ngpus=2 start load=0.93 1.10 1.46 gpu_procs=0
+2026-12-23T13:34:52 dd getri_C ngpus=2 end rc=0 rows=169 load=1.18 1.11 1.39 gpu_procs=0
+2026-12-23T13:34:52 done errors=0 load=1.18 1.11 1.39 gpu_procs=0
+2026-12-23T13:34:53 td trtri_R ngpus=2 start load=1.18 1.11 1.39 gpu_procs=0
+2026-12-23T13:36:06 td trtri_R ngpus=2 end rc=0 rows=169 load=1.16 1.12 1.37 gpu_procs=0
+2026-12-23T13:36:06 td lauum_R ngpus=2 start load=1.16 1.12 1.37 gpu_procs=0
+2026-12-23T13:43:27 td lauum_R ngpus=2 end rc=0 rows=169 load=1.33 1.17 1.28 gpu_procs=0
+2026-12-23T13:43:27 td potri_R ngpus=2 start load=1.33 1.17 1.28 gpu_procs=0
+2026-12-23T13:51:33 td potri_R ngpus=2 end rc=0 rows=169 load=1.08 1.14 1.21 gpu_procs=0
+2026-12-23T13:51:33 td getri_R ngpus=2 start load=1.08 1.14 1.21 gpu_procs=0
+2026-12-23T13:54:13 td getri_R ngpus=2 end rc=0 rows=169 load=1.04 1.12 1.19 gpu_procs=0
+2026-12-23T13:54:13 td trtri_C ngpus=2 start load=1.04 1.12 1.19 gpu_procs=0
+2026-12-23T13:56:58 td trtri_C ngpus=2 end rc=0 rows=169 load=1.20 1.15 1.18 gpu_procs=0
+2026-12-23T13:56:58 td lauum_C ngpus=2 start load=1.20 1.15 1.18 gpu_procs=0
+2026-12-23T14:17:59 td lauum_C ngpus=2 end rc=0 rows=169 load=1.31 1.23 1.15 gpu_procs=0
+2026-12-23T14:17:59 td potri_C ngpus=2 start load=1.31 1.23 1.15 gpu_procs=0
+2026-12-23T14:40:49 td potri_C ngpus=2 end rc=0 rows=169 load=1.27 1.15 1.11 gpu_procs=0
+2026-12-23T14:40:49 td getri_C ngpus=2 start load=1.27 1.15 1.11 gpu_procs=0
+2026-12-23T14:47:34 td getri_C ngpus=2 end rc=0 rows=169 load=1.21 1.12 1.10 gpu_procs=0
+2026-12-23T14:47:34 done errors=0 load=1.21 1.12 1.10 gpu_procs=0
+2026-12-23T14:47:35 qd trtri_R ngpus=2 start load=1.21 1.12 1.10 gpu_procs=0
+2026-12-23T14:49:25 qd trtri_R ngpus=2 end rc=0 rows=169 load=1.30 1.19 1.12 gpu_procs=0
+2026-12-23T14:49:25 qd lauum_R ngpus=2 start load=1.30 1.19 1.12 gpu_procs=0
+2026-12-23T15:01:57 qd lauum_R ngpus=2 end rc=0 rows=169 load=1.17 1.32 1.25 gpu_procs=0
+2026-12-23T15:01:57 qd potri_R ngpus=2 start load=1.17 1.32 1.25 gpu_procs=0
+2026-12-23T15:15:42 qd potri_R ngpus=2 end rc=0 rows=169 load=1.29 1.21 1.19 gpu_procs=0
+2026-12-23T15:15:42 qd getri_R ngpus=2 start load=1.29 1.21 1.19 gpu_procs=0
+2026-12-23T15:20:04 qd getri_R ngpus=2 end rc=0 rows=169 load=1.15 1.13 1.16 gpu_procs=0
+2026-12-23T15:20:04 qd trtri_C ngpus=2 start load=1.15 1.13 1.16 gpu_procs=0
+2026-12-23T15:25:03 qd trtri_C ngpus=2 end rc=0 rows=169 load=1.27 1.15 1.15 gpu_procs=0
+2026-12-23T15:25:03 qd lauum_C ngpus=2 start load=1.27 1.15 1.15 gpu_procs=0
+2026-12-23T16:08:43 qd lauum_C ngpus=2 end rc=0 rows=169 load=1.16 1.10 1.09 gpu_procs=0
+2026-12-23T16:08:43 qd potri_C ngpus=2 start load=1.16 1.10 1.09 gpu_procs=0
+2026-12-23T16:56:07 qd potri_C ngpus=2 end rc=0 rows=169 load=1.09 1.09 1.09 gpu_procs=0
+2026-12-23T16:56:07 qd getri_C ngpus=2 start load=1.09 1.09 1.09 gpu_procs=0
+2026-12-23T17:09:38 qd getri_C ngpus=2 end rc=0 rows=169 load=1.05 1.14 1.11 gpu_procs=0
+2026-12-23T17:09:38 done errors=0 load=1.05 1.14 1.11 gpu_procs=0

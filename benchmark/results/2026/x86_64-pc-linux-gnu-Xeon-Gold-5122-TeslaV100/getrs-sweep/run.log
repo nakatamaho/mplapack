@@ -1,0 +1,83 @@
+2026-12-11T03:39:15 dd getrs R N ngpus=1 start load=2.08 2.02 2.01 gpu_procs=0
+2026-12-11T04:23:26 dd getrs R N ngpus=1 end rc=0 rows=328 load=1.10 1.10 1.10 gpu_procs=0
+2026-12-11T04:23:26 dd getrs R T ngpus=1 start load=1.10 1.10 1.10 gpu_procs=0
+2026-12-11T05:02:31 dd getrs R T ngpus=1 end rc=0 rows=328 load=1.00 1.05 1.07 gpu_procs=0
+2026-12-11T05:02:31 dd getrs C N ngpus=1 start load=1.00 1.05 1.07 gpu_procs=0
+2026-12-11T06:31:57 dd getrs C N ngpus=1 end rc=0 rows=328 load=1.12 1.10 1.09 gpu_procs=0
+2026-12-11T06:31:57 dd getrs C T ngpus=1 start load=1.12 1.10 1.09 gpu_procs=0
+2026-12-11T08:28:09 dd getrs C T ngpus=1 end rc=0 rows=328 load=1.09 1.10 1.09 gpu_procs=0
+2026-12-11T08:28:09 done errors=0 load=1.09 1.10 1.09 gpu_procs=0
+2026-12-11T08:28:10 td getrs R N ngpus=1 start load=2.45 1.38 1.18 gpu_procs=0
+2026-12-11T09:13:47 note: mpfr512 getrs sets use NMAX=2048 (user decision 2026-12-11); dd/td/qd keep 4096
+2026-12-11T09:35:02 td getrs R N ngpus=1 end rc=0 rows=328 load=1.24 1.14 1.10 gpu_procs=0
+2026-12-11T09:35:02 td getrs R T ngpus=1 start load=1.24 1.14 1.10 gpu_procs=0
+2026-12-11T11:07:50 td getrs R T ngpus=1 end rc=0 rows=328 load=2.12 2.03 1.99 gpu_procs=1
+2026-12-11T11:07:50 td getrs C N ngpus=1 start load=2.12 2.03 1.99 gpu_procs=1
+2026-12-11T14:54:06 td getrs C N ngpus=1 end rc=0 rows=328 load=2.01 2.00 2.00 gpu_procs=1
+2026-12-11T14:54:06 td getrs C T ngpus=1 start load=2.01 2.00 2.00 gpu_procs=1
+2026-12-11T19:43:42 td getrs C T ngpus=1 end rc=0 rows=328 load=2.01 2.01 2.00 gpu_procs=1
+2026-12-11T19:43:42 done errors=0 load=2.01 2.01 2.00 gpu_procs=1
+2026-12-11T19:43:43 qd getrs R N ngpus=1 start load=2.01 2.01 2.00 gpu_procs=1
+2026-12-11T21:11:02 qd getrs R N ngpus=1 end rc=0 rows=328 load=2.01 2.04 2.04 gpu_procs=1
+2026-12-11T21:11:02 qd getrs R T ngpus=1 start load=2.01 2.04 2.04 gpu_procs=1
+2026-12-11T23:23:56 qd getrs R T ngpus=1 end rc=0 rows=328 load=2.00 2.00 2.00 gpu_procs=1
+2026-12-11T23:23:56 qd getrs C N ngpus=1 start load=2.00 2.00 2.00 gpu_procs=1
+2026-12-12T06:52:18 qd getrs C N ngpus=1 end rc=0 rows=328 load=1.20 1.15 1.10 gpu_procs=0
+2026-12-12T06:52:18 qd getrs C T ngpus=1 start load=1.20 1.15 1.10 gpu_procs=0
+2026-12-12T17:05:11 qd getrs C T ngpus=1 end rc=0 rows=328 load=1.02 1.07 1.08 gpu_procs=0
+2026-12-12T17:05:11 done errors=0 load=1.02 1.07 1.08 gpu_procs=0
+2026-12-12T17:05:12 mpfr512 getrs R N ngpus=1 start load=1.02 1.07 1.08 gpu_procs=0
+2026-12-12T17:05:13 mpfr512 getrs R N ngpus=1 end rc=1 rows=0 load=1.09 1.08 1.08 gpu_procs=0
+2026-12-12T17:05:13 mpfr512 getrs R T ngpus=1 start load=1.09 1.08 1.08 gpu_procs=0
+2026-12-12T17:05:14 mpfr512 getrs R T ngpus=1 end rc=1 rows=0 load=1.09 1.08 1.08 gpu_procs=0
+2026-12-12T17:05:14 mpfr512 getrs C N ngpus=1 start load=1.09 1.08 1.08 gpu_procs=0
+2026-12-12T17:05:14 mpfr512 getrs C N ngpus=1 end rc=1 rows=0 load=1.09 1.08 1.08 gpu_procs=0
+2026-12-12T17:05:14 mpfr512 getrs C T ngpus=1 start load=1.09 1.08 1.08 gpu_procs=0
+2026-12-12T17:05:15 mpfr512 getrs C T ngpus=1 end rc=1 rows=0 load=1.09 1.08 1.08 gpu_procs=0
+2026-12-12T17:05:15 done errors=4 load=1.09 1.08 1.08 gpu_procs=0
+2026-12-12T20:27:33 note: mpfr512 ngpus=1 sets of 2026-12-12T17:05 failed (entry rejected: MPFR standalone getrs needs nrhs>=MPLAPACK_MPFR_LAPACK_SOLVE_CUDA_MIN_RHS=2048 by default); run.sh now sets it to 1; files moved to failed-2026-12-12/, re-run queued
+2026-12-13T05:37:42 dd getrs R N ngpus=2 start load=1.43 0.52 0.66 gpu_procs=0
+2026-12-13T06:13:30 dd getrs R N ngpus=2 end rc=0 rows=328 load=1.74 1.66 1.56 gpu_procs=0
+2026-12-13T06:13:30 dd getrs R T ngpus=2 start load=1.74 1.66 1.56 gpu_procs=0
+2026-12-13T06:51:59 dd getrs R T ngpus=2 end rc=0 rows=328 load=1.33 1.38 1.37 gpu_procs=0
+2026-12-13T06:51:59 dd getrs C N ngpus=2 start load=1.33 1.38 1.37 gpu_procs=0
+2026-12-13T08:21:31 dd getrs C N ngpus=2 end rc=0 rows=328 load=1.01 1.10 1.13 gpu_procs=0
+2026-12-13T08:21:31 dd getrs C T ngpus=2 start load=1.01 1.10 1.13 gpu_procs=0
+2026-12-13T10:17:46 dd getrs C T ngpus=2 end rc=0 rows=328 load=1.06 1.08 1.08 gpu_procs=0
+2026-12-13T10:17:46 done errors=0 load=1.06 1.08 1.08 gpu_procs=0
+2026-12-13T10:27:47 td getrs R N ngpus=2 start load=0.37 0.38 0.70 gpu_procs=0
+2026-12-13T11:25:54 td getrs R N ngpus=2 end rc=0 rows=328 load=1.56 1.57 1.55 gpu_procs=0
+2026-12-13T11:25:54 td getrs R T ngpus=2 start load=1.56 1.57 1.55 gpu_procs=0
+2026-12-13T12:58:11 td getrs R T ngpus=2 end rc=0 rows=328 load=1.43 1.34 1.35 gpu_procs=0
+2026-12-13T12:58:11 td getrs C N ngpus=2 start load=1.43 1.34 1.35 gpu_procs=0
+2026-12-13T16:44:28 td getrs C N ngpus=2 end rc=0 rows=328 load=1.24 1.18 1.12 gpu_procs=0
+2026-12-13T16:44:28 td getrs C T ngpus=2 start load=1.24 1.18 1.12 gpu_procs=0
+2026-12-13T21:34:12 td getrs C T ngpus=2 end rc=0 rows=328 load=1.07 1.08 1.09 gpu_procs=0
+2026-12-13T21:34:12 done errors=0 load=1.07 1.08 1.09 gpu_procs=0
+2026-12-13T21:44:14 qd getrs R N ngpus=2 start load=1.44 0.65 0.80 gpu_procs=0
+2026-12-13T23:07:20 qd getrs R N ngpus=2 end rc=0 rows=328 load=1.54 1.50 1.53 gpu_procs=0
+2026-12-13T23:07:20 qd getrs R T ngpus=2 start load=1.54 1.50 1.53 gpu_procs=0
+2026-12-14T01:19:45 qd getrs R T ngpus=2 end rc=0 rows=328 load=1.33 1.32 1.31 gpu_procs=0
+2026-12-14T01:19:45 qd getrs C N ngpus=2 start load=1.33 1.32 1.31 gpu_procs=0
+2026-12-14T08:47:51 qd getrs C N ngpus=2 end rc=0 rows=328 load=1.36 1.16 1.11 gpu_procs=0
+2026-12-14T08:47:51 qd getrs C T ngpus=2 start load=1.36 1.16 1.11 gpu_procs=0
+2026-12-14T19:00:35 qd getrs C T ngpus=2 end rc=0 rows=328 load=1.10 1.17 1.17 gpu_procs=0
+2026-12-14T19:00:36 done errors=0 load=1.10 1.17 1.17 gpu_procs=0
+2026-12-14T19:10:37 mpfr512 getrs R N ngpus=2 start load=0.30 0.40 0.72 gpu_procs=0
+2026-12-14T20:51:23 mpfr512 getrs R N ngpus=2 end rc=0 rows=169 load=1.08 1.12 1.09 gpu_procs=0
+2026-12-14T20:51:23 mpfr512 getrs R T ngpus=2 start load=1.08 1.12 1.09 gpu_procs=0
+2026-12-14T22:25:32 mpfr512 getrs R T ngpus=2 end rc=0 rows=169 load=1.43 1.19 1.12 gpu_procs=0
+2026-12-14T22:25:32 mpfr512 getrs C N ngpus=2 start load=1.43 1.19 1.12 gpu_procs=0
+2026-12-15T01:57:23 mpfr512 getrs C N ngpus=2 end rc=0 rows=169 load=1.08 1.13 1.15 gpu_procs=0
+2026-12-15T01:57:23 mpfr512 getrs C T ngpus=2 start load=1.08 1.13 1.15 gpu_procs=0
+2026-12-15T08:34:57 mpfr512 getrs C T ngpus=2 end rc=0 rows=169 load=1.03 1.09 1.08 gpu_procs=0
+2026-12-15T08:34:57 done errors=0 load=1.03 1.09 1.08 gpu_procs=0
+2026-12-18T18:07:51 mpfr512 getrs R N ngpus=1 start load=0.21 0.51 0.87 gpu_procs=0
+2026-12-18T19:48:49 mpfr512 getrs R N ngpus=1 end rc=0 rows=169 load=1.06 1.10 1.09 gpu_procs=0
+2026-12-18T19:48:49 mpfr512 getrs R T ngpus=1 start load=1.06 1.10 1.09 gpu_procs=0
+2026-12-18T21:22:53 mpfr512 getrs R T ngpus=1 end rc=0 rows=169 load=1.22 1.26 1.21 gpu_procs=0
+2026-12-18T21:22:53 mpfr512 getrs C N ngpus=1 start load=1.22 1.26 1.21 gpu_procs=0
+2026-12-19T00:54:36 mpfr512 getrs C N ngpus=1 end rc=0 rows=169 load=1.41 1.24 1.18 gpu_procs=0
+2026-12-19T00:54:36 mpfr512 getrs C T ngpus=1 start load=1.41 1.24 1.18 gpu_procs=0
+2026-12-19T07:32:14 mpfr512 getrs C T ngpus=1 end rc=0 rows=169 load=1.24 1.18 1.12 gpu_procs=0
+2026-12-19T07:32:14 done errors=0 load=1.24 1.18 1.12 gpu_procs=0

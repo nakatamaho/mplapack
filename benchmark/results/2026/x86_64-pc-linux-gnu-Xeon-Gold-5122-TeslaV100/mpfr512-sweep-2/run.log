@@ -1,0 +1,15 @@
+2026-12-03T19:39:01 gemm NN start load=1.71 3.29 3.75 gpu_procs=0
+2026-12-03T20:20:37 gemm NN end rc=0 load=1.52 1.65 1.78 gpu_procs=0
+2026-12-03T20:20:37 gemm NT start load=1.52 1.65 1.78 gpu_procs=0
+2026-12-03T21:02:06 gemm NT end rc=0 load=1.87 1.76 1.73 gpu_procs=0
+2026-12-03T21:02:06 gemm TN start load=1.87 1.76 1.73 gpu_procs=0
+2026-12-03T21:42:56 gemm TN end rc=0 load=1.81 1.70 1.66 gpu_procs=0
+2026-12-03T21:42:56 gemm TT start load=1.81 1.70 1.66 gpu_procs=0
+2026-12-03T22:23:30 gemm TT end rc=0 load=1.64 1.70 1.67 gpu_procs=0
+2026-12-03T22:23:30 getrf start load=1.64 1.70 1.67 gpu_procs=0
+2026-12-03T22:50:37 getrf end rc=0 load=1.01 1.04 1.14 gpu_procs=0
+2026-12-03T22:50:37 potrf L start load=1.01 1.04 1.14 gpu_procs=0
+2026-12-03T23:16:34 potrf L end rc=0 load=1.03 1.03 1.03 gpu_procs=0
+2026-12-03T23:16:34 potrf U start load=1.03 1.03 1.03 gpu_procs=0
+2026-12-03T23:46:37 potrf U end rc=0 load=1.11 1.05 1.01 gpu_procs=0
+2026-12-03T23:46:37 done load=1.11 1.05 1.01 gpu_procs=0

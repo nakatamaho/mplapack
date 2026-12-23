@@ -1,0 +1,2 @@
+# qd cgemm NN: data for n <= 1995 in 3.5 s
+# qd cgemm NN: data for n <= 4096 in 13.8 s

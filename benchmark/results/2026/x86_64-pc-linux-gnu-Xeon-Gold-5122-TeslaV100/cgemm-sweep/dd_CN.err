@@ -1,0 +1,2 @@
+# dd cgemm CN: data for n <= 1995 in 0.4 s
+# dd cgemm CN: data for n <= 4096 in 1.8 s
