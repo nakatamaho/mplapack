@@ -80,18 +80,20 @@ Default minimum n (inclusive):
 
 | Backend | Rtrtri | Rlauum | Rpotri | Rgetri | Ctrtri | Clauum | Cpotri | Cgetri |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| dd | 640 | 704 | 640 | 192 | 320 | 1792 | 896 | 256 |
-| td | 384 | 576 | 576 | 128 | 128 | 960 | 640 | 128 |
-| qd | 320 | 576 | 512 | 128 | 128 | 1280 | 768 | 128 |
+| dd | 640 | 128 | 192 | 192 | 320 | 128 | 128 | 256 |
+| td | 384 | 128 | 192 | 128 | 128 | 128 | 128 | 128 |
+| qd | 320 | 128 | 128 | 128 | 128 | 128 | 128 | 128 |
 
 Compared whole-call seconds including transfers on **one Tesla V100 vs four
-Xeon Gold 5122 cores** (`inverse-sweep/*_cpu.csv` vs
-`inverse-sweep-m1b/*_ngpus1.csv`, matched by n). Each minimum is the next
-multiple of 64 strictly above the last CPU win or tie in 169 sizes through
-2048. Eight series had earlier GPU wins followed by CPU wins; dd Clauum
-first won on GPU at 1703 but CPU still won at 1768. Some margins are below
-1%, and not every rounded threshold was sampled. These are tuning defaults,
-not guaranteed speedups. On other machines benchmark and set
+Xeon Gold 5122 cores**. We matched `inverse-sweep/*_cpu.csv` by n against
+`*_ngpus1.csv` from `inverse-sweep-m1b` for TRTRI/GETRI and
+[`inverse-sweep-m8`](../../../benchmark/results/2026/x86_64-pc-linux-gnu-Xeon-Gold-5122-TeslaV100/inverse-sweep-m8/README.md)
+for LAUUM/POTRI. The latter measures batched LAUUM with two dense matrices,
+not the in-place fallback. Each minimum is the next multiple of 64 strictly
+above the last CPU win or tie in 169 sizes through 2048. Not every rounded
+threshold was sampled. These are tuning defaults
+for warm calls, not guaranteed speedups: the first CUDA call of a process also pays
+for the CUDA start-up, so raise the minimum if calls are few and small. On other machines benchmark and set
 `<P>_LAPACK_INVERSE_CUDA_MIN` for all eight routines (0 allows small calls;
 a sufficiently high value keeps them on CPU). Other factor/solver defaults
 are unchanged. Verbose intervals include host packing

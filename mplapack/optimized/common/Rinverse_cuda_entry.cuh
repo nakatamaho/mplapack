@@ -47,11 +47,11 @@ static long inverse_setting(const char *suffix,long fallback) {
 static bool inverse_enabled(int kind,bool complex,INTEGER n) {
     // V100 vs four Xeon Gold 5122 cores. Rows: R/C; columns: TRTRI, LAUUM, POTRI, GETRI.
 #if defined(MPLAPACK_BUILD_WITH_DD)
-    constexpr long defaults[2][4]={{640,704,640,192},{320,1792,896,256}};
+    constexpr long defaults[2][4]={{640,128,192,192},{320,128,128,256}};
 #elif defined(MPLAPACK_BUILD_WITH_TD)
-    constexpr long defaults[2][4]={{384,576,576,128},{128,960,640,128}};
+    constexpr long defaults[2][4]={{384,128,192,128},{128,128,128,128}};
 #else
-    constexpr long defaults[2][4]={{320,576,512,128},{128,1280,768,128}};
+    constexpr long defaults[2][4]={{320,128,128,128},{128,128,128,128}};
 #endif
     long minimum=inverse_setting("_LAPACK_CUDA_MIN",defaults[complex][kind]);
     minimum=inverse_setting("_LAPACK_INVERSE_CUDA_MIN",minimum);
