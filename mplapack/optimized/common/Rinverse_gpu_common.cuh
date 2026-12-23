@@ -77,7 +77,8 @@ template<class E> __global__ void invert_leaf(trti2_leaf_job<E> j) {
             if(!j.unit && v!=zero) v=v*j.a[r+r*j.ld];
             for(long k=r+step;k!=c;k+=step)
                 if(x[k]!=zero) v=v+x[k]*j.a[r+k*j.ld];
-            b[r]=v*(j.unit?-one:-b[c]);
+            const E ajj=j.unit?-one:-b[c];
+            b[r]=ajj==one?v:ajj*v; // Rscal/Cscal skip only the identity.
         }
         __syncthreads();
     }

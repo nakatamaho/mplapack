@@ -2,8 +2,9 @@
 
 Resident R/C TRTRI/LAUUM/POTRI/GETRI (goal 09):
 [API and CPU-library-speed fallback](../../../../mplapack/optimized/common/Rinverse_cuda.md).
-Default is opt-in; `MPLAPACK_DD_LAPACK_INVERSE_CUDA_MIN=0` forces eligible
-small calls. Incomplete inverse timings do not justify enabling them.
+Default minimum n in that order: R 640/704/640/192, C 320/1792/896/256
+(one V100 vs four Xeon Gold 5122 cores). On other machines set
+`MPLAPACK_DD_LAPACK_INVERSE_CUDA_MIN` for all eight (0 allows small calls).
 The [warm CPU-library gate retune](../../../../benchmark/results/2026/x86_64-pc-linux-gnu-Ryzen-Threadripper-3970X-TeslaA100/gate-retune/README.md)
 keeps Rpotrf=4096 and LU=2048; Cpotrf is now opt-in because Upper loses
 through 4096. Its shared U/L constant also conservatively disables Lower.
