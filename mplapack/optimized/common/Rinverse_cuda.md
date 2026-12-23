@@ -15,10 +15,11 @@ inverse entries remain opt-in.
 * `true`: the device computed the result, including a positive singular
   `info`. `false`: A, work, pivots and info are all untouched. Invalid flags,
   dimensions, pointers or pivots, n=0, GETRI workspace queries, disabled or
-  below-threshold calls, memory/transfer/kernel errors reject publication.
+  below-threshold calls, mandatory allocation errors and transfer/kernel errors reject publication.
 * A stays on the device through every step: one matrix upload/download,
   O(n*nb) scratch for blocked TRTRI (also inside POTRI/GETRI), GETRI's
-  separate workspace and O(1) device status. Only referenced
+  separate workspace, a second dense n-by-n destination for batched LAUUM
+  (also inside POTRI), and O(1) device status. Only referenced
   triangles are uploaded/published; padding and unit-diagonal storage are
   preserved. Pivots are input-only. A non-unit zero diagonal returns the
   first singular index before any inverse arithmetic or A modification.
@@ -31,9 +32,20 @@ inverse entries remain opt-in.
   Parallel real LAUU2 uses generated Rdot: unit-stride lower columns
   accumulate the remainder then groups of five; strided upper rows accumulate
   sequentially. Final SCAL multiplies even for a zero multiplier.
+* BF blocked LAUUM (`Rinverse_gpu_common.cuh`) reads an immutable triangle
+  after any TRTRI. Four stream-ordered grids cover all panels: 64-thread
+  diagonal copies and LAUU2 (complex splits independent GEMV outputs),
+  triangular rank updates, off-diagonal TRMM, then GEMM. The latter three
+  assign 8-by-8 output tiles, without splitting k. Upper rank skips zero
+  multipliers; GEMM does not. Lower updates finish the dot before adding
+  the scaled destination. HERK uses real scales and real diagonal updates.
+  The in-place scheduler remains for unblocked calls, widths above 64,
+  excessive panel counts and insufficient free space after mandatory allocations
+  (including the POTRI panel). If the optional destination allocation alone
+  runs out of memory after this check, execution also continues in place.
 * Serial device leaves and their missing BLAS dependencies are generated from the
   **unchanged** FABLE sources by `misc/gen_inverse_device_reference.py`.
-  Complex Level-3 arithmetic reuses `blas_dev`. Integer MOD is adapted to
+  Complex Level-3 specializations follow `blas_dev`. Integer MOD is adapted to
   C++ remainder rather than a host-only fable intrinsic. Parallel TRTI2
   and real LAUU2 specializations live in `Rinverse_schedule.h`.
 * GETRI implements both reduced-workspace/unblocked and blocked schedules,
@@ -120,7 +132,7 @@ fast results by residual, not by bit identity.
 complex, U/L, unit/nonunit, singular TRTRI/POTRI/GETRI, signed zeros, lda>n,
 GETRI pivoting, queries, and 1/2/optimal workspace columns. Numerical n>0
 calls in the small suite force both minima to zero after testing default gate
-boundaries, parsing, overrides and veto. Separately, the device test leaves
+boundaries, parsing, overrides and veto. Separately, both quick and full device tests leave
 both minima unset for real U/L LAUUM and POTRI (dd 704, td/qd 576), comparing
 all storage against the CPU reference for a seven-term rounding case and
 dense random full-limb data. They must be accepted by the bool entry; rejection fails the
@@ -130,8 +142,16 @@ CPU's no-computation semantics; separate direct-entry rejection checks
 require untouched A/work/pivots/info for these cases. Device tests exit 77
 without a device; host emulation needs neither a GPU nor nvcc.
 
-The BF device test also compares TRTRI, POTRI and GETRI against the old
-CUDA schedule at n=65/131/256. `--time-trtri` instead runs real lower
+The full BF device test also compares TRTRI and GETRI against the old
+CUDA schedule at n=65/131/256. Both LAUUM and POTRI compare all storage
+against old CUDA and reference CPU, R/C U/L, with signed zeros, trailing
+limbs and nonreal diagonals around 32 and 64 through n=704 (quick: through
+97 for this comparison). Test-only counters verify dispatch, and n=65 also
+checks in-place fallback under a forced low budget and simulated destination
+allocation failure. `--time-lauum` compares new/old LAUUM and POTRI
+with identical optimized TRTRI, printing stream-event milliseconds by
+LAUUM job, verbose staging seconds and whole-call milliseconds at n=131
+(warmup), 1024 and 2048. `--time-trtri` instead runs real lower
 nonunit TRTRI with verbose timings at n=131 (warmup), 1024 and 2048.
 
 CMake registers full, quick, and fast-quick tests with SKIP_RETURN_CODE 77.
