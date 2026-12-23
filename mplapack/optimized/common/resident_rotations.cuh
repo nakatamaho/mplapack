@@ -44,6 +44,17 @@ __global__ void rotate_rows(F *z, size_t rows, size_t count, const Pair<F> *pack
     z[Forward ? count * rows : 0] = carry;
 }
 
+// BLAS ROT differs from LASR even for identity coefficients.
+template<class Ops, class F>
+__global__ void rotate_adjacent(F *z, size_t rows, F c, F s) {
+    const size_t i = size_t(blockIdx.x) * blockDim.x + threadIdx.x;
+    if (i >= rows) return;
+    const F x = z[i], y = z[i + rows];
+    const F t = Ops::add(Ops::mul(c, x), Ops::mul(s, y));
+    z[i + rows] = Ops::sub(Ops::mul(c, y), Ops::mul(s, x));
+    z[i] = t;
+}
+
 inline void check(cudaError_t status) {
     if (status != cudaSuccess) throw std::runtime_error(cudaGetErrorString(status));
 }
@@ -134,6 +145,11 @@ public:
         F *base = matrix + first * rows;
         if (forward) rotate_rows<true, Ops><<<blocks, 32, 0, stream>>>(base, rows, count, device);
         else rotate_rows<false, Ops><<<blocks, 32, 0, stream>>>(base, rows, count, device);
+        check(cudaGetLastError());
+    }
+    void adjacent(size_t first, Host c, Host s) override {
+        if (cols < 2 || first > cols - 2) throw std::out_of_range("adjacent rotation");
+        rotate_adjacent<Ops><<<(rows + 31) / 32, 32, 0, stream>>>(matrix + first * rows, rows, pack(c), pack(s));
         check(cudaGetLastError());
     }
     void drain() override { check(cudaStreamSynchronize(stream)); }

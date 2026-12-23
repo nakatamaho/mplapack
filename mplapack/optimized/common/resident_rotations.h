@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <memory>
+#include <stdexcept>
 
 namespace mplapack_rotations {
 // Host-facing interface: packed, column-major private matrix. A sweep
@@ -9,6 +10,9 @@ template<class Scalar, class Element = Scalar> struct Resident {
     virtual ~Resident() = default;
     virtual void upload(const Element *) = 0;
     virtual void sweep(size_t first, size_t width, bool forward, const Scalar *c, const Scalar *s) = 0;
+    virtual void adjacent(size_t, Scalar, Scalar) {
+        throw std::logic_error("adjacent rotations unsupported");
+    }
     virtual void drain() = 0;
     virtual void download(Element *) = 0;
 };
