@@ -33,6 +33,23 @@ and an update stream are connected by ready/done events: each block row's
 next-panel segment is solved first, then the far segment overlaps the next
 diagonal factorization. Both streams are joined before publishing results.
 
+# BDSQR singular-vector rotations (dd)
+
+`MPLAPACK_DD_BDSQR_CUDA=1` opts real `Rbdsqr` into resident VT/U/C updates
+on the calling thread's current device. Controls are read per call:
+
+- `MPLAPACK_DD_BDSQR_CUDA_MIN` sets a nonnegative order threshold (default 2).
+- `MPLAPACK_DD_BDSQR_CUDA_VERBOSE=1` logs sweep, pair and ROT totals summed across VT, U and C,
+  and seconds for pack, upload, host QR plus drain, download and replay including commit.
+- `MPLAPACK_DD_LAPACK_CUDA=0` disables offload.
+- `MPLAPACK_DD_CUDA_NGPUS` must be unset or exactly `1`.
+
+Requires BF add/multiply, x86 SSE nearest without FTZ/DAZ or excess precision,
+finite limbs and disjoint active operands. Scalar QR and final scales/swaps stay
+on the host. Values-only, no-update and ineligible calls or device failures
+return false from `Rbdsqr_dd_cuda` without modifying outputs; the public routine
+then runs the CPU reference. Positive numerical INFO commits partial results.
+
 # STEQR eigenvector rotations (dd)
 
 `Rsteqr_dd_cuda` and `Csteqr_dd_cuda` keep Z on the calling thread's current CUDA device while

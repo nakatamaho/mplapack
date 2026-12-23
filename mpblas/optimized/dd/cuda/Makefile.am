@@ -117,7 +117,7 @@ libmplapack_dd_opt_cuda_la_SOURCES = \
 ../../common/blas_cuda/iCamax.cpp ../../common/blas/iCamax_omp.cpp \
 ../../common/blas_cuda/iRamax.cpp ../../common/blas/iRamax_omp.cpp \
 ../../../reference/mplapackinit.cpp \
-$(MPLAPACK_ACCEL_REFERENCE_SOURCES) \
+$(MPLAPACK_ACCEL_WITHOUT_BDSQR) Rbdsqr.cpp \
 Rtrtri.cpp Ctrtri.cpp Rlauum.cpp Clauum.cpp Rpotri.cpp Cpotri.cpp Rgetri.cpp Cgetri.cpp Rinverse_gpu_cuda.cu \
 ../../../../mplapack/optimized/common/Rlaswp.cpp \
 ../../../../mplapack/optimized/common/Claswp.cpp \

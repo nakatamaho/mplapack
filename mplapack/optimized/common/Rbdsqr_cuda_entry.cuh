@@ -1,0 +1,253 @@
+// Host compiler only. The reference QR iteration sees compact matrices in
+// their original orientation; only the resident representation changes.
+#include "bdsqr_cuda_config.h"
+namespace {
+bool flag(const char *key, const char *value = "1") {
+    const char *v = std::getenv(key);
+    return v && !std::strcmp(v, value);
+}
+void require_shape(bool ok) {
+    if (!ok) throw std::invalid_argument("BDSQR operand or event");
+}
+void check_finite(const std::vector<REAL> &v) {
+    for (const auto &x : v) for (double limb : x.x)
+        if (!std::isfinite(limb)) throw std::domain_error("nonfinite BDSQR limb");
+}
+
+// Each active column is a byte interval; padding may contain another slice.
+struct Span {
+    uintptr_t begin, end, step, width;
+    Span(void *p, size_t rows, size_t cols = 1, size_t ld = 1, size_t unit = sizeof(REAL))
+        : begin(reinterpret_cast<uintptr_t>(p)), end(begin), step(0), width(0) {
+        if (!rows || !cols) return;
+        if (cols == 1) ld = rows;
+        require_shape(p && ld >= rows && ld <= PTRDIFF_MAX / unit / cols);
+        step = ld * unit;
+        width = rows * unit;
+        const size_t bytes = (cols - 1) * step + width;
+        require_shape(begin <= UINTPTR_MAX - bytes);
+        end += bytes;
+    }
+    bool overlaps(const Span &b) const {
+        if (!width || !b.width || end <= b.begin || b.end <= begin) return false;
+        uintptr_t x = begin, y = b.begin;
+        for (;;) {
+            if (x + width <= y) {
+                if (x + width == end) return false;
+                x += step;
+            } else if (y + b.width <= x) {
+                if (y + b.width == b.end) return false;
+                y += b.step;
+            } else return true;
+        }
+    }
+};
+
+struct Matrix {
+    REAL *caller;
+    size_t stride, lanes, rows, cols;
+    bool left;
+    std::vector<REAL> shadow, stage;
+    std::unique_ptr<mplapack_rotations::Resident<REAL>> gpu;
+
+    Matrix(REAL *a, size_t ld, size_t r, size_t n, bool transpose)
+        : caller(a), stride(ld), lanes(r), rows(transpose ? n : r), cols(transpose ? r : n), left(transpose) {
+        if (!r) return;
+        shadow.resize(rows * cols);
+        for (size_t j = 0; j < cols; ++j) std::copy_n(a + j * ld, rows, shadow.data() + j * rows);
+        check_finite(shadow);
+        if (left) {
+            stage.resize(shadow.size());
+            transpose_tiles(true);
+        }
+        gpu = mplapack_rotations::make_rows<REAL, REAL>(r, n);
+    }
+    INTEGER ld() const { return lanes ? rows : 1; }
+    INTEGER inc() const { return left ? ld() : 1; }
+    REAL *packed() { return left ? stage.data() : shadow.data(); }
+    void transpose_tiles(bool pack) {
+        for (size_t j0 = 0; j0 < cols; j0 += 32)
+            for (size_t i0 = 0; i0 < rows; i0 += 32)
+                for (size_t j = j0; j < std::min(cols, j0 + 32); ++j)
+                    for (size_t i = i0; i < std::min(rows, i0 + 32); ++i) {
+                        REAL &a = shadow[i + j * rows], &b = stage[j + i * cols];
+                        if (pack) b = a; else a = b;
+                    }
+    }
+    // Never subtract pointers to distinct shadows.
+    bool owns(REAL *p) const {
+        auto addr = reinterpret_cast<uintptr_t>(p);
+        auto base = reinterpret_cast<uintptr_t>(shadow.data());
+        return addr >= base && addr - base < shadow.size() * sizeof(REAL);
+    }
+    size_t index(REAL *p) const {
+        require_shape(owns(p));
+        size_t offset = p - shadow.data();
+        require_shape(left ? offset < rows : offset % rows == 0);
+        return left ? offset : offset / rows;
+    }
+    void commit() const {
+        if (lanes) for (size_t j = 0; j < cols; ++j)
+            std::copy_n(shadow.data() + j * rows, rows, caller + j * stride);
+    }
+};
+
+// Bind private reference BLAS, never the accelerator dispatchers.
+#define Rscal host_scale
+#define Rswap host_swap
+#include "../../../mpblas/reference/Rscal.cpp"
+#include "../../../mpblas/reference/Rswap.cpp"
+#undef Rswap
+#undef Rscal
+struct Replay {
+    INTEGER count, inc;
+    REAL *x, *y;
+    void run() const {
+        if (y) host_swap(count, x, inc, y, inc);
+        else host_scale(count, REAL(-1.), x, inc);
+    }
+};
+struct ResidentBdsqr {
+    Matrix *targets;
+    REAL *scratch;
+    size_t h, lower_pending, written = 0, sweeps = 0, pairs = 0, rots = 0;
+    std::vector<Replay> log_events{};
+
+    Matrix &owner(REAL *a) {
+        for (int i = 0; i < 3; ++i) if (targets[i].owns(a)) return targets[i];
+        throw std::invalid_argument("BDSQR target");
+    }
+    void sweep(const char *side, const char *pivot, const char *direct, INTEGER m, INTEGER n,
+               REAL *cosines, REAL *sines, REAL *a, INTEGER ld) {
+        Matrix &t = owner(a);
+        const bool forward = *direct == 'F';
+        const size_t width = t.left ? m : n, first = t.index(a);
+        require_shape(*side == (t.left ? 'L' : 'R') && *pivot == 'V' && (forward || *direct == 'B') &&
+                      ld == t.ld() && size_t(t.left ? n : m) == t.lanes && width >= 2 && width <= h + 1);
+        // Conversion uses A on U/C. In QR, A goes to VT forward and U/C backward.
+        const bool vt = &t == targets;
+        const bool conversion = lower_pending != 0;
+        if (conversion) {
+            require_shape(!vt && forward && !first && width == h + 1);
+            --lower_pending;
+        } else written = std::max(written, width - 1);
+        REAL *expected = scratch + ((conversion || vt == forward) ? 0 : 2 * h);
+        require_shape(cosines == expected && sines == expected + h);
+        t.gpu->sweep(first, width, forward, cosines, sines);
+        ++sweeps;
+        pairs += width - 1;
+    }
+    void rot(INTEGER count, REAL *x, INTEGER ix, REAL *y, INTEGER iy, REAL cs, REAL sn) {
+        Matrix &t = owner(x);
+        const size_t first = t.index(x);
+        require_shape(size_t(count) == t.lanes && ix == t.inc() && ix == iy && t.index(y) == first + 1);
+        t.gpu->adjacent(first, cs, sn);
+        ++rots;
+    }
+    void scale(INTEGER count, REAL factor, REAL *x, INTEGER inc) {
+        Matrix &t = owner(x);
+        t.index(x);
+        require_shape(&t == targets && size_t(count) == t.lanes && inc == t.inc() && factor == REAL(-1.));
+        log_events.push_back({count, inc, x, nullptr});
+    }
+    void exchange(INTEGER count, REAL *x, INTEGER ix, REAL *y, INTEGER iy) {
+        Matrix &t = owner(x);
+        require_shape(size_t(count) == t.lanes && ix == t.inc() && ix == iy && t.index(x) < t.index(y));
+        log_events.push_back({count, ix, x, y});
+    }
+#define Rbdsqr solve
+#define Rlasr sweep
+#define Rrot rot
+#define Rscal scale
+#define Rswap exchange
+#include "../../reference/Rbdsqr.cpp"
+#undef Rswap
+#undef Rscal
+#undef Rrot
+#undef Rlasr
+#undef Rbdsqr
+};
+}
+
+bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER ncc, REAL *d, REAL *e,
+                 REAL *vt, INTEGER ldvt, REAL *u, INTEGER ldu, REAL *c, INTEGER ldc, REAL *work, INTEGER &info) {
+#if !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__)
+    return false;
+#endif
+    if (!flag(BDSQR_ENV) || flag("MPLAPACK_DD_LAPACK_CUDA", "0") ||
+        (std::getenv("MPLAPACK_DD_CUDA_NGPUS") && !flag("MPLAPACK_DD_CUDA_NGPUS", "1")) ||
+        std::fegetround() != FE_TONEAREST) return false;
+#if (defined(__i386__) || defined(__x86_64__)) && defined(__SSE__)
+    if (_mm_getcsr() & ((1u << 15) | (1u << 6) | (3u << 13))) return false;
+#else
+    return false;
+#endif
+    if (const char *v = std::getenv(BDSQR_ENV "_MIN")) {
+        char *end = nullptr;
+        long threshold = std::strtol(v, &end, 10);
+        if (end == v || *end || threshold < 0 || n < threshold) return false;
+    }
+    const bool lower = uplo && (*uplo == 'L' || *uplo == 'l');
+    constexpr INTEGER limit = std::numeric_limits<INTEGER>::max();
+    if (!uplo || (!lower && *uplo != 'U' && *uplo != 'u') || n < 2 || n > INT_MAX || n > limit / 1000 ||
+        ncvt < 0 || nru < 0 || ncc < 0 || ncvt > INT_MAX || nru > INT_MAX || ncc > INT_MAX ||
+        (!ncvt && !nru && !ncc) || ldvt < (ncvt ? n : 1) || ldu < 1 || ldu < nru || ldc < (ncc ? n : 1) ||
+        (ncvt && (ldvt > (limit - n) / ncvt || uintmax_t(ldvt) > SIZE_MAX)) ||
+        (nru && (ldu > limit / n || uintmax_t(ldu) > SIZE_MAX)) ||
+        (ncc && (ldc > (limit - n) / ncc || uintmax_t(ldc) > SIZE_MAX)) ||
+        size_t(n) > PTRDIFF_MAX / sizeof(REAL) / 4) return false;
+    try {
+        using Clock = std::chrono::steady_clock;
+        const auto start = Clock::now();
+        const size_t h = n - 1;
+        Span operands[] = {Span(d,n), Span(e,h), Span(work,4*h), Span(vt,n,ncvt,ldvt), Span(u,nru,n,ldu),
+                           Span(c,n,ncc,ldc), Span(&info,1,1,1,sizeof(info))};
+        for (auto &a : operands) for (auto &b : operands) if (&a < &b && a.overlaps(b)) return false;
+        std::vector<REAL> diag(d, d + n), off(e, e + h), scratch(4 * h, REAL(0.));
+        check_finite(diag);
+        check_finite(off);
+        Matrix t[] = {{vt, size_t(ldvt), size_t(ncvt), size_t(n), true},
+                      {u, size_t(ldu), size_t(nru), size_t(n), false},
+                      {c, size_t(ldc), size_t(ncc), size_t(n), true}};
+        ResidentBdsqr ctx{t, scratch.data(), h, lower ? size_t(!!nru + !!ncc) : 0};
+        const auto packed = Clock::now();
+        for (auto &a : t) if (a.gpu) a.gpu->upload(a.packed());
+        const auto uploaded = Clock::now();
+        INTEGER result = 0;
+        ctx.solve(uplo, n, ncvt, nru, ncc, diag.data(), off.data(), t[0].shadow.data(), t[0].ld(),
+                  t[1].shadow.data(), t[1].ld(), t[2].shadow.data(), t[2].ld(), scratch.data(), result);
+        if (result < 0 || ctx.lower_pending || (!ctx.sweeps && !ctx.rots)) return false;
+        for (auto &a : t) if (a.gpu) a.gpu->drain();
+        const auto applied = Clock::now();
+        for (auto &a : t) if (a.gpu) a.gpu->download(a.packed());
+        const auto downloaded = Clock::now();
+        for (auto &a : t) if (a.gpu && a.left) a.transpose_tiles(false);
+        for (const auto &event : ctx.log_events) event.run();
+        for (auto &a : t) check_finite(a.shadow);
+        check_finite(diag);
+        check_finite(off);
+        check_finite(scratch);
+#ifdef MPLAPACK_BDSQR_TEST_HOOK
+        MPLAPACK_BDSQR_TEST_HOOK();
+        return false;
+#endif
+        for (auto &a : t) a.commit();
+        std::copy_n(diag.data(), n, d);
+        std::copy_n(off.data(), h, e);
+        // Lower conversion writes both A prefixes even when only VT is active.
+        for (size_t k = 0; k < 4; ++k)
+            std::copy_n(scratch.data() + k*h, lower && k < 2 ? h : ctx.written, work + k*h);
+        info = result;
+        if (flag(BDSQR_ENV "_VERBOSE")) {
+            using Seconds = std::chrono::duration<double>;
+            std::fprintf(stderr, "Rbdsqr_dd_cuda n=%lld sweeps=%zu pairs=%zu rot=%zu pack=%.6f upload=%.6f apply=%.6f download=%.6f replay=%.6f s\n",
+                         (long long)n, ctx.sweeps, ctx.pairs, ctx.rots, Seconds(packed-start).count(),
+                         Seconds(uploaded-packed).count(), Seconds(applied-uploaded).count(),
+                         Seconds(downloaded-applied).count(), Seconds(Clock::now()-downloaded).count());
+        }
+        return true;
+    } catch (const std::exception &ex) {
+        if (flag(BDSQR_ENV "_VERBOSE")) std::fprintf(stderr, "Rbdsqr_dd_cuda declined: %s\n", ex.what());
+        return false;
+    } catch (...) { return false; }
+}

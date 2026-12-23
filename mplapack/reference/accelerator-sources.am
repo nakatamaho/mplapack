@@ -1,5 +1,8 @@
 # Shared by the nested autotools accelerator archives.
-MPLAPACK_ACCEL_REFERENCE_SOURCES = \
+MPLAPACK_ACCEL_REFERENCE_SOURCES = $(MPLAPACK_ACCEL_WITHOUT_BDSQR) \
+../../../../mplapack/reference/Rbdsqr.cpp
+
+MPLAPACK_ACCEL_WITHOUT_BDSQR = \
 ../../../../mplapack/reference/CRrscl.cpp \
 ../../../../mplapack/reference/Cbbcsd.cpp \
 ../../../../mplapack/reference/Cbdsqr.cpp \
@@ -463,7 +466,6 @@ MPLAPACK_ACCEL_REFERENCE_SOURCES = \
 ../../../../mplapack/reference/RCsum1.cpp \
 ../../../../mplapack/reference/Rbbcsd.cpp \
 ../../../../mplapack/reference/Rbdsdc.cpp \
-../../../../mplapack/reference/Rbdsqr.cpp \
 ../../../../mplapack/reference/Rbdsvdx.cpp \
 ../../../../mplapack/reference/Rdisna.cpp \
 ../../../../mplapack/reference/Rgbbrd.cpp \
