@@ -16,6 +16,31 @@ entries (described below). Real/complex getrs/potrs/gesv/posv now have
 reusing these factors without a device round trip before solving. Opt-in
 real/complex `trtri`, `lauum`, `potri`, and `getri` entries are described in
 [Device-resident inverses](#device-resident-inverses-goal-11) below.
+
+## Opt-in resident eigenvectors (STEQR)
+
+`MPLAPACK_MPFR_STEQR_CUDA=1` enables `Rsteqr_mpfr_cuda` and
+`Csteqr_mpfr_cuda` for `COMPZ=V` only (default off). Use the current CUDA
+device; `MPLAPACK_MPFR_CUDA_NGPUS` must be unset or exactly `1`.
+`MPLAPACK_MPFR_CUDA=0` or `MPLAPACK_MPFR_LAPACK_CUDA=0` vetoes it.
+`MPLAPACK_MPFR_STEQR_CUDA_MIN` is an inclusive order threshold (minimum
+order 2; negative or malformed settings decline). The CPU freal gates also
+apply, including `MPLAPACK_MPFR_CPU_FREAL_MIN` (default 512 units of n³
+work, set to 0 to exercise tiny cases). Only uniform 512-bit MPFR/MPC,
+nearest-even, default MPFR exponent range ±1073741823 and finite operands
+(including the freal driver's in/out WORK) are supported. Build for the
+actual GPU, e.g. `--with-mpfr-cuda-arch=70` and matching libmpc_cuda for V100.
+
+The CPU generates rotations. One upload and download of Z surround ordered
+GPU sweeps; sorting swaps run on host shadows. The bool entry returns false
+without changing arrays or INFO on ineligibility, no sweeps, arithmetic
+range failure or CUDA failure; public STEQR then runs its ordinary CPU path.
+`MPLAPACK_MPFR_STEQR_CUDA_VERBOSE=1` prints successful sweep and rotation
+counts and seconds for staging/upload, scalar iteration through stream drain,
+and download/unpacking (excluding final swaps and commit).
+
+## GPU arithmetic
+
 Every other routine, and every call that is not eligible, uses the same code as
 `libmplapack_mpfr_opt`.
 

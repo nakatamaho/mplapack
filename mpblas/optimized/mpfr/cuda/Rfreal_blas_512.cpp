@@ -1,0 +1,140 @@
+// Shadow only this precision. Keep the original CPU instantiation, then
+// specialize the same reference body in its own arithmetic namespace.
+#include "steqr_fixed.h"
+#include "steqr_transport.h"
+#include "mpfr_pack_cuda.h"
+#include "../../../../mplapack/optimized/common/resident_rotations.h"
+#include <chrono>
+#include <cstdio>
+#include <type_traits>
+#include "../openmp/Rfreal_blas_512.cpp"
+
+namespace frb512 {
+namespace {
+#undef Rlamch
+#undef Mxerbla
+#define Rlamch FRB_NS::freal_rlamch
+#define Mxerbla FRB_NS::freal_xerbla
+namespace real_z {
+using SteqrElement = REAL;
+#include "../../../../mplapack/optimized/common/resident_steqr.h"
+}
+namespace complex_z {
+using SteqrElement = COMPLEX;
+#define MPLAPACK_STEQR_COMPLEX
+#include "../../../../mplapack/optimized/common/resident_steqr.h"
+#undef MPLAPACK_STEQR_COMPLEX
+}
+#undef Rlamch
+#undef Mxerbla
+
+using F = mplapack_mpfr_cuda::Limb512;
+// fcall has already checked precision, finiteness and exponent bounds.
+// Copy the significand, never host pointers or object representations.
+void pack_f(F &v, const REAL &x) {
+    static_assert(sizeof(v.m) == sizeof(x.v.m), "512-bit significand");
+    if (x.is_zero()) v.set_zero();
+    else {
+        v.exp = x.v.exp;
+        std::memcpy(v.m, x.v.m, sizeof(v.m));
+    }
+    v.sign = x.v.sign;
+}
+void unpack_f(REAL &x, const F &v) {
+    if (v.is_zero()) x.v.set_zero();
+    else {
+        x.v.exp = v.exp;
+        std::memcpy(x.v.m, v.m, sizeof(v.m));
+    }
+    x.v.sign = v.sign;
+    fr_check(x);
+}
+
+template<class T> struct Rows final : mplapack_rotations::Resident<REAL,T> {
+    static constexpr bool both = std::is_same_v<T,COMPLEX>;
+    size_t n;
+    std::vector<F> packed;
+    std::unique_ptr<mplapack_mpfr_cuda::SteqrTransport> device;
+    explicit Rows(size_t m) : n(m), packed(n*n*(1+both)), device(mplapack_mpfr_cuda::steqr_transport(n,both)) {}
+    void upload(const T *a) override {
+        for (size_t i=0; i<n*n; ++i) {
+            if constexpr (both) {
+                pack_f(packed[i], a[i].re);
+                pack_f(packed[i+n*n], a[i].im);
+            } else pack_f(packed[i], a[i]);
+        }
+        device->upload(packed.data());
+    }
+    void sweep(size_t first, size_t width, bool forward, const REAL *c, const REAL *s) override {
+        if (width < 2 || width > n || first > n-width) throw std::out_of_range("rotation sweep");
+        auto *p = device->acquire();
+        for (size_t j=0; j<width-1; ++j) {
+            pack_f(p[j].c, c[j]);
+            pack_f(p[j].s, s[j]);
+            p[j].active = c[j] != REAL(1.) || s[j] != REAL(0.);
+        }
+        device->apply(first,width-1,forward);
+    }
+    void drain() override { device->drain(); }
+    void download(T *a) override {
+        device->download(packed.data());
+        for (size_t i=0; i<n*n; ++i) {
+            if constexpr (both) {
+                unpack_f(a[i].re, packed[i]);
+                unpack_f(a[i].im, packed[i+n*n]);
+            } else unpack_f(a[i], packed[i]);
+        }
+    }
+};
+
+template<class Context, class Z>
+bool solve(const char *c, INTEGER n, mpfr_class *d, mpfr_class *e, Z *z, INTEGER ld,
+           mpfr_class *w, INTEGER &info, bool verbose, const char *name) {
+    using T = typename value_of<Z>::type;
+    using Clock = std::chrono::steady_clock;
+    using Seconds = std::chrono::duration<double>;
+    const size_t m = n;
+    if (m > PTRDIFF_MAX/m/sizeof(T) || m > PTRDIFF_MAX/m/sizeof(F)/2) return false;
+    const auto start = Clock::now();
+    // Match the CPU driver's F_INOUT (including untouched WORK entries).
+    // fcall owns all shadows, the sticky scalar error and the sole commit.
+    fcall cl(double(n)*n*n, 3);
+    auto *dp = cl.vec(d,n,1,F_INOUT).p;
+    auto *ep = cl.vec(e,n-1,1,F_INOUT).p;
+    auto *zp = cl.mat(z,n,n,ld,rg_all(),F_INOUT).p;
+    auto *wp = cl.vec(w,2*(n-1),1,F_INOUT).p;
+    INTEGER result = 0;
+    size_t sweeps = 0, rotations = 0;
+    Clock::time_point uploaded, applied, downloaded;
+    if (!cl.run([&] {
+        std::lock_guard<std::mutex> lock(mplapack_mpfr_cuda_host::gpu_mutex());
+        Rows<T> rows(m);
+        Context ctx{rows,zp,std::vector<unsigned char>(m-1),{}};
+        rows.upload(zp);
+        uploaded = Clock::now();
+        ctx.solve(c,n,dp,ep,zp,n,wp,result);
+        if (!ctx.sweeps || result < 0) throw std::runtime_error("no STEQR sweeps");
+        rows.drain();
+        applied = Clock::now();
+        rows.download(zp);
+        downloaded = Clock::now();
+        for (const auto &p : ctx.swaps)
+            for (size_t i=0; i<m; ++i) std::swap(zp[p.first+i],zp[p.second+i]);
+        sweeps = ctx.sweeps;
+        rotations = ctx.rotations;
+    })) return false;
+    info = result;
+    if (verbose) std::fprintf(stderr,"%s n=%zu sweeps=%zu rotations=%zu upload=%.6f apply=%.6f download=%.6f s\n",
+        name,m,sweeps,rotations,Seconds(uploaded-start).count(),Seconds(applied-uploaded).count(),Seconds(downloaded-applied).count());
+    return true;
+}
+}
+bool resident(const char *c, INTEGER n, mpfr_class *d, mpfr_class *e, mpfr_class *z,
+              INTEGER ld, mpfr_class *w, INTEGER &info, bool verbose) {
+    return solve<real_z::ResidentSteqr>(c,n,d,e,z,ld,w,info,verbose,"Rsteqr_mpfr_cuda");
+}
+bool resident(const char *c, INTEGER n, mpfr_class *d, mpfr_class *e, mpc_class *z,
+              INTEGER ld, mpfr_class *w, INTEGER &info, bool verbose) {
+    return solve<complex_z::ResidentSteqr>(c,n,d,e,z,ld,w,info,verbose,"Csteqr_mpfr_cuda");
+}
+}

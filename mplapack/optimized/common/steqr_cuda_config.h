@@ -9,6 +9,10 @@
 #include <mpblas_td_cuda.h>
 #define STEQR_ENV "MPLAPACK_TD_"
 #define STEQR_SYMBOL(fn) fn##_td_cuda
+#elif defined(MPLAPACK_BUILD_WITH_MPFR)
+#include <mpblas_mpfr_cuda.h>
+#define STEQR_ENV "MPLAPACK_MPFR_"
+#define STEQR_SYMBOL(fn) fn##_mpfr_cuda
 #elif defined(MPLAPACK_BUILD_WITH_QD)
 #include <mpblas_qd_cuda.h>
 #define STEQR_ENV "MPLAPACK_QD_"

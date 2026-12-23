@@ -19,4 +19,5 @@ common/test/Rgetrf_gpu_test.cpp common/test/Rgetrf_gpu_device_test.cu \
 common/test/Rpotrf_gpu_test.cpp common/test/Rpotrf_gpu_device_test.cu \
 common/bdsqr_cuda_config.h common/bdsqr_cuda_dispatch.h common/Rbdsqr_cuda_entry.cuh common/test/Rbdsqr_gpu_device_test.cpp \
 common/steqr_cuda_config.h common/steqr_cuda_dispatch.h \
+common/resident_steqr.h common/rotation_ring.cuh \
 common/resident_rotations.h common/resident_rotations.cuh common/Rsteqr_cuda_entry.cuh common/test/Rsteqr_gpu_device_test.cpp
