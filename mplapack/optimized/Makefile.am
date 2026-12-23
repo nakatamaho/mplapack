@@ -17,6 +17,7 @@ common/test/Rsolver_gpu_test.cpp common/test/Rsolver_gpu_device_test.cu \
 common/test/Rsolver_copy_delay.cpp common/test/Rsolver_constant_publication_test.cpp common/test/Rsolver_fallback_test.cpp \
 common/test/Rgetrf_gpu_test.cpp common/test/Rgetrf_gpu_device_test.cu \
 common/test/Rpotrf_gpu_test.cpp common/test/Rpotrf_gpu_device_test.cu \
+common/Rqr.cpp common/Rqr_device.h common/Rqr_dispatch.h common/test/Rqr_gpu_device_test.cpp \
 common/bdsqr_cuda_config.h common/bdsqr_cuda_dispatch.h common/Rbdsqr_cuda_entry.cuh common/test/Rbdsqr_gpu_device_test.cpp \
 common/steqr_cuda_config.h common/steqr_cuda_dispatch.h \
 common/resident_steqr.h common/rotation_ring.cuh \

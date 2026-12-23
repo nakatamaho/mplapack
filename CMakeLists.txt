@@ -379,7 +379,7 @@ endforeach()
 if(MPLAPACK_ENABLE_CUDA)
   file(GLOB _mplapack_cuda_sources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/*.cu")
-  set_property(SOURCE "mpblas/optimized/dd/cuda/Rsteqr_gpu_cuda.cu" APPEND PROPERTY
+  set_property(SOURCE "mpblas/optimized/dd/cuda/Rsteqr_gpu_cuda.cu" "mpblas/optimized/dd/cuda/Rqr_gpu_cuda.cu" APPEND PROPERTY
     COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-ffp-contract=off>")
   # Split kernels are textually included by the CUDA translation units.
   list(FILTER _mplapack_cuda_sources EXCLUDE REGEX
@@ -399,7 +399,9 @@ if(MPLAPACK_ENABLE_CUDA)
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Rgetrf.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/Cgetrf.cpp"
     ${_mplapack_blas_cuda_sources})
+  target_compile_definitions(mplapack_dd_opt_cuda PRIVATE MPLAPACK_DD_QR_BACKEND=1)
   target_sources(mplapack_dd_opt_cuda PRIVATE
+    mplapack/optimized/common/Rqr.cpp
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda/dd_real_cuda.h")
   target_include_directories(mplapack_dd_opt_cuda PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/dd/cuda")
@@ -830,6 +832,15 @@ if(MPLAPACK_BUILD_TESTS)
       add_test(NAME ${b}_cuda_Rgetrf_device COMMAND ${_exe})
       set_tests_properties(${b}_cuda_Rgetrf_device PROPERTIES TIMEOUT 1800 SKIP_RETURN_CODE 77 ENVIRONMENT "OMP_NUM_THREADS=1;MPLAPACK_${_B}_CUDA=0")
       if(b STREQUAL "dd")
+        set(_test dd_cuda_Rqr_device)
+        set(_exe ${_test}_test)
+        add_executable(${_exe} mplapack/optimized/common/test/Rqr_gpu_device_test.cpp)
+        target_link_libraries(${_exe} PRIVATE mplapack_dd_opt_cuda CUDA::cudart)
+        mplapack_configure_dd_arithmetic(${_exe})
+        add_test(NAME ${_test} COMMAND ${_exe})
+        # The verbose default synchronizes every phase; --quiet runs the production schedule.
+        add_test(NAME ${_test}_quiet COMMAND ${_exe} --quiet)
+        set_tests_properties(${_test} ${_test}_quiet PROPERTIES TIMEOUT 1800 SKIP_RETURN_CODE 77 ENVIRONMENT "OMP_NUM_THREADS=1;MPLAPACK_DD_CUDA_NGPUS=1")
         set(_test dd_cuda_Rbdsqr_device)
         set(_exe ${_test}_test)
         add_executable(${_exe} mplapack/optimized/common/test/Rbdsqr_gpu_device_test.cpp)
