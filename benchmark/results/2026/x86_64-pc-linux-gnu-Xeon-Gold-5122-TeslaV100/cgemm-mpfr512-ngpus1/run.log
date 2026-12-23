@@ -1,0 +1,7 @@
+2026-12-15T12:49:41 mpfr512 cgemm NN ngpus=1 start load=1.14 1.21 1.13 gpu_procs=0
+2026-12-16T16:56:32 mpfr512 cgemm NN ngpus=1 end rows=712/712 load=1.04 1.06 1.07 gpu_procs=0
+2026-12-16T16:56:32 mpfr512 cgemm NC ngpus=1 start load=1.04 1.06 1.07 gpu_procs=0
+2026-12-17T21:43:26 mpfr512 cgemm NC ngpus=1 end rows=712/712 load=2.01 2.02 2.00 gpu_procs=1
+2026-12-17T21:43:26 mpfr512 cgemm CN ngpus=1 start load=2.01 2.02 2.00 gpu_procs=1
+2026-12-18T18:03:13 mpfr512 cgemm CN ngpus=1 end rows=712/712 load=1.14 1.15 1.16 gpu_procs=0
+2026-12-18T18:03:13 done errors=0 load=1.14 1.15 1.16 gpu_procs=0

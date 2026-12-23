@@ -1,0 +1,2 @@
+# td cgemm NC: data for n <= 1995 in 1.9 s
+# td cgemm NC: data for n <= 4096 in 6.5 s

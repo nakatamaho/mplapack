@@ -2,7 +2,7 @@
 
 Two Tesla V100-PCIE-32GB (sm_70, 1380 MHz, driver 580.196.07, PCIe only) +
 Xeon Gold 5122 (4 cores), CUDA 12.6 from NVIDIA HPC SDK 24.11, GCC 11.
-Built as in `../mpfr512-sweep/README.md`. Master 01b31b930 plus the
+Built as in `../mpfr512-sweep-2/README.md`. Master 01b31b930 plus the
 `benchmark/Rfactor.cpp` of this commit (`commit_*.txt`). Nothing else ran
 on the machine; GPU process lists in `gpu-processes-at-*.txt`.
 
@@ -60,6 +60,22 @@ Points: 216 in each of cpu, gpu and gpu_ngpu1, all rc=0, every run with a
 result check that passed. The same 8 points are missing in all three: n=4096
 of td heev_C_V, qd syev_R_V, qd heev_C_V and MPFR heev_C_V (L and U each),
 estimated above 4 h from the n=2048 time (30 min to 1 h 25 min).
+
+## Update: jobz V re-measured after #111 (2026-12-01..03)
+
+The dd, td and qd jobz V files (`*_syev_R_V_*.csv`, `*_heev_C_V_*.csv`) were measured
+again at commit afa998384, which has the OpenMP Rlasr/Clasr of #111 (`commit_*-lasr.txt`).
+**The tables and notes below still describe the first run for these cases**; the CSV
+files hold the new one. Seconds at n=2048, uplo L:
+
+| type | routine | CPU, 4 cores | 1 GPU | 2 GPUs |
+|---|---|---:|---:|---:|
+| dd | Rsyev | 89.7 | 83.0 | 83.0 |
+| dd | Cheev | 171.8 | 134.5 | 134.5 |
+| td | Rsyev | 389.5 | 350.9 | 347.9 |
+| td | Cheev | 711.9 | 568.3 | 569.2 |
+| qd | Rsyev | 855.1 | 776.3 | 766.9 |
+| qd | Cheev | 1663.6 | 1427.5 | 1413.5 |
 
 ## Results
 

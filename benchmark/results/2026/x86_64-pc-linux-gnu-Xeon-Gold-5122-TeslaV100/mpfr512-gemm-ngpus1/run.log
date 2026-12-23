@@ -1,0 +1,9 @@
+2026-12-15T08:34:57 mpfr512 gemm NN ngpus=1 start load=1.03 1.09 1.08 gpu_procs=0
+2026-12-15T09:39:31 mpfr512 gemm NN ngpus=1 end rc=0 rows=712 load=1.16 1.15 1.11 gpu_procs=0
+2026-12-15T09:39:31 mpfr512 gemm NT ngpus=1 start load=1.16 1.15 1.11 gpu_procs=0
+2026-12-15T10:44:03 mpfr512 gemm NT ngpus=1 end rc=0 rows=712 load=1.10 1.12 1.09 gpu_procs=0
+2026-12-15T10:44:03 mpfr512 gemm TN ngpus=1 start load=1.10 1.12 1.09 gpu_procs=0
+2026-12-15T11:46:53 mpfr512 gemm TN ngpus=1 end rc=0 rows=712 load=1.13 1.17 1.11 gpu_procs=0
+2026-12-15T11:46:53 mpfr512 gemm TT ngpus=1 start load=1.13 1.17 1.11 gpu_procs=0
+2026-12-15T12:49:40 mpfr512 gemm TT ngpus=1 end rc=0 rows=712 load=1.14 1.21 1.13 gpu_procs=0
+2026-12-15T12:49:40 done errors=0 load=1.14 1.21 1.13 gpu_procs=0

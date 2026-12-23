@@ -1,0 +1,2 @@
+# mpfr512 gemm TT: data for n <= 1995 in 3.9 s
+# mpfr512 gemm TT: data for n <= 4096 in 16.4 s

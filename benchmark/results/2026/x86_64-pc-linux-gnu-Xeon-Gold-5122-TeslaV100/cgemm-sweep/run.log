@@ -1,0 +1,30 @@
+2026-12-08T15:12:43 dd cgemm NN start load=0.88 0.98 0.99 gpu_procs=0
+2026-12-08T16:03:32 dd cgemm NN end rows=712/712 load=2.00 1.91 1.57 gpu_procs=1
+2026-12-08T16:03:32 dd cgemm NC start load=2.00 1.91 1.57 gpu_procs=1
+2026-12-08T16:54:18 dd cgemm NC end rows=712/712 load=1.14 1.19 1.45 gpu_procs=0
+2026-12-08T16:54:18 dd cgemm CN start load=1.14 1.19 1.45 gpu_procs=0
+2026-12-08T18:05:44 dd cgemm CN end rows=712/712 load=1.26 1.16 1.11 gpu_procs=0
+2026-12-08T18:05:44 done errors=0 load=1.26 1.16 1.11 gpu_procs=0
+2026-12-08T18:05:45 td cgemm NN start load=2.60 1.44 1.20 gpu_procs=0
+2026-12-08T19:01:54 stopped by hand (user's urgent use of the machine); td cgemm NN interrupted, td is re-measured from its start
+2026-12-08T19:58:26 td cgemm NN start load=4.74 4.99 5.99 gpu_procs=0
+2026-12-08T21:32:42 td cgemm NN end rows=712/712 load=5.03 5.09 5.08 gpu_procs=0
+2026-12-08T21:32:42 td cgemm NC start load=5.03 5.09 5.08 gpu_procs=0
+2026-12-08T23:07:01 td cgemm NC end rows=712/712 load=5.07 5.11 5.09 gpu_procs=0
+2026-12-08T23:07:01 td cgemm CN start load=5.07 5.11 5.09 gpu_procs=0
+2026-12-09T00:24:00 td cgemm CN end rows=712/712 load=5.04 4.40 4.54 gpu_procs=0
+2026-12-09T00:24:00 done errors=0 load=5.04 4.40 4.54 gpu_procs=0
+2026-12-09T00:24:01 qd cgemm NN start load=5.04 4.40 4.54 gpu_procs=0
+2026-12-09T03:40:38 qd cgemm NN end rows=712/712 load=5.32 5.17 5.11 gpu_procs=0
+2026-12-09T03:40:38 qd cgemm NC start load=5.32 5.17 5.11 gpu_procs=0
+2026-12-09T06:58:14 qd cgemm NC end rows=712/712 load=5.06 4.82 4.79 gpu_procs=0
+2026-12-09T06:58:14 qd cgemm CN start load=5.06 4.82 4.79 gpu_procs=0
+2026-12-09T08:51:05 qd cgemm CN end rows=712/712 load=5.09 5.07 5.02 gpu_procs=0
+2026-12-09T08:51:05 done errors=0 load=5.09 5.07 5.02 gpu_procs=0
+2026-12-09T08:51:06 mpfr512 cgemm NN start load=5.09 5.07 5.02 gpu_procs=0
+2026-12-10T00:42:21 mpfr512 cgemm NN end rows=712/712 load=5.85 5.95 5.99 gpu_procs=0
+2026-12-10T00:42:21 mpfr512 cgemm NC start load=5.85 5.95 5.99 gpu_procs=0
+2026-12-10T16:17:25 mpfr512 cgemm NC end rows=712/712 load=1.91 1.98 1.99 gpu_procs=0
+2026-12-10T16:17:25 mpfr512 cgemm CN start load=1.91 1.98 1.99 gpu_procs=0
+2026-12-11T03:39:09 mpfr512 cgemm CN end rows=712/712 load=1.91 1.98 1.99 gpu_procs=0
+2026-12-11T03:39:09 done errors=0 load=1.91 1.98 1.99 gpu_procs=0

@@ -1,0 +1,111 @@
+2026-12-05T12:58:31 dd getrf_R ngpus=1 start load=0.62 1.14 1.25 gpu_procs=0
+2026-12-05T13:02:12 dd getrf_R ngpus=1 end rc=0 rows=328 load=1.07 1.16 1.24 gpu_procs=0
+2026-12-05T13:02:12 dd getrf_R ngpus=2 start load=1.07 1.16 1.24 gpu_procs=0
+2026-12-05T13:05:43 dd getrf_R ngpus=2 end rc=0 rows=328 load=1.12 1.16 1.22 gpu_procs=0
+2026-12-05T13:05:43 dd potrf_R_L ngpus=1 start load=1.12 1.16 1.22 gpu_procs=0
+2026-12-05T13:08:09 dd potrf_R_L ngpus=1 end rc=0 rows=328 load=1.03 1.12 1.19 gpu_procs=0
+2026-12-05T13:08:09 dd potrf_R_L ngpus=2 start load=1.03 1.12 1.19 gpu_procs=0
+2026-12-05T13:10:29 dd potrf_R_L ngpus=2 end rc=0 rows=328 load=1.12 1.15 1.19 gpu_procs=0
+2026-12-05T13:10:29 dd potrf_R_U ngpus=1 start load=1.12 1.15 1.19 gpu_procs=0
+2026-12-05T13:13:10 dd potrf_R_U ngpus=1 end rc=0 rows=328 load=1.17 1.14 1.18 gpu_procs=0
+2026-12-05T13:13:10 dd potrf_R_U ngpus=2 start load=1.17 1.14 1.18 gpu_procs=0
+2026-12-05T13:15:49 dd potrf_R_U ngpus=2 end rc=0 rows=328 load=1.06 1.09 1.15 gpu_procs=0
+2026-12-05T13:15:49 dd getrf_C ngpus=1 start load=1.06 1.09 1.15 gpu_procs=0
+2026-12-05T13:24:37 dd getrf_C ngpus=1 end rc=0 rows=328 load=1.32 1.16 1.14 gpu_procs=0
+2026-12-05T13:24:37 dd getrf_C ngpus=2 start load=1.32 1.16 1.14 gpu_procs=0
+2026-12-05T13:31:58 dd getrf_C ngpus=2 end rc=0 rows=328 load=1.10 1.11 1.12 gpu_procs=0
+2026-12-05T13:31:58 dd potrf_C_L ngpus=1 start load=1.10 1.11 1.12 gpu_procs=0
+2026-12-05T13:37:12 dd potrf_C_L ngpus=1 end rc=0 rows=328 load=1.12 1.11 1.10 gpu_procs=0
+2026-12-05T13:37:12 dd potrf_C_L ngpus=2 start load=1.12 1.11 1.10 gpu_procs=0
+2026-12-05T13:41:59 dd potrf_C_L ngpus=2 end rc=0 rows=328 load=1.02 1.06 1.08 gpu_procs=0
+2026-12-05T13:41:59 dd potrf_C_U ngpus=1 start load=1.02 1.06 1.08 gpu_procs=0
+2026-12-05T13:47:37 dd potrf_C_U ngpus=1 end rc=0 rows=328 load=1.71 1.21 1.13 gpu_procs=0
+2026-12-05T13:47:37 dd potrf_C_U ngpus=2 start load=1.71 1.21 1.13 gpu_procs=0
+2026-12-05T13:52:46 dd potrf_C_U ngpus=2 end rc=0 rows=328 load=1.07 1.10 1.09 gpu_procs=0
+2026-12-05T13:52:46 td getrf_R ngpus=1 start load=1.07 1.10 1.09 gpu_procs=0
+2026-12-05T13:58:49 td getrf_R ngpus=1 end rc=0 rows=328 load=1.13 1.14 1.11 gpu_procs=0
+2026-12-05T13:58:49 td getrf_R ngpus=2 start load=1.13 1.14 1.11 gpu_procs=0
+2026-12-05T14:04:11 td getrf_R ngpus=2 end rc=0 rows=328 load=1.01 1.06 1.08 gpu_procs=0
+2026-12-05T14:04:11 td potrf_R_L ngpus=1 start load=1.01 1.06 1.08 gpu_procs=0
+2026-12-05T14:08:32 td potrf_R_L ngpus=1 end rc=0 rows=328 load=1.15 1.08 1.08 gpu_procs=0
+2026-12-05T14:08:32 td potrf_R_L ngpus=2 start load=1.15 1.08 1.08 gpu_procs=0
+2026-12-05T14:12:25 td potrf_R_L ngpus=2 end rc=0 rows=328 load=1.09 1.11 1.09 gpu_procs=0
+2026-12-05T14:12:26 td potrf_R_U ngpus=1 start load=1.09 1.11 1.09 gpu_procs=0
+2026-12-05T14:17:20 td potrf_R_U ngpus=1 end rc=0 rows=328 load=1.31 1.16 1.11 gpu_procs=0
+2026-12-05T14:17:20 td potrf_R_U ngpus=2 start load=1.31 1.16 1.11 gpu_procs=0
+2026-12-05T14:21:56 td potrf_R_U ngpus=2 end rc=0 rows=328 load=1.05 1.08 1.08 gpu_procs=0
+2026-12-05T14:21:56 td getrf_C ngpus=1 start load=1.05 1.08 1.08 gpu_procs=0
+2026-12-05T14:41:59 td getrf_C ngpus=1 end rc=0 rows=328 load=1.16 1.14 1.13 gpu_procs=0
+2026-12-05T14:42:00 td getrf_C ngpus=2 start load=1.16 1.14 1.13 gpu_procs=0
+2026-12-05T14:56:57 td getrf_C ngpus=2 end rc=0 rows=328 load=1.14 1.05 1.06 gpu_procs=0
+2026-12-05T14:56:57 td potrf_C_L ngpus=1 start load=1.14 1.05 1.06 gpu_procs=0
+2026-12-05T15:07:15 td potrf_C_L ngpus=1 end rc=0 rows=328 load=1.24 1.21 1.13 gpu_procs=0
+2026-12-05T15:07:15 td potrf_C_L ngpus=2 start load=1.24 1.21 1.13 gpu_procs=0
+2026-12-05T15:15:51 td potrf_C_L ngpus=2 end rc=0 rows=328 load=1.18 1.11 1.10 gpu_procs=0
+2026-12-05T15:15:51 td potrf_C_U ngpus=1 start load=1.18 1.11 1.10 gpu_procs=0
+2026-12-05T15:27:14 td potrf_C_U ngpus=1 end rc=0 rows=328 load=1.21 1.10 1.09 gpu_procs=0
+2026-12-05T15:27:14 td potrf_C_U ngpus=2 start load=1.21 1.10 1.09 gpu_procs=0
+2026-12-05T15:36:52 td potrf_C_U ngpus=2 end rc=0 rows=328 load=1.03 1.09 1.08 gpu_procs=0
+2026-12-05T15:36:52 qd getrf_R ngpus=1 start load=1.03 1.09 1.08 gpu_procs=0
+2026-12-05T15:46:10 qd getrf_R ngpus=1 end rc=0 rows=328 load=1.20 1.16 1.11 gpu_procs=0
+2026-12-05T15:46:10 qd getrf_R ngpus=2 start load=1.20 1.16 1.11 gpu_procs=0
+2026-12-06T11:27:48 machine rebooted (2026-12-05 ~15:50); resume from qd
+2026-12-06T11:27:49 qd getrf_R ngpus=1 start load=1.18 0.61 0.38 gpu_procs=0
+2026-12-06T11:37:04 qd getrf_R ngpus=1 end rc=0 rows=328 load=1.12 1.10 0.79 gpu_procs=0
+2026-12-06T11:37:04 qd getrf_R ngpus=2 start load=1.12 1.10 0.79 gpu_procs=0
+2026-12-06T11:44:42 qd getrf_R ngpus=2 end rc=0 rows=328 load=1.24 1.22 0.99 gpu_procs=0
+2026-12-06T11:44:42 qd potrf_R_L ngpus=1 start load=1.24 1.22 0.99 gpu_procs=0
+2026-12-06T11:51:33 qd potrf_R_L ngpus=1 end rc=0 rows=328 load=1.09 1.14 1.02 gpu_procs=0
+2026-12-06T11:51:33 qd potrf_R_L ngpus=2 start load=1.09 1.14 1.02 gpu_procs=0
+2026-12-06T11:57:24 qd potrf_R_L ngpus=2 end rc=0 rows=328 load=1.20 1.22 1.10 gpu_procs=0
+2026-12-06T11:57:24 qd potrf_R_U ngpus=1 start load=1.20 1.22 1.10 gpu_procs=0
+2026-12-06T12:05:08 qd potrf_R_U ngpus=1 end rc=0 rows=328 load=1.32 1.24 1.13 gpu_procs=0
+2026-12-06T12:05:08 qd potrf_R_U ngpus=2 start load=1.32 1.24 1.13 gpu_procs=0
+2026-12-06T12:12:02 qd potrf_R_U ngpus=2 end rc=0 rows=328 load=1.13 1.15 1.11 gpu_procs=0
+2026-12-06T12:12:02 qd getrf_C ngpus=1 start load=1.13 1.15 1.11 gpu_procs=0
+2026-12-06T12:50:08 qd getrf_C ngpus=1 end rc=0 rows=328 load=1.13 1.12 1.09 gpu_procs=0
+2026-12-06T12:50:08 qd getrf_C ngpus=2 start load=1.13 1.12 1.09 gpu_procs=0
+2026-12-06T13:16:46 qd getrf_C ngpus=2 end rc=0 rows=328 load=1.00 1.03 1.08 gpu_procs=0
+2026-12-06T13:16:46 qd potrf_C_L ngpus=1 start load=1.00 1.03 1.08 gpu_procs=0
+2026-12-06T13:34:07 qd potrf_C_L ngpus=1 end rc=0 rows=328 load=1.02 1.11 1.10 gpu_procs=0
+2026-12-06T13:34:07 qd potrf_C_L ngpus=2 start load=1.02 1.11 1.10 gpu_procs=0
+2026-12-06T13:47:53 qd potrf_C_L ngpus=2 end rc=0 rows=328 load=1.08 1.03 1.06 gpu_procs=0
+2026-12-06T13:47:53 qd potrf_C_U ngpus=1 start load=1.08 1.03 1.06 gpu_procs=0
+2026-12-06T14:07:52 qd potrf_C_U ngpus=1 end rc=0 rows=328 load=1.03 1.11 1.09 gpu_procs=0
+2026-12-06T14:07:52 qd potrf_C_U ngpus=2 start load=1.03 1.11 1.09 gpu_procs=0
+2026-12-06T14:24:06 qd potrf_C_U ngpus=2 end rc=0 rows=328 load=1.01 1.03 1.06 gpu_procs=0
+2026-12-06T14:24:06 mpfr512 getrf_R ngpus=1 start load=1.01 1.03 1.06 gpu_procs=0
+2026-12-06T14:57:28 mpfr512 getrf_R ngpus=1 end rc=0 rows=328 load=1.07 1.15 1.10 gpu_procs=0
+2026-12-06T14:57:28 mpfr512 getrf_R ngpus=2 start load=1.07 1.15 1.10 gpu_procs=0
+2026-12-06T15:24:46 mpfr512 getrf_R ngpus=2 end rc=0 rows=328 load=1.05 1.04 1.02 gpu_procs=0
+2026-12-06T15:24:46 mpfr512 potrf_R_L ngpus=1 start load=1.05 1.04 1.02 gpu_procs=0
+2026-12-06T15:55:08 mpfr512 potrf_R_L ngpus=1 end rc=0 rows=328 load=1.02 1.06 1.11 gpu_procs=0
+2026-12-06T15:55:08 mpfr512 potrf_R_L ngpus=2 start load=1.02 1.06 1.11 gpu_procs=0
+2026-12-06T16:21:16 mpfr512 potrf_R_L ngpus=2 end rc=0 rows=328 load=1.17 1.10 1.09 gpu_procs=0
+2026-12-06T16:21:16 mpfr512 potrf_R_U ngpus=1 start load=1.17 1.10 1.09 gpu_procs=0
+2026-12-06T16:56:04 mpfr512 potrf_R_U ngpus=1 end rc=0 rows=328 load=1.37 1.20 1.12 gpu_procs=0
+2026-12-06T16:56:04 mpfr512 potrf_R_U ngpus=2 start load=1.37 1.20 1.12 gpu_procs=0
+2026-12-06T17:26:16 mpfr512 potrf_R_U ngpus=2 end rc=0 rows=328 load=1.00 1.02 1.00 gpu_procs=0
+2026-12-06T17:26:16 mpfr512 getrf_C ngpus=1 start load=1.00 1.02 1.00 gpu_procs=0
+2026-12-07T10:31:41 reboot at 2026-12-06T20:11 interrupted mpfr512 getrf_C ngpus=1; re-running the mpfr512 complex sets from the start
+2026-12-07T10:31:43 mpfr512 getrf_C ngpus=1 start load=0.31 0.43 0.30 gpu_procs=0
+2026-12-07T20:13:51 mpfr512 getrf_C ngpus=1 end rc=0 rows=328 load=2.05 2.03 2.00 gpu_procs=1
+2026-12-07T20:13:51 mpfr512 getrf_C ngpus=2 start load=2.05 2.03 2.00 gpu_procs=1
+2026-12-08T03:16:24 mpfr512 getrf_C ngpus=2 end rc=0 rows=328 load=1.00 1.00 1.00 gpu_procs=0
+2026-12-08T03:16:24 mpfr512 potrf_C_L ngpus=1 start load=1.00 1.00 1.00 gpu_procs=0
+2026-12-08T05:47:43 mpfr512 potrf_C_L ngpus=1 end rc=0 rows=328 load=2.03 2.03 2.00 gpu_procs=1
+2026-12-08T05:47:43 mpfr512 potrf_C_L ngpus=2 start load=2.03 2.03 2.00 gpu_procs=1
+2026-12-08T07:52:49 mpfr512 potrf_C_L ngpus=2 end rc=0 rows=328 load=1.00 1.03 1.30 gpu_procs=0
+2026-12-08T07:52:49 mpfr512 potrf_C_U ngpus=1 start load=1.00 1.03 1.30 gpu_procs=0
+2026-12-08T11:44:45 mpfr512 potrf_C_U ngpus=1 end rc=0 rows=328 load=2.00 1.91 1.95 gpu_procs=1
+2026-12-08T11:44:45 mpfr512 potrf_C_U ngpus=2 start load=2.00 1.91 1.95 gpu_procs=1
+2026-12-08T15:12:28 mpfr512 potrf_C_U ngpus=2 end rc=143 rows=317 load=1.03 1.02 1.00 gpu_procs=0
+2026-12-08T15:12:28 done errors=1 load=1.03 1.02 1.00 gpu_procs=0
+2026-12-08T15:12:30 stopped mpfr512 potrf_C_U ngpus=2 (another user's job on GPU 1); all mpfr512 complex ngpus=2 sets will be re-measured at the end of the queue
+2026-12-12T17:18:19 mpfr512 getrf_C ngpus=2 start load=0.14 0.38 0.70 gpu_procs=0
+2026-12-12T23:47:08 mpfr512 getrf_C ngpus=2 end rc=0 rows=328 load=1.00 1.02 1.00 gpu_procs=0
+2026-12-12T23:47:08 mpfr512 potrf_C_L ngpus=2 start load=1.00 1.02 1.00 gpu_procs=0
+2026-12-13T01:35:53 mpfr512 potrf_C_L ngpus=2 end rc=0 rows=328 load=1.12 1.05 1.01 gpu_procs=0
+2026-12-13T01:35:53 mpfr512 potrf_C_U ngpus=2 start load=1.12 1.05 1.01 gpu_procs=0
+2026-12-13T05:27:41 mpfr512 potrf_C_U ngpus=2 end rc=0 rows=328 load=1.01 1.02 1.00 gpu_procs=0
+2026-12-13T05:27:41 done errors=0 load=1.01 1.02 1.00 gpu_procs=0

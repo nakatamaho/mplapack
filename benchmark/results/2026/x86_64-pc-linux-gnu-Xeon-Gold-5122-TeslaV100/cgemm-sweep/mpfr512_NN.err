@@ -1,0 +1,2 @@
+# mpfr512 cgemm NN: data for n <= 1995 in 12.2 s
+# mpfr512 cgemm NN: data for n <= 4096 in 52.6 s

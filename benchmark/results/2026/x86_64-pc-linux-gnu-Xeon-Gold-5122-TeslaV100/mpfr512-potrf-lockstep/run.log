@@ -1,0 +1,3 @@
+2026-12-19T17:56:55 mpfr512 potrf_R_L ngpus=1 start load=1.40 1.13 0.79 gpu_procs=0
+2026-12-19T18:25:03 mpfr512 potrf_R_L ngpus=1 end rc=0 rows=328 load=1.12 1.16 1.09 gpu_procs=0
+2026-12-19T18:25:03 done errors=0 load=1.12 1.16 1.09 gpu_procs=0
