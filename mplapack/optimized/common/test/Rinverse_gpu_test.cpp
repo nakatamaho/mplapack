@@ -185,11 +185,11 @@ template<class T> static int inverse_contracts() {
 // Test the production gate without cubic host emulation at the largest minima.
 static int inverse_gate_tests() {
 #if defined(MPLAPACK_BUILD_WITH_DD)
-    constexpr int last_cpu[2][4]={{585,650,624,130},{299,1768,832,195}};
+    constexpr int last_cpu[2][4]={{585,104,169,130},{299,91,104,195}};
 #elif defined(MPLAPACK_BUILD_WITH_TD)
-    constexpr int last_cpu[2][4]={{338,572,520,65},{65,923,624,64}};
+    constexpr int last_cpu[2][4]={{338,65,130,65},{65,64,64,64}};
 #else
-    constexpr int last_cpu[2][4]={{260,512,455,65},{91,1274,767,64}};
+    constexpr int last_cpu[2][4]={{260,64,104,65},{91,64,64,64}};
 #endif
     int bad=0;
     struct parse_case { const char *text; long expected; };
@@ -284,7 +284,7 @@ static int inverse_default_rounding() {
             INTEGER ri=-1,gi=-1;
             if(pot) inverse_potri(u,n,cpu.data(),n,ri,true);
             else inverse_lauum(u,n,cpu.data(),n,ri,true);
-            if(!dense && !pot && (API::lau(u,n-1,gpu.data(),n,gi) || gi!=-1 ||
+            if(!dense && !pot && (API::lau(u,127,gpu.data(),n,gi) || gi!=-1 ||
                     std::memcmp(input.data(),gpu.data(),input.size()*sizeof(REAL)))) {
                 std::fprintf(stderr,"FAIL default Rlauum %s below threshold\n",u);
                 ++bad;

@@ -2,7 +2,7 @@
 
 Resident R/C TRTRI/LAUUM/POTRI/GETRI (goal 09):
 [API and CPU-library-speed fallback](../../../../mplapack/optimized/common/Rinverse_cuda.md).
-Default minimum n in that order: R 384/576/576/128, C 128/960/640/128
+Default minimum n in that order: R 384/128/192/128, C 128/128/128/128
 (one V100 vs four Xeon Gold 5122 cores). On other machines set
 `MPLAPACK_TD_LAPACK_INVERSE_CUDA_MIN` for all eight (0 allows small calls).
 The [warm CPU-library retune](../../../../benchmark/results/2026/x86_64-pc-linux-gnu-Ryzen-Threadripper-3970X-TeslaA100/gate-retune/README.md)

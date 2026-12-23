@@ -1,0 +1,4 @@
+afa9983848c342d47e100b1fc1b69526bdaa8578
+ benchmark/Rfactor.cpp | 98 ++++++++++++++++++++++++++++++++++++++++-----------
+ 1 file changed, 77 insertions(+), 21 deletions(-)
+GPU libraries: M8 step 1 object relinked (pi/m8/link.sh)
