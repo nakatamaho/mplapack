@@ -21,7 +21,7 @@ NVCC_DD_CUDA_FLAGS = -std=c++17 -fmad=false -I$(srcdir) -I$(top_builddir)/includ
 .cu.lo:
 	$(top_srcdir)/misc/cudalt.py $@ $(NVCC) $(NVCC_GLIBC_FEATURE_FLAGS) $(NVCC_DD_CUDA_FLAGS) --compiler-options=\"$(CFLAGS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) \" $(AMPERE_FLAGS) $(HOPPER_FLAGS) -c $<
 
-Rgemm_gpu_cuda.lo Rgemm_gpu_cuda.o Rpotrf_gpu_cuda.lo Rpotrf_gpu_cuda.o Rsteqr_gpu_cuda.lo Rsteqr_gpu_cuda.o Rgetrf_gpu_cuda.lo Rgetrf_gpu_cuda.o Rsolver_gpu_cuda.lo Rsolver_gpu_cuda.o Rinverse_gpu_cuda.lo Rinverse_gpu_cuda.o: NVCC_DD_CUDA_FLAGS += -Xcompiler=-ffp-contract=off
+Rgemm_gpu_cuda.lo Rgemm_gpu_cuda.o Rpotrf_gpu_cuda.lo Rpotrf_gpu_cuda.o Rsteqr_gpu_cuda.lo Rsteqr_gpu_cuda.o Rgetrf_gpu_cuda.lo Rgetrf_gpu_cuda.o Rsolver_gpu_cuda.lo Rsolver_gpu_cuda.o Rinverse_gpu_cuda.lo Rinverse_gpu_cuda.o Rqr_gpu_cuda.lo Rqr_gpu_cuda.o: NVCC_DD_CUDA_FLAGS += -Xcompiler=-ffp-contract=off
 
 # Header dependencies of the .cu objects, written by nvcc through
 # misc/cudalt.py (automake does not track the .cu.lo suffix rule).
@@ -35,7 +35,7 @@ MPLAPACK_DD_CUDA_CPPFLAGS = -I. -I.. -I$(top_srcdir)/include -I$(QD_INCLUDEDIR) 
 AM_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS)
 
 lib_LTLIBRARIES = libmplapack_dd_opt_cuda.la
-libmplapack_dd_opt_cuda_la_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS)
+libmplapack_dd_opt_cuda_la_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) -DMPLAPACK_DD_QR_BACKEND=1
 libmplapack_dd_opt_cuda_la_CXXFLAGS = $(DD_CXXFLAGS)
 libmplapack_dd_opt_cuda_la_SOURCES = \
 ../../common/blas_cuda/Rcopy.cpp ../Rcopy_ref.cpp ../openmp/Rcopy_omp.cpp \
@@ -118,6 +118,7 @@ libmplapack_dd_opt_cuda_la_SOURCES = \
 ../../common/blas_cuda/iRamax.cpp ../../common/blas/iRamax_omp.cpp \
 ../../../reference/mplapackinit.cpp \
 $(MPLAPACK_ACCEL_WITHOUT_BDSQR) Rbdsqr.cpp \
+../../../../mplapack/optimized/common/Rqr.cpp Rqr_gpu_cuda.cu \
 Rtrtri.cpp Ctrtri.cpp Rlauum.cpp Clauum.cpp Rpotri.cpp Cpotri.cpp Rgetri.cpp Cgetri.cpp Rinverse_gpu_cuda.cu \
 ../../../../mplapack/optimized/common/Rlaswp.cpp \
 ../../../../mplapack/optimized/common/Claswp.cpp \
@@ -185,6 +186,13 @@ inverse_gpu_host_test_dd_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) -DMPLAPACK_GEMM
 inverse_gpu_host_test_dd_CXXFLAGS = $(DD_CXXFLAGS)
 inverse_gpu_host_test_dd_LDADD = ../libmplapack_dd_opt.la $(QD_LIBADD) $(OPENMP_LIBS)
 inverse_gpu_host_test_dd_LDFLAGS = -static $(QD_RPATH_LDFLAGS)
+
+check_PROGRAMS += qr_gpu_device_test_dd
+qr_gpu_device_test_dd_SOURCES = ../../../../mplapack/optimized/common/test/Rqr_gpu_device_test.cpp
+qr_gpu_device_test_dd_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) $(CUDA_CFLAGS)
+qr_gpu_device_test_dd_CXXFLAGS = $(DD_CXXFLAGS)
+qr_gpu_device_test_dd_LDADD = libmplapack_dd_opt_cuda.la $(CUDA_LIBS) -lcudart $(QD_LIBADD) $(OPENMP_LIBS)
+qr_gpu_device_test_dd_LDFLAGS = $(CUDA_LDFLAGS) $(QD_RPATH_LDFLAGS)
 
 TESTS_ENVIRONMENT = OMP_NUM_THREADS=1
 

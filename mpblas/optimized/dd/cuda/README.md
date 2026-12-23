@@ -1,3 +1,23 @@
+# Resident blocked QR (real dd, experimental)
+
+- `MPLAPACK_DD_QR_CUDA=1` opts `Rgeqrf` and `Rorgqr` into a single-device
+  path (off by default). Use the calling thread's current device;
+  `MPLAPACK_DD_CUDA_NGPUS` and `MPLAPACK_DD_LAPACK_CUDA` must be unset or `1`.
+- `MPLAPACK_DD_QR_CUDA_MIN=N` sets the minimum reflector count (default
+  129; nonnegative). Only existing blocked plans with full panels and a
+  nonempty tail qualify. This never changes NB, NX or workspace queries.
+- `MPLAPACK_DD_QR_CUDA_VERBOSE=1` synchronizes phases and prints a commit
+  line on stderr with dimensions, block size, panel count and seconds for
+  panel, recursive T, upload, apply, download and tail. Disable for timing.
+
+Use conventional BF arithmetic, finite normalized dd inputs and round-to-nearest
+without FTZ/DAZ. Fast reductions, sloppy CUDA GEMM, Ozaki and Winograd are
+unsupported. Both dimensions are capped at 65535. Host panels and tail use
+CPU BLAS; the full forward columnwise block update stays on device. No
+public device API. On rejection or failure before commit the original driver
+runs with its usual BLAS policy. Only A, factorization tau, INFO and WORK(1)
+are specified outputs; padding and generation tau are preserved.
+
 # Device-resident Cholesky (dd)
 
 Resident R/C TRTRI/LAUUM/POTRI/GETRI (goal 09):
