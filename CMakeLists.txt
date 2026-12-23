@@ -522,6 +522,11 @@ if(MPLAPACK_ENABLE_MPFR_CUDA)
     list(APPEND _inverse_mpfr_sources "${_mplapack_mpfr_cuda_dir}/${_routine}.cpp")
   endforeach()
   mplapack_add_accelerator_backend(mpfr cuda ${_solver_mpfr_sources} ${_inverse_mpfr_sources}
+    "${_mplapack_mpfr_cuda_dir}/Rsteqr.cpp"
+    "${_mplapack_mpfr_cuda_dir}/Csteqr.cpp"
+    "${_mplapack_mpfr_cuda_dir}/Rfreal_blas.cpp"
+    "${_mplapack_mpfr_cuda_dir}/Rfreal_blas_512.cpp"
+    "${_mplapack_mpfr_cuda_dir}/steqr_device_cuda.cu"
     "${_mplapack_mpfr_cuda_dir}/Rgetrf.cpp"
     "${_mplapack_mpfr_cuda_dir}/Cgetrf.cpp"
     "${_mplapack_mpfr_cuda_dir}/Rpotrf.cpp"
@@ -903,6 +908,14 @@ if(MPLAPACK_BUILD_TESTS)
     # OpenMP CPU Rgemm used as the reference creates its temporaries at the
     # worker threads' MPFR default precision.
     set(_mplapack_mpfr_cuda_dir "${CMAKE_CURRENT_SOURCE_DIR}/mpblas/optimized/mpfr/cuda")
+    add_executable(mpfr_cuda_steqr_device_test "${_mplapack_mpfr_cuda_dir}/test/steqr_device_test.cpp")
+    target_link_libraries(mpfr_cuda_steqr_device_test PRIVATE mplapack_mpfr_opt_cuda CUDA::cudart)
+    add_test(NAME mpfr_cuda_steqr_device COMMAND mpfr_cuda_steqr_device_test)
+    add_test(NAME mpfr_cuda_steqr_device_disabled COMMAND mpfr_cuda_steqr_device_test disabled)
+    add_test(NAME mpfr_cuda_steqr_device_minimum COMMAND mpfr_cuda_steqr_device_test minimum)
+    set_tests_properties(mpfr_cuda_steqr_device mpfr_cuda_steqr_device_disabled mpfr_cuda_steqr_device_minimum
+      PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800
+      ENVIRONMENT "OMP_NUM_THREADS=1;MPFRXX_DEFAULT_PRECISION_BITS=512")
     add_executable(mpfr_cpu_Rfactor_bench "${_mplapack_mpfr_cuda_dir}/test/Rfactor_bench.cpp")
     target_compile_definitions(mpfr_cpu_Rfactor_bench PRIVATE MPLAPACK_FACTOR_BENCH_CPU_ONLY)
     target_link_libraries(mpfr_cpu_Rfactor_bench PRIVATE mplapack_mpfr_opt)

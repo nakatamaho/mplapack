@@ -27,8 +27,8 @@ NVCC_MPFR_CUDA_FLAGS = $(NVCC_GLIBC_FEATURE_FLAGS) -std=c++17 -rdc=true -fmad=fa
 -include $(wildcard *.lo.d)
 
 MPFR_CBLAS_DEVICE_LO = Cblas_mpfr_device_cuda.lo Cblas_mpfr_device_rt_cuda.lo Cblas_mpfr_device_rt64_cuda.lo Cblas_mpfr_device_rt128_cuda.lo Cblas_mpfr_device_rt256_cuda.lo
-Rgemm_dlink_cuda.lo: Rgemm_device_cuda.lo Rgemm_rt_cuda.lo blas3_device_cuda.lo Rfactor_device_cuda.lo Rfactor_rt_cuda.lo Cfactor_device_cuda.lo Cfactor_rt_cuda.lo Rinverse_device_cuda.lo Rinverse_rt_cuda.lo Rinverse_dynamic_cuda.lo $(MPFR_CBLAS_DEVICE_LO)
-	$(top_srcdir)/misc/cudalt.py $@ $(NVCC) $(MPFR_CUDA_GENCODE) -dlink .libs/Rgemm_device_cuda.o .libs/Rgemm_rt_cuda.o .libs/blas3_device_cuda.o .libs/Rfactor_device_cuda.o .libs/Rfactor_rt_cuda.o .libs/Cfactor_device_cuda.o .libs/Cfactor_rt_cuda.o .libs/Rinverse_device_cuda.o .libs/Rinverse_rt_cuda.o .libs/Rinverse_dynamic_cuda.o $(MPFR_CBLAS_DEVICE_LO:%.lo=.libs/%.o) $(MPC_CUDA_LIBRARY)
+Rgemm_dlink_cuda.lo: steqr_device_cuda.lo Rgemm_device_cuda.lo Rgemm_rt_cuda.lo blas3_device_cuda.lo Rfactor_device_cuda.lo Rfactor_rt_cuda.lo Cfactor_device_cuda.lo Cfactor_rt_cuda.lo Rinverse_device_cuda.lo Rinverse_rt_cuda.lo Rinverse_dynamic_cuda.lo $(MPFR_CBLAS_DEVICE_LO)
+	$(top_srcdir)/misc/cudalt.py $@ $(NVCC) $(MPFR_CUDA_GENCODE) -dlink .libs/steqr_device_cuda.o .libs/Rgemm_device_cuda.o .libs/Rgemm_rt_cuda.o .libs/blas3_device_cuda.o .libs/Rfactor_device_cuda.o .libs/Rfactor_rt_cuda.o .libs/Cfactor_device_cuda.o .libs/Cfactor_rt_cuda.o .libs/Rinverse_device_cuda.o .libs/Rinverse_rt_cuda.o .libs/Rinverse_dynamic_cuda.o $(MPFR_CBLAS_DEVICE_LO:%.lo=.libs/%.o) $(MPC_CUDA_LIBRARY)
 
 # Must match the architectures libmpc_cuda.a was built for (--with-mpfr-cuda-arch,
 # e.g. 80,90 for A100 and H100).
@@ -46,7 +46,7 @@ libmplapack_mpfr_opt_cuda_la_SOURCES = \
 ../../common/blas/Rdot_par.cpp \
 ../Rgemm_ref.cpp ../openmp/Rgemm_NN_omp.cpp ../openmp/Rgemm_NT_omp.cpp ../openmp/Rgemm_TN_omp.cpp ../openmp/Rgemm_TT_omp.cpp \
 ../openmp/Rgemm_freal_omp.cpp ../openmp/Rgemm_freal_x86.cpp ../openmp/Rgemm_freal_generic.cpp \
-../openmp/Rfreal_blas.cpp ../openmp/Rfreal_blas_128.cpp ../openmp/Rfreal_blas_192.cpp ../openmp/Rfreal_blas_256.cpp ../openmp/Rfreal_blas_320.cpp ../openmp/Rfreal_blas_384.cpp ../openmp/Rfreal_blas_448.cpp ../openmp/Rfreal_blas_512.cpp ../openmp/Rfreal_blas_576.cpp ../openmp/Rfreal_blas_640.cpp ../openmp/Rfreal_blas_704.cpp ../openmp/Rfreal_blas_768.cpp ../openmp/Rfreal_blas_832.cpp ../openmp/Rfreal_blas_896.cpp ../openmp/Rfreal_blas_960.cpp ../openmp/Rfreal_blas_1024.cpp ../openmp/Rfreal_blas_1536.cpp ../openmp/Rfreal_blas_2048.cpp \
+Rfreal_blas.cpp ../openmp/Rfreal_blas_128.cpp ../openmp/Rfreal_blas_192.cpp ../openmp/Rfreal_blas_256.cpp ../openmp/Rfreal_blas_320.cpp ../openmp/Rfreal_blas_384.cpp ../openmp/Rfreal_blas_448.cpp Rfreal_blas_512.cpp ../openmp/Rfreal_blas_576.cpp ../openmp/Rfreal_blas_640.cpp ../openmp/Rfreal_blas_704.cpp ../openmp/Rfreal_blas_768.cpp ../openmp/Rfreal_blas_832.cpp ../openmp/Rfreal_blas_896.cpp ../openmp/Rfreal_blas_960.cpp ../openmp/Rfreal_blas_1024.cpp ../openmp/Rfreal_blas_1536.cpp ../openmp/Rfreal_blas_2048.cpp \
 ../../common/blas_cuda/Raxpy.cpp ../Raxpy_ref.cpp ../openmp/Raxpy_omp.cpp \
 ../../common/blas/Rsyrk_omp.cpp \
 ../../common/blas/Rsyr2k_omp.cpp \
@@ -130,10 +130,10 @@ Rblas1_kernel_cuda.h Rblas1_device_body.cuh Rblas1_bridge_body.h Rblas1_dynamic_
 Rtrisolve_kernel_cuda.h Rtrisolve_device_body.cuh Rtrisolve_bridge_body.h \
 ../../../../mplapack/optimized/common/Rlaswp.cpp \
 ../../../../mplapack/optimized/common/Claswp.cpp \
-../../../../mplapack/optimized/common/Rsteqr.cpp \
+Rsteqr.cpp steqr_device_cuda.cu \
 ../../../../mplapack/optimized/common/Rgebrd.cpp \
 ../../../../mplapack/optimized/common/Cgebrd.cpp \
-../../../../mplapack/optimized/common/Csteqr.cpp \
+Csteqr.cpp \
 ../../../../mplapack/optimized/common/Rlasr.cpp \
 ../../../../mplapack/optimized/common/Clasr.cpp \
 Rgetrs.cpp Rpotrs.cpp Rgesv.cpp Rposv.cpp Cgetrs.cpp Cpotrs.cpp Cgesv.cpp Cposv.cpp \
@@ -240,7 +240,13 @@ check_PROGRAMS += Rfactor_gpu_device_test_mpfr Cfactor_gpu_device_test_mpfr solv
 stack_guard_host_test_mpfr_SOURCES = test/stack_guard_test.cpp test/stack_guard_stub/cuda_runtime.h
 stack_guard_host_test_mpfr_CPPFLAGS = -I$(srcdir)/test/stack_guard_stub
 stack_guard_host_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
-TESTS += stack_guard_host_test_mpfr
+check_PROGRAMS += steqr_device_test_mpfr
+steqr_device_test_mpfr_SOURCES = test/steqr_device_test.cpp
+steqr_device_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
+steqr_device_test_mpfr_LDADD = $(stack_device_ldadd)
+steqr_device_test_mpfr_LDFLAGS = $(stack_device_ldflags)
+TESTS += stack_guard_host_test_mpfr steqr_device_test_mpfr \
+    test/steqr_disabled.sh test/steqr_minimum.sh
 Rfactor_gpu_device_test_mpfr_SOURCES = test/stack_device_test.cpp test/stack_policy_test.h
 Rfactor_gpu_device_test_mpfr_CPPFLAGS = $(MPLAPACK_MPFR_CUDA_CPPFLAGS) -DMPLAPACK_STACK_DEVICE_RFACTOR
 Rfactor_gpu_device_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
@@ -289,7 +295,9 @@ if IS_MINGW
 libmplapack_mpfr_opt_cuda_la_LDFLAGS += -fopenmp -no-undefined
 endif
 
-EXTRA_DIST = test/stack_restore_solver.sh test/stack_restore_Rfactor.sh test/stack_restore_Cfactor.sh \
+EXTRA_DIST = steqr_fixed.h steqr_transport.h \
+    test/steqr_disabled.sh test/steqr_minimum.sh \
+    test/stack_restore_solver.sh test/stack_restore_Rfactor.sh test/stack_restore_Cfactor.sh \
     test/stack_restore_inverse.sh test/stack_restore_Rgemm.sh test/stack_restore_Cblas.sh test/stack_restore_blas3.sh \
     test/cu_fzero_device_test.cu test/cu_farith_device_test.cu test/inverse_host_sweep.sh test/solver_host_sweep.sh test/solver_pivot_publication.cpp test/Cfactor_device_globals.cu README.md Rgemm_host_cuda.cpp test/Rgemm_cuda_test.cpp test/Rgemm_winograd_cuda_test.cpp test/blas3_cuda_test.cpp \
     test/Rfactor_cuda_test.cpp test/Rfactor_bench.cpp test/Cfactor_bench.cpp test/Rfactor_panel_bench.cpp test/Cfactor_panel_bench.cpp test/run_factor_bench.py test/cu_fround_test.cpp test/cu_fround_device_test.cu test/cu_fround_bench.cu test/Rtrsm_round_bench.cpp test/run_round_bench.py

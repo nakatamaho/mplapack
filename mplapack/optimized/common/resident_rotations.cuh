@@ -6,6 +6,7 @@
 #include <type_traits>
 #include <stdexcept>
 #include "resident_rotations.h"
+#include "rotation_ring.cuh"
 
 namespace mplapack_rotations {
 namespace {
@@ -55,10 +56,6 @@ __global__ void rotate_adjacent(F *z, size_t rows, F c, F s) {
     z[i] = t;
 }
 
-inline void check(cudaError_t status) {
-    if (status != cudaSuccess) throw std::runtime_error(cudaGetErrorString(status));
-}
-
 // Real * complex copies the complex operand and calls component *= real.
 // dd_real::operator*= is NOT dd_real::bf_mul (nor dd_sloppy_mul).
 template<class Ops> struct ComponentOps : Ops {
@@ -82,14 +79,11 @@ template<class Base, class Host, class Element> class ExpansionRows final : publ
     using Ops = std::conditional_t<complex_z, ComponentOps<Base>, Base>;
     using F = typename Ops::F;
     using Packet = Pair<F>;
-    static constexpr unsigned depth = 8;
+    RotationRing<Packet> packets;
     const size_t rows, cols;
     std::vector<F> staging;
     cudaStream_t stream = nullptr;
-    cudaEvent_t ready[depth]{};
     F *matrix = nullptr;
-    Packet *ring = nullptr, *device = nullptr;
-    unsigned slot = 0;
 
     static F pack(const Host &a) {
         F f;
@@ -104,15 +98,12 @@ public:
     ExpansionRows(const ExpansionRows &) = delete;
     ~ExpansionRows() override {
         if (stream) cudaStreamSynchronize(stream);
-        for (auto e : ready) if (e) cudaEventDestroy(e);
-        if (device) cudaFree(device);
         if (matrix) cudaFree(matrix);
-        if (ring) cudaFreeHost(ring);
         if (stream) cudaStreamDestroy(stream);
     }
     void upload(const Element *a) override {
         if (!rows || cols < 2 || rows > SIZE_MAX / cols / sizeof(F) ||
-            cols > SIZE_MAX / depth / sizeof(Packet) || rows > INT_MAX)
+            rows > INT_MAX)
             throw std::length_error("rotation dimensions");
         staging.resize(rows * cols);
         for (size_t i = 0; i < staging.size(); ++i) {
@@ -121,9 +112,7 @@ public:
         }
         check(cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking));
         check(cudaMalloc(&matrix, staging.size() * sizeof(F)));
-        check(cudaMalloc(&device, cols * sizeof(Packet)));
-        check(cudaMallocHost(&ring, depth * cols * sizeof(Packet)));
-        for (auto &e : ready) check(cudaEventCreateWithFlags(&e, cudaEventDisableTiming));
+        packets.init(cols);
         check(cudaMemcpyAsync(matrix, staging.data(), staging.size() * sizeof(F), cudaMemcpyHostToDevice, stream));
         drain();
     }
@@ -131,16 +120,13 @@ public:
         if (width < 2 || width > cols || first > cols - width) throw std::out_of_range("rotation sweep");
         const size_t count = width - 1;
         // Unrecorded events are complete. One stream orders reuse of device.
-        check(cudaEventSynchronize(ready[slot]));
-        Packet *p = ring + slot * cols;
+        Packet *p = packets.acquire();
         for (size_t j = 0; j < count; ++j) {
             if constexpr (std::is_same_v<F, mplapack_gemm::qd4>)
                 p[j] = {pack(c[j]), pack(s[j]), c[j] != Host(1.) || s[j] != Host(0.)};
             else p[j] = {pack(c[j]), pack(s[j])};
         }
-        check(cudaMemcpyAsync(device, p, count * sizeof(Packet), cudaMemcpyHostToDevice, stream));
-        check(cudaEventRecord(ready[slot], stream));
-        slot = (slot + 1) % depth;
+        Packet *device = packets.submit(count, stream);
         const unsigned blocks = (rows + 31) / 32;
         F *base = matrix + first * rows;
         if (forward) rotate_rows<true, Ops><<<blocks, 32, 0, stream>>>(base, rows, count, device);

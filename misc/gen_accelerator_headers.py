@@ -39,7 +39,7 @@ LIBRARIES = [
     ("dd", "cuda", "ENABLE_CUDA", ["Rgemm", "Rbdsqr", "Rsteqr", "Csteqr", "Rpotrf", "Cpotrf", "Rgetrf", "Cgetrf"] + SOLVERS + INVERSES + BLAS_CUDA + CBLAS_CUDA),
     ("td", "cuda", "ENABLE_TD_CUDA", ["Rgemm", "Rsteqr", "Csteqr", "Rpotrf", "Cpotrf", "Rgetrf", "Cgetrf"] + SOLVERS + INVERSES + BLAS_CUDA + CBLAS_CUDA),
     ("qd", "cuda", "ENABLE_QD_CUDA", ["Rgemm", "Rsteqr", "Csteqr", "Rpotrf", "Cpotrf", "Rgetrf", "Cgetrf"] + SOLVERS + INVERSES + BLAS_CUDA + CBLAS_CUDA),
-    ("mpfr", "cuda", "ENABLE_MPFR_CUDA", ["Rgemm", "Rpotrf", "Cpotrf", "Rgetrf", "Cgetrf"] + SOLVERS + INVERSES + MPFR_CUDA + CBLAS_CUDA),
+    ("mpfr", "cuda", "ENABLE_MPFR_CUDA", ["Rgemm", "Rsteqr", "Csteqr", "Rpotrf", "Cpotrf", "Rgetrf", "Cgetrf"] + SOLVERS + INVERSES + MPFR_CUDA + CBLAS_CUDA),
     ("binary128", "opencl", "ENABLE_OPENCL_BINARY128", ["Rgemm"]),
 ]
 

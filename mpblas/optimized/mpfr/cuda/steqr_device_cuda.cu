@@ -1,0 +1,101 @@
+#include "steqr_transport.h"
+#include "blas3_kernel_cuda.h"
+#include "mpfr_cuda_stack.h"
+#include "../../../../mplapack/optimized/common/rotation_ring.cuh"
+
+namespace mplapack_mpfr_cuda {
+namespace {
+using mplapack_rotations::check;
+using F = Limb512;
+using Engine = l3_fixed_engine<512, true>;
+
+// Share the RN bodies across both directions, products and components.
+__device__ __noinline__ void product(Engine &e, F &r, const F &c, const F &x, int cross) {
+    e.mul(r, c, x);
+    // frb512::fc_part for (c,+0)*Z: a zero product is added to
+    // -0*Im(Z) or +0*Re(Z). Only two negative terms give -0.
+    if (cross > 0 && r.is_zero()) r.sign = 1;
+}
+__device__ __noinline__ void combine(Engine &e, F &out, const F &c, const F &y, int cy,
+                                   const F &s, const F &x, int cx, bool subtract) {
+    F a, b;
+    product(e, a, c, y, cy);
+    product(e, b, s, x, cx);
+    // Share one addition body. Flip even a zero (cu_neg drops its sign).
+    if (subtract) b.sign = -b.sign;
+    e.add(out, a, b);
+}
+
+// Component planes, column-major. Save the companion signs before
+// overwriting either plane; all adjacent pairs of a row stay in order.
+__global__ void rotate(F *z, size_t n, size_t count, bool forward, bool complex_z,
+                       const Rotation512 *pairs, int *bad) {
+    size_t i = size_t(blockIdx.x)*blockDim.x + threadIdx.x;
+    if (i >= n) return;
+    Engine e;
+    const size_t plane = n*n;
+    for (size_t k = 0; k < count; ++k) {
+        const size_t j = forward ? k : count-1-k;
+        const auto &p = pairs[j];
+        if (!p.active) continue;
+        F *x = z + j*n + i, *y = x + n;
+        const int xr = x->sign, yr = y->sign;
+#pragma unroll 1
+        for (int q = 0; q <= int(complex_z); ++q) {
+            const int cx = q ? xr : (complex_z ? -x[plane].sign : 0);
+            const int cy = q ? yr : (complex_z ? -y[plane].sign : 0);
+            F right, left;
+            combine(e, right, p.c, y[q*plane], cy, p.s, x[q*plane], cx, true);
+            combine(e, left, p.s, y[q*plane], cy, p.c, x[q*plane], cx, false);
+            x[q*plane] = left;
+            y[q*plane] = right;
+        }
+    }
+    if (!e.ok) atomicExch(bad, 1);
+}
+
+struct Rows final : SteqrTransport {
+    size_t n, bytes;
+    bool complex_z;
+    mpfr_stack_guard stack{8192};
+    mplapack_rotations::RotationRing<Rotation512> packets;
+    cudaStream_t stream = nullptr;
+    F *matrix = nullptr;
+    int *bad = nullptr;
+    Rows(size_t m, bool c) : n(m), bytes(n*n*sizeof(F)*(1+c)), complex_z(c) {}
+    ~Rows() override {
+        if (stream) cudaStreamSynchronize(stream);
+        if (bad) cudaFree(bad);
+        if (matrix) cudaFree(matrix);
+        if (stream) cudaStreamDestroy(stream);
+    }
+    void upload(const F *a) override {
+        if (stack.error) throw std::runtime_error("STEQR stack");
+        check(cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking));
+        check(cudaMalloc(&matrix, bytes));
+        check(cudaMalloc(&bad, sizeof(int)));
+        packets.init(n);
+        check(cudaMemsetAsync(bad, 0, sizeof(int), stream));
+        check(cudaMemcpyAsync(matrix, a, bytes, cudaMemcpyHostToDevice, stream));
+        drain();
+    }
+    Rotation512 *acquire() override { return packets.acquire(); }
+    void apply(size_t first, size_t count, bool forward) override {
+        auto *p = packets.submit(count, stream);
+        rotate<<<(n+31)/32, 32, 0, stream>>>(matrix+first*n, n, count, forward, complex_z, p, bad);
+        check(cudaGetLastError());
+    }
+    void drain() override { check(cudaStreamSynchronize(stream)); }
+    void download(F *a) override {
+        int failed = 0;
+        check(cudaMemcpyAsync(a, matrix, bytes, cudaMemcpyDeviceToHost, stream));
+        check(cudaMemcpyAsync(&failed, bad, sizeof(int), cudaMemcpyDeviceToHost, stream));
+        drain();
+        if (failed) throw std::range_error("STEQR device exponent");
+    }
+};
+}
+std::unique_ptr<SteqrTransport> steqr_transport(size_t n, bool complex_z) {
+    return std::make_unique<Rows>(n, complex_z);
+}
+}
