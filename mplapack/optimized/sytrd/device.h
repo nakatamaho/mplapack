@@ -1,13 +1,29 @@
 #pragma once
-namespace dd_trd {
-struct device;
+#if defined(MPLAPACK_BUILD_WITH_DD)
+#define TRD_NS dd_trd
+#define TRD_ENV "MPLAPACK_DD_"
+#define TRD_TYPE "dd"
+#define TRD_LIMBS 2
+#elif defined(MPLAPACK_BUILD_WITH_TD)
+#define TRD_NS td_trd
+#define TRD_ENV "MPLAPACK_TD_"
+#define TRD_TYPE "td"
+#define TRD_LIMBS 3
+#elif defined(MPLAPACK_BUILD_WITH_QD)
+#define TRD_NS qd_trd
+#define TRD_ENV "MPLAPACK_QD_"
+#define TRD_TYPE "qd"
+#define TRD_LIMBS 4
+#endif
+namespace TRD_NS {
 struct times {
     double upload=0, download=0, exchange=0, symv=0, syr2k=0;
 };
-bool fits(int n);
-device *create(int n, bool upper, bool verbose, const void *matrix, times &t);
-void destroy(device *);
-void download(device *, int column, int count, void *panel);
-void multiply(device *, int size, const void *v, void *w);
-void update(device *, int size, const void *panel, const void *work);
+template<bool C> struct device;
+template<bool C> bool fits(int n);
+template<bool C> device<C> *create(int n, bool upper, bool verbose, const void *matrix, times &t);
+template<bool C> void destroy(device<C> *);
+template<bool C> void download(device<C> *, int column, int count, void *panel);
+template<bool C> void multiply(device<C> *, int size, const void *v, void *w);
+template<bool C> void update(device<C> *, int size, const void *panel, const void *work);
 }

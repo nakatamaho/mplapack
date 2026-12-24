@@ -35,7 +35,7 @@
 
 #include <mpblas.h>
 #include <mplapack.h>
-#ifdef MPLAPACK_DD_SYTRD_BACKEND
+#ifdef MPLAPACK_SYTRD_BACKEND
 #include "../optimized/sytrd/dispatch.h"
 #endif
 
@@ -121,9 +121,9 @@ void Rsytrd(const char *uplo, INTEGER const n, REAL *a, INTEGER const lda, REAL 
     const REAL one = 1.0;
     INTEGER j = 0;
     INTEGER iinfo = 0;
-#ifdef MPLAPACK_DD_SYTRD_BACKEND
+#ifdef MPLAPACK_SYTRD_BACKEND
     if (nb == 32 && nx == 32 && n > nx && lwork >= lwkopt && lwkopt == n * nb &&
-        mplapack_dd_sytrd_resident(upper, n, a, lda, d, e, tau)) {
+        TRD_NS::resident(upper, n, a, lda, d, e, tau)) {
         work[0] = lwkopt;
         return;
     }
