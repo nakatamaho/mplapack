@@ -458,7 +458,12 @@ foreach(_b dd td qd)
     set(_trd "mpblas/optimized/${_b}/cuda/Rsytrd_gpu_cuda.cu")
     set_property(SOURCE "${_trd}" APPEND PROPERTY
       COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-ffp-contract=off>")
-    if(NOT _b STREQUAL "dd") # already in the dd CUDA glob
+    if(_b STREQUAL "dd") # both device sources already in the dd CUDA glob
+      set_property(SOURCE mpblas/optimized/dd/cuda/Rgebrd_gpu_cuda.cu APPEND PROPERTY
+        COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-ffp-contract=off>")
+      target_sources(${_target} PRIVATE mplapack/optimized/gebrd/brd.cpp)
+      target_compile_definitions(${_target} PRIVATE MPLAPACK_DD_GEBRD_BACKEND=1)
+    else()
       target_sources(${_target} PRIVATE "${_trd}")
     endif()
     target_sources(${_target} PRIVATE mplapack/optimized/sytrd/host.cpp)
@@ -860,6 +865,13 @@ if(MPLAPACK_BUILD_TESTS)
         # The verbose default synchronizes every phase; --quiet runs the production schedule.
         add_test(NAME ${_test}_quiet COMMAND ${_exe} --quiet)
         set_tests_properties(${_test} ${_test}_quiet PROPERTIES TIMEOUT 1800 SKIP_RETURN_CODE 77 ENVIRONMENT "OMP_NUM_THREADS=1;MPLAPACK_DD_CUDA_NGPUS=1")
+        add_executable(dd_cuda_Rgebrd_device_test mplapack/optimized/gebrd/Rgebrd_gpu_device_test.cpp)
+        target_link_libraries(dd_cuda_Rgebrd_device_test PRIVATE mplapack_dd_opt_cuda CUDA::cudart)
+        mplapack_configure_dd_arithmetic(dd_cuda_Rgebrd_device_test)
+        add_test(NAME dd_cuda_Rgebrd_device COMMAND dd_cuda_Rgebrd_device_test)
+        add_test(NAME dd_cuda_Rgebrd_device_quiet COMMAND dd_cuda_Rgebrd_device_test --quiet)
+        set_tests_properties(dd_cuda_Rgebrd_device dd_cuda_Rgebrd_device_quiet PROPERTIES
+          TIMEOUT 1800 SKIP_RETURN_CODE 77 ENVIRONMENT "OMP_NUM_THREADS=1;MPLAPACK_DD_CUDA_NGPUS=1")
         add_executable(dd_cuda_Rsytrd_device_test mplapack/optimized/sytrd/Rsytrd_gpu_device_test.cpp)
         target_link_libraries(dd_cuda_Rsytrd_device_test PRIVATE mplapack_dd_opt_cuda CUDA::cudart)
         mplapack_configure_dd_arithmetic(dd_cuda_Rsytrd_device_test)
