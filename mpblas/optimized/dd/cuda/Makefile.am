@@ -36,7 +36,7 @@ Rsytrd_gpu_cuda.lo Rsytrd_gpu_cuda.o: NVCC_DD_CUDA_FLAGS += -Xcompiler=-ffp-cont
 AM_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS)
 
 lib_LTLIBRARIES = libmplapack_dd_opt_cuda.la
-libmplapack_dd_opt_cuda_la_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) -DMPLAPACK_DD_QR_BACKEND=1
+libmplapack_dd_opt_cuda_la_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) -DMPLAPACK_QR_BACKEND=1
 libmplapack_dd_opt_cuda_la_CXXFLAGS = $(DD_CXXFLAGS)
 libmplapack_dd_opt_cuda_la_SOURCES = \
 ../../common/blas_cuda/Rcopy.cpp ../Rcopy_ref.cpp ../openmp/Rcopy_omp.cpp \
@@ -201,6 +201,13 @@ solver_gpu_host_test_dd_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) -DMPLAPACK_GEMM_
 solver_gpu_host_test_dd_CXXFLAGS = $(DD_CXXFLAGS)
 solver_gpu_host_test_dd_LDADD = ../libmplapack_dd_opt.la $(QD_LIBADD) $(OPENMP_LIBS)
 solver_gpu_host_test_dd_LDFLAGS = -static -Wl,--disable-new-dtags -Wl,-rpath,$(QD_LIBDIR)
+check_PROGRAMS += cqr_gpu_device_test_dd
+cqr_gpu_device_test_dd_SOURCES = ../../../../mplapack/optimized/common/test/Rqr_gpu_device_test.cpp
+cqr_gpu_device_test_dd_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) $(CUDA_CFLAGS) -DMPLAPACK_QR_COMPLEX
+cqr_gpu_device_test_dd_CXXFLAGS = $(DD_CXXFLAGS)
+cqr_gpu_device_test_dd_LDADD = libmplapack_dd_opt_cuda.la $(CUDA_LIBS) -lcudart $(QD_LIBADD) $(OPENMP_LIBS)
+cqr_gpu_device_test_dd_LDFLAGS = $(CUDA_LDFLAGS) $(QD_RPATH_LDFLAGS)
+
 check_PROGRAMS += inverse_gpu_host_test_dd
 inverse_gpu_host_test_dd_SOURCES = ../../../../mplapack/optimized/common/test/Rinverse_gpu_test.cpp
 inverse_gpu_host_test_dd_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) -DMPLAPACK_GEMM_CUDA_HOST_EMULATION

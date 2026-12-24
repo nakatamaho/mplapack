@@ -35,6 +35,9 @@
 
 #include <mpblas.h>
 #include <mplapack.h>
+#ifdef MPLAPACK_QR_BACKEND
+#include "../optimized/common/Rqr_dispatch.h"
+#endif
 
 void Cungqr(INTEGER const m, INTEGER const n, INTEGER const k, COMPLEX *a, INTEGER const lda, COMPLEX *tau, COMPLEX *work, INTEGER const lwork, INTEGER &info) {
     //
@@ -102,6 +105,12 @@ void Cungqr(INTEGER const m, INTEGER const n, INTEGER const k, COMPLEX *a, INTEG
     INTEGER i = 0;
     const COMPLEX zero = COMPLEX(0.0, 0.0);
     if (nb >= nbmin && nb < k && nx < k) {
+#ifdef MPLAPACK_QR_BACKEND
+        if (mplapack_qr_resident(true, m, n, k, a, lda, tau, nb, nx)) {
+            work[0] = iws;
+            return;
+        }
+#endif
         //
         // Use blocked code after the last block.
         // The first kk columns are handled by the block method.

@@ -34,9 +34,11 @@ Rsytrd_gpu_cuda.lo Rsytrd_gpu_cuda.o: NVCC_QD_CUDA_FLAGS += -Xcompiler=-ffp-cont
 AM_CPPFLAGS = $(MPLAPACK_QD_CUDA_CPPFLAGS)
 
 lib_LTLIBRARIES = libmplapack_qd_opt_cuda.la
-libmplapack_qd_opt_cuda_la_CPPFLAGS = $(MPLAPACK_QD_CUDA_CPPFLAGS)
+libmplapack_qd_opt_cuda_la_CPPFLAGS = $(MPLAPACK_QD_CUDA_CPPFLAGS) -DMPLAPACK_QR_BACKEND=1
+Rqr_gpu_cuda.lo Rqr_gpu_cuda.o: NVCC_QD_CUDA_FLAGS += -Xcompiler=-ffp-contract=off
 libmplapack_qd_opt_cuda_la_CXXFLAGS = $(DD_CXXFLAGS)
 libmplapack_qd_opt_cuda_la_SOURCES = \
+../../../../mplapack/optimized/common/Rqr.cpp Rqr_gpu_cuda.cu \
 ../../common/blas_cuda/Rcopy.cpp ../Rcopy_ref.cpp ../openmp/Rcopy_omp.cpp \
 ../../common/blas_cuda/Rdot.cpp ../Rdot_ref.cpp  ../openmp/Rdot_omp.cpp \
 ../../common/blas/Rdot_par.cpp \
@@ -172,6 +174,20 @@ solver_gpu_host_test_qd_CPPFLAGS = $(MPLAPACK_QD_CUDA_CPPFLAGS) -DMPLAPACK_GEMM_
 solver_gpu_host_test_qd_CXXFLAGS = $(DD_CXXFLAGS)
 solver_gpu_host_test_qd_LDADD = ../libmplapack_qd_opt.la $(QD_LIBADD) $(OPENMP_LIBS)
 solver_gpu_host_test_qd_LDFLAGS = -static -Wl,--disable-new-dtags -Wl,-rpath,$(QD_LIBDIR)
+check_PROGRAMS += qr_gpu_device_test_qd
+qr_gpu_device_test_qd_SOURCES = ../../../../mplapack/optimized/common/test/Rqr_gpu_device_test.cpp
+qr_gpu_device_test_qd_CPPFLAGS = $(MPLAPACK_QD_CUDA_CPPFLAGS) $(CUDA_CFLAGS)
+qr_gpu_device_test_qd_CXXFLAGS = $(DD_CXXFLAGS)
+qr_gpu_device_test_qd_LDADD = libmplapack_qd_opt_cuda.la $(CUDA_LIBS) -lcudart $(QD_LIBADD) $(OPENMP_LIBS)
+qr_gpu_device_test_qd_LDFLAGS = $(CUDA_LDFLAGS) $(QD_RPATH_LDFLAGS)
+
+check_PROGRAMS += cqr_gpu_device_test_qd
+cqr_gpu_device_test_qd_SOURCES = ../../../../mplapack/optimized/common/test/Rqr_gpu_device_test.cpp
+cqr_gpu_device_test_qd_CPPFLAGS = $(MPLAPACK_QD_CUDA_CPPFLAGS) $(CUDA_CFLAGS) -DMPLAPACK_QR_COMPLEX
+cqr_gpu_device_test_qd_CXXFLAGS = $(DD_CXXFLAGS)
+cqr_gpu_device_test_qd_LDADD = libmplapack_qd_opt_cuda.la $(CUDA_LIBS) -lcudart $(QD_LIBADD) $(OPENMP_LIBS)
+cqr_gpu_device_test_qd_LDFLAGS = $(CUDA_LDFLAGS) $(QD_RPATH_LDFLAGS)
+
 check_PROGRAMS += inverse_gpu_host_test_qd
 inverse_gpu_host_test_qd_SOURCES = ../../../../mplapack/optimized/common/test/Rinverse_gpu_test.cpp
 inverse_gpu_host_test_qd_CPPFLAGS = $(MPLAPACK_QD_CUDA_CPPFLAGS) -DMPLAPACK_GEMM_CUDA_HOST_EMULATION

@@ -35,7 +35,7 @@
 
 #include <mpblas.h>
 #include <mplapack.h>
-#ifdef MPLAPACK_DD_QR_BACKEND
+#ifdef MPLAPACK_QR_BACKEND
 #include "../optimized/common/Rqr_dispatch.h"
 #endif
 
@@ -110,8 +110,8 @@ void Rgeqrf(INTEGER const m, INTEGER const n, REAL *a, INTEGER const lda, REAL *
     INTEGER iinfo = 0;
     if (nb >= nbmin && nb < k && nx < k) {
         //
-#ifdef MPLAPACK_DD_QR_BACKEND
-        if (mplapack_dd_qr_resident(false, m, n, k, a, lda, tau, nb, nx)) {
+#ifdef MPLAPACK_QR_BACKEND
+        if (mplapack_qr_resident(false, m, n, k, a, lda, tau, nb, nx)) {
             work[0] = iws;
             return;
         }
