@@ -1,7 +1,8 @@
-// dd CUDA only. Compile the reference panel graph with CPU-only bindings.
+// CUDA only. Compile the reference panel graph with CPU-only bindings.
 #include <mpblas.h>
 #include <mplapack.h>
 #include <cfloat>
+#include <climits>
 #include <cfenv>
 #include <chrono>
 #include <cmath>
@@ -24,7 +25,45 @@ extern bool Rnrm2_omp(INTEGER, REAL *, INTEGER, REAL &);
 static decltype(Raxpy) qr_axpy;
 #define Raxpy qr_axpy
 #undef SINGLEOROMP
+#if defined(MPLAPACK_BUILD_WITH_DD)
 #include "../../../mpblas/optimized/dd/Raxpy.cpp"
+#elif defined(MPLAPACK_BUILD_WITH_TD)
+#include "../../../mpblas/optimized/td/Raxpy.cpp"
+#else
+#include "../../../mpblas/optimized/qd/Raxpy.cpp"
+#endif
+extern decltype(Cgerc) Cgerc_reference_cpu;
+extern decltype(Caxpy) Caxpy_reference_cpu;
+extern mplapack_solver_cpu_detail::boolean_result<decltype(Cgerc)>::type Cgerc_omp;
+extern mplapack_solver_cpu_detail::boolean_result<decltype(Caxpy)>::type Caxpy_omp;
+extern decltype(RCnrm2) RCnrm2_reference_cpu;
+extern bool RCnrm2_omp(INTEGER, COMPLEX *, INTEGER, REAL &);
+namespace {
+template<class... Args> void qr_gerc(Args... args) {
+    if (!Cgerc_omp(args...)) Cgerc_reference_cpu(args...);
+}
+template<class... Args> void qr_caxpy(Args... args) {
+    if (!Caxpy_omp(args...)) Caxpy_reference_cpu(args...);
+}
+REAL qr_cnorm(INTEGER n, COMPLEX *x, INTEGER inc) {
+    REAL result;
+    if (RCnrm2_omp(n,x,inc,result)) return result;
+    return RCnrm2_reference_cpu(n,x,inc);
+}
+#define Cgerc qr_gerc
+#define Caxpy qr_caxpy
+#define RCnrm2 qr_cnorm
+#define Clarfg qr_clarfg
+#define Clarf1f qr_clarf1f
+#define Cgeqr2 qr_panel
+#define Cung2r qr_generate
+#define Clarft qr_triangular
+#include "../../reference/Clarfg.cpp"
+#include "../../reference/Clarf1f.cpp"
+#include "../../reference/Cgeqr2.cpp"
+#include "../../reference/Cung2r.cpp"
+#include "../../reference/Clarft.cpp"
+}
 namespace {
 template<class... Args> void qr_ger(Args... args) {
     if (!Rger_omp(args...)) Rger_reference_cpu(args...);
@@ -49,11 +88,11 @@ REAL qr_norm(INTEGER n, REAL *x, INTEGER inc) {
 
 using mplapack_qr::job;
 using Clock = std::chrono::steady_clock;
-struct scratch { REAL *tau, *work; };
+template<class T> struct scratch { T *tau, *work; };
 
-bool panel(job &q, long i, bool generate) {
-    auto &tmp = *static_cast<scratch *>(q.context);
-    REAL *a = static_cast<REAL *>(q.matrix) + i*(q.m+1);
+template<class T> bool panel(job &q, long i, bool generate) {
+    auto &tmp = *static_cast<scratch<T> *>(q.context);
+    T *a = static_cast<T *>(q.matrix) + i*(q.m+1);
     INTEGER info = 0;
     auto start = Clock::now();
     if (!q.form || generate) {
@@ -66,7 +105,7 @@ bool panel(job &q, long i, bool generate) {
     }
     if (!generate) {
         start = Clock::now();
-        qr_triangular("F","C",q.m-i,q.b,a,q.m,tmp.tau+i,static_cast<REAL *>(q.t),q.b);
+        qr_triangular("F","C",q.m-i,q.b,a,q.m,tmp.tau+i,static_cast<T *>(q.t),q.b);
         q.times.triangular += std::chrono::duration<double>(Clock::now()-start).count();
     }
     return true;
@@ -76,44 +115,65 @@ bool enabled(const char *name) {
     const char *s = std::getenv(name);
     return s && !std::strcmp(s,"1");
 }
-bool supported(INTEGER k) {
+bool supported(INTEGER k, bool complex) {
 #if !defined(__SSE2__) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__) || !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(QD_FMS)
     return false;
 #else
     if (std::fegetround() != FE_TONEAREST || (_mm_getcsr() & 0xe040)) return false;
-    const char *devices = std::getenv("MPLAPACK_DD_CUDA_NGPUS");
-    const char *lapack = std::getenv("MPLAPACK_DD_LAPACK_CUDA");
+    const char *block = std::getenv("MPLAPACK_BLAS_BLOCK");
+    if (block && *block && std::strcmp(block,"0") && std::strcmp(block,"1")) return false;
+    const char *devices = std::getenv(QR_ENV "CUDA_NGPUS");
+    const char *lapack = std::getenv(QR_ENV "LAPACK_CUDA");
     if ((devices && std::strcmp(devices,"1")) || (lapack && std::strcmp(lapack,"1"))) return false;
-    const char *min = std::getenv("MPLAPACK_DD_QR_CUDA_MIN");
+    const char *min = std::getenv(QR_ENV "QR_CUDA_MIN");
     if (min) {
         char *end;
         long threshold = std::strtol(min,&end,10);
         if (end == min || *end || threshold < 0 || k < threshold) return false;
     } else if (k < 129) return false;
-    for (auto name : {"MPLAPACK_MPBLAS_FAST", "MPLAPACK_DD_GEMM_WINOGRAD_CUTOFF",
-                      "MPLAPACK_DD_GEMM_OZAKI", "MPLAPACK_DD_CUDA_WINOGRAD_CUTOFF",
-                      "MPLAPACK_DD_CUDA_OZAKI", "MPLAPACK_DD_CUDA_SLOPPY_ADD", "MPLAPACK_DD_CUDA_SLOPPY_MUL"}) {
+    for (auto name : {"MPLAPACK_MPBLAS_FAST", QR_ENV "GEMM_WINOGRAD_CUTOFF",
+                      QR_ENV "GEMM_OZAKI", QR_ENV "CUDA_WINOGRAD_CUTOFF",
+                      QR_ENV "CUDA_OZAKI", QR_ENV "CUDA_SLOPPY_ADD", QR_ENV "CUDA_SLOPPY_MUL"}) {
         const char *s = std::getenv(name);
+        if (s && *s && std::strcmp(s,"0")) return false;
+    }
+    // Cgemm's own cutoff cannot change a real factorization.
+    if (complex) {
+        const char *s = std::getenv(QR_ENV "CGEMM_WINOGRAD_CUTOFF");
         if (s && *s && std::strcmp(s,"0")) return false;
     }
     return true;
 #endif
 }
-bool valid(const REAL &x) { return std::isfinite(x.x[0]) && std::isfinite(x.x[1]); }
+bool valid(const REAL &x) {
+    for (double limb : x.x) if (!std::isfinite(limb)) return false;
+    return true;
+}
+bool valid(const COMPLEX &x) { return valid(x.real()) && valid(x.imag()); }
+
+// Cgemm_omp: no default blocked complex engine for QD types. cbk_go
+// selects packed SIMD by work, otherwise split/reference (opposite CN order).
+long simd_min() {
+    const char *simd = std::getenv("MPLAPACK_BLAS_SIMD");
+    if (simd && *simd && !std::strtol(simd,nullptr,10)) return LONG_MAX;
+    const char *min = std::getenv("MPLAPACK_BLAS_OMP_MIN");
+    return min && *min ? std::strtol(min,nullptr,10) : 32768;
 }
 
-bool mplapack_dd_qr_resident(bool form, INTEGER m, INTEGER n, INTEGER k,
-    REAL *a, INTEGER lda, REAL *tau, INTEGER b, INTEGER nx) try {
-    static_assert(sizeof(REAL)==16 && offsetof(REAL,x)==0 && std::is_trivially_copyable<REAL>::value);
-    if (!enabled("MPLAPACK_DD_QR_CUDA") || !supported(k)) return false;
+template<class T> bool run(bool form, INTEGER m, INTEGER n, INTEGER k,
+    T *a, INTEGER lda, T *tau, INTEGER b, INTEGER nx) try {
+    constexpr bool complex = std::is_same<T,COMPLEX>::value;
+    static_assert(sizeof(REAL)==QR_LIMBS*8 && offsetof(REAL,x)==0);
+    static_assert(sizeof(COMPLEX)==2*sizeof(REAL) && std::is_trivially_copyable<T>::value);
+    if (!enabled(QR_ENV "QR_CUDA") || !supported(k,complex)) return false;
     // Conservative LP64 and grid limits. Only full panels with a nonempty
     // host tail; a different environment plan simply uses the old driver.
     if (sizeof(long)<8 || sizeof(size_t)<8 || m>65535 || n>65535 || lda<m ||
         k<=0 || k>m || k>n || (form ? n>m : k!=std::min(m,n)) ||
-        b<2 || b>k || nx<b || nx>=k || lda>PTRDIFF_MAX/16/n) return false;
-    if (!mplapack_qr::fits(m,n,b)) return false;
+        b<2 || b>k || nx<b || nx>=k || lda>PTRDIFF_MAX/long(sizeof(T))/n) return false;
+    if (!mplapack_qr::fits(m,n,b,complex)) return false;
     long split = ((k-nx-1)/b+1)*b;
-    std::vector<REAL> matrix(size_t(m)*n,REAL(0)), taus(k), work(n), t(b*b,REAL(0));
+    std::vector<T> matrix(size_t(m)*n,T(0)), taus(k), work(n), t(b*b,T(0));
     // ORGQR may have undefined R, diagonal and extra columns. Start from
     // positive zeros so all zeros above generated panels are already set.
     for (long j=0; j<(form?k:n); ++j) {
@@ -126,12 +186,12 @@ bool mplapack_dd_qr_resident(bool form, INTEGER m, INTEGER n, INTEGER k,
             matrix[i+j*m]=a[i+j*lda];
         }
     }
-    scratch tmp{taus.data(),work.data()};
-    job q{m,n,b,split,form,enabled("MPLAPACK_DD_QR_CUDA_VERBOSE"),matrix.data(),t.data(),&tmp,panel,{}};
+    scratch<T> tmp{taus.data(),work.data()};
+    job q{m,n,b,split,form,enabled(QR_ENV "QR_CUDA_VERBOSE"),complex,simd_min(),matrix.data(),t.data(),&tmp,panel<T>,{}};
     INTEGER info=0;
     auto tail = [&] {
         auto start=Clock::now();
-        REAL *last=matrix.data()+split*(m+1);
+        T *last=matrix.data()+split*(m+1);
         if (form) qr_generate(m-split,n-split,k-split,last,m,taus.data()+split,work.data(),info);
         else qr_panel(m-split,n-split,last,m,taus.data()+split,work.data(),info);
         q.times.tail=std::chrono::duration<double>(Clock::now()-start).count();
@@ -140,14 +200,25 @@ bool mplapack_dd_qr_resident(bool form, INTEGER m, INTEGER n, INTEGER k,
     if (form && !tail()) return false;
     if (!resident(q)) return false;
     if (!form && !tail()) return false;
-    for (const REAL &x:matrix) if (!valid(x)) return false;
-    for (const REAL &x:taus) if (!valid(x)) return false;
-    for (long j=0; j<n; ++j) std::memcpy(a+j*lda,matrix.data()+j*m,m*sizeof(REAL));
-    if (!form) std::memcpy(tau,taus.data(),k*sizeof(REAL));
+    for (const T &x:matrix) if (!valid(x)) return false;
+    for (const T &x:taus) if (!valid(x)) return false;
+    for (long j=0; j<n; ++j) std::memcpy(a+j*lda,matrix.data()+j*m,m*sizeof(T));
+    if (!form) std::memcpy(tau,taus.data(),k*sizeof(T));
     if (q.verbose) {
         const auto &s=q.times;
-        std::fprintf(stderr,"%s_dd_resident m=%ld n=%ld k=%ld b=%ld panels=%ld panel=%.6f T=%.6f upload=%.6f apply=%.6f download=%.6f tail=%.6f\n",
-            form?"Rorgqr":"Rgeqrf",long(m),long(n),long(k),long(b),split/b,s.panel,s.triangular,s.upload,s.apply,s.download,s.tail);
+        std::fprintf(stderr,"%s_" QR_TYPE "_resident m=%ld n=%ld k=%ld b=%ld panels=%ld panel=%.6f T=%.6f upload=%.6f apply=%.6f download=%.6f tail=%.6f\n",
+            complex?(form?"Cungqr":"Cgeqrf"):(form?"Rorgqr":"Rgeqrf"),long(m),long(n),long(k),long(b),split/b,s.panel,s.triangular,s.upload,s.apply,s.download,s.tail);
     }
     return true;
 } catch (...) { return false; }
+}
+
+bool mplapack_qr_resident(bool form, INTEGER m, INTEGER n, INTEGER k,
+    REAL *a, INTEGER lda, REAL *tau, INTEGER b, INTEGER nx) {
+    return run(form,m,n,k,a,lda,tau,b,nx);
+}
+
+bool mplapack_qr_resident(bool form, INTEGER m, INTEGER n, INTEGER k,
+    COMPLEX *a, INTEGER lda, COMPLEX *tau, INTEGER b, INTEGER nx) {
+    return run(form,m,n,k,a,lda,tau,b,nx);
+}

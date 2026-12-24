@@ -130,7 +130,7 @@ function(mplapack_collect_opt_backend_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/mplapack/optimized/${backend}/*.cpp"
     # LAPACK routines shared by every backend (parallel, bit-identical).
     "${CMAKE_CURRENT_SOURCE_DIR}/mplapack/optimized/common/*.cpp")
-  # Rqr depends on private dd CUDA symbols; only that target adds it explicitly.
+  # Rqr depends on private CUDA symbols; only QD CUDA targets add it explicitly.
   list(REMOVE_ITEM _mplapack_opt_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/mplapack/optimized/common/Rqr.cpp")
 

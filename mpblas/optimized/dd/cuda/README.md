@@ -1,6 +1,6 @@
-# Resident blocked QR (real dd, experimental)
+# Resident blocked QR (real and complex dd, experimental)
 
-- `MPLAPACK_DD_QR_CUDA=1` opts `Rgeqrf` and `Rorgqr` into a single-device
+- `MPLAPACK_DD_QR_CUDA=1` opts `Rgeqrf`, `Rorgqr`, `Cgeqrf` and `Cungqr` into a single-device
   path (off by default). Use the calling thread's current device;
   `MPLAPACK_DD_CUDA_NGPUS` and `MPLAPACK_DD_LAPACK_CUDA` must be unset or `1`.
 - `MPLAPACK_DD_QR_CUDA_MIN=N` sets the minimum reflector count (default
@@ -12,7 +12,8 @@
 
 Use conventional BF arithmetic with `QD_FMS`, finite normalized dd inputs and round-to-nearest
 without FTZ/DAZ. Fast reductions, sloppy CUDA GEMM, Ozaki and Winograd are
-unsupported. Both dimensions are capped at 65535. Host panels and tail use
+unsupported, as is forced blocking (`MPLAPACK_BLAS_BLOCK=2`). Both dimensions
+are capped at 65535. Host panels and tail use
 CPU BLAS; the full forward columnwise block update stays on device. No
 public device API. On rejection or failure before commit the original driver
 runs with its usual BLAS policy. Only A, factorization tau, INFO and WORK(1)
