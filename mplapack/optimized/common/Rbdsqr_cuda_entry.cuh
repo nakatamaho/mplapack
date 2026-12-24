@@ -14,6 +14,13 @@ void check_finite(const std::vector<REAL> &v) {
         if (!std::isfinite(limb)) throw std::domain_error("nonfinite BDSQR limb");
 }
 
+#ifdef MPLAPACK_BDSQR_COMPLEX
+void check_finite(const std::vector<COMPLEX> &v) {
+    for (const auto &z : v) for (const auto &x : {z.real(), z.imag()}) for (double limb : x.x)
+        if (!std::isfinite(limb)) throw std::domain_error("nonfinite BDSQR limb");
+}
+#endif
+
 // Each active column is a byte interval; padding may contain another slice.
 struct Span {
     uintptr_t begin, end, step, width;
@@ -44,13 +51,13 @@ struct Span {
 };
 
 struct Matrix {
-    REAL *caller;
+    BdsqrElement *caller;
     size_t stride, lanes, rows, cols;
     bool left;
-    std::vector<REAL> shadow, stage;
-    std::unique_ptr<mplapack_rotations::Resident<REAL>> gpu;
+    std::vector<BdsqrElement> shadow, stage;
+    std::unique_ptr<mplapack_rotations::Resident<REAL, BdsqrElement>> gpu;
 
-    Matrix(REAL *a, size_t ld, size_t r, size_t n, bool transpose)
+    Matrix(BdsqrElement *a, size_t ld, size_t r, size_t n, bool transpose)
         : caller(a), stride(ld), lanes(r), rows(transpose ? n : r), cols(transpose ? r : n), left(transpose) {
         if (!r) return;
         shadow.resize(rows * cols);
@@ -60,27 +67,27 @@ struct Matrix {
             stage.resize(shadow.size());
             transpose_tiles(true);
         }
-        gpu = mplapack_rotations::make_rows<REAL, REAL>(r, n);
+        gpu = mplapack_rotations::make_rows<REAL, BdsqrElement>(r, n);
     }
     INTEGER ld() const { return lanes ? rows : 1; }
     INTEGER inc() const { return left ? ld() : 1; }
-    REAL *packed() { return left ? stage.data() : shadow.data(); }
+    BdsqrElement *packed() { return left ? stage.data() : shadow.data(); }
     void transpose_tiles(bool pack) {
         for (size_t j0 = 0; j0 < cols; j0 += 32)
             for (size_t i0 = 0; i0 < rows; i0 += 32)
                 for (size_t j = j0; j < std::min(cols, j0 + 32); ++j)
                     for (size_t i = i0; i < std::min(rows, i0 + 32); ++i) {
-                        REAL &a = shadow[i + j * rows], &b = stage[j + i * cols];
+                        BdsqrElement &a = shadow[i + j * rows], &b = stage[j + i * cols];
                         if (pack) b = a; else a = b;
                     }
     }
     // Never subtract pointers to distinct shadows.
-    bool owns(REAL *p) const {
+    bool owns(BdsqrElement *p) const {
         auto addr = reinterpret_cast<uintptr_t>(p);
         auto base = reinterpret_cast<uintptr_t>(shadow.data());
-        return addr >= base && addr - base < shadow.size() * sizeof(REAL);
+        return addr >= base && addr - base < shadow.size() * sizeof(BdsqrElement);
     }
-    size_t index(REAL *p) const {
+    size_t index(BdsqrElement *p) const {
         require_shape(owns(p));
         size_t offset = p - shadow.data();
         require_shape(left ? offset < rows : offset % rows == 0);
@@ -93,15 +100,26 @@ struct Matrix {
 };
 
 // Bind private reference BLAS, never the accelerator dispatchers.
+// CRscal constructs (factor * real, factor * imag), unlike the component
+// compound products used by Clasr and CRrot. Replay it, not a sign flip.
+#ifdef MPLAPACK_BDSQR_COMPLEX
+#define CRscal host_scale
+#define Cswap host_swap
+#include "../../../mpblas/reference/CRscal.cpp"
+#include "../../../mpblas/reference/Cswap.cpp"
+#undef Cswap
+#undef CRscal
+#else
 #define Rscal host_scale
 #define Rswap host_swap
 #include "../../../mpblas/reference/Rscal.cpp"
 #include "../../../mpblas/reference/Rswap.cpp"
 #undef Rswap
 #undef Rscal
+#endif
 struct Replay {
     INTEGER count, inc;
-    REAL *x, *y;
+    BdsqrElement *x, *y;
     void run() const {
         if (y) host_swap(count, x, inc, y, inc);
         else host_scale(count, REAL(-1.), x, inc);
@@ -113,12 +131,12 @@ struct ResidentBdsqr {
     size_t h, lower_pending, written = 0, sweeps = 0, pairs = 0, rots = 0;
     std::vector<Replay> log_events{};
 
-    Matrix &owner(REAL *a) {
+    Matrix &owner(BdsqrElement *a) {
         for (int i = 0; i < 3; ++i) if (targets[i].owns(a)) return targets[i];
         throw std::invalid_argument("BDSQR target");
     }
     void sweep(const char *side, const char *pivot, const char *direct, INTEGER m, INTEGER n,
-               REAL *cosines, REAL *sines, REAL *a, INTEGER ld) {
+               REAL *cosines, REAL *sines, BdsqrElement *a, INTEGER ld) {
         Matrix &t = owner(a);
         const bool forward = *direct == 'F';
         const size_t width = t.left ? m : n, first = t.index(a);
@@ -137,24 +155,37 @@ struct ResidentBdsqr {
         ++sweeps;
         pairs += width - 1;
     }
-    void rot(INTEGER count, REAL *x, INTEGER ix, REAL *y, INTEGER iy, REAL cs, REAL sn) {
+    void rot(INTEGER count, BdsqrElement *x, INTEGER ix, BdsqrElement *y, INTEGER iy, REAL cs, REAL sn) {
         Matrix &t = owner(x);
         const size_t first = t.index(x);
         require_shape(size_t(count) == t.lanes && ix == t.inc() && ix == iy && t.index(y) == first + 1);
         t.gpu->adjacent(first, cs, sn);
         ++rots;
     }
-    void scale(INTEGER count, REAL factor, REAL *x, INTEGER inc) {
+    void scale(INTEGER count, REAL factor, BdsqrElement *x, INTEGER inc) {
         Matrix &t = owner(x);
         t.index(x);
         require_shape(&t == targets && size_t(count) == t.lanes && inc == t.inc() && factor == REAL(-1.));
         log_events.push_back({count, inc, x, nullptr});
     }
-    void exchange(INTEGER count, REAL *x, INTEGER ix, REAL *y, INTEGER iy) {
+    void exchange(INTEGER count, BdsqrElement *x, INTEGER ix, BdsqrElement *y, INTEGER iy) {
         Matrix &t = owner(x);
         require_shape(size_t(count) == t.lanes && ix == t.inc() && ix == iy && t.index(x) < t.index(y));
         log_events.push_back({count, ix, x, y});
     }
+#ifdef MPLAPACK_BDSQR_COMPLEX
+#define Cbdsqr solve
+#define Clasr sweep
+#define CRrot rot
+#define CRscal scale
+#define Cswap exchange
+#include "../../reference/Cbdsqr.cpp"
+#undef Cswap
+#undef CRscal
+#undef CRrot
+#undef Clasr
+#undef Cbdsqr
+#else
 #define Rbdsqr solve
 #define Rlasr sweep
 #define Rrot rot
@@ -166,16 +197,17 @@ struct ResidentBdsqr {
 #undef Rrot
 #undef Rlasr
 #undef Rbdsqr
+#endif
 };
 }
 
 bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER ncc, REAL *d, REAL *e,
-                 REAL *vt, INTEGER ldvt, REAL *u, INTEGER ldu, REAL *c, INTEGER ldc, REAL *work, INTEGER &info) {
-#if !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__)
+                 BdsqrElement *vt, INTEGER ldvt, BdsqrElement *u, INTEGER ldu, BdsqrElement *c, INTEGER ldc, REAL *work, INTEGER &info) {
+#if !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(QD_FMS) || !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__)
     return false;
 #endif
-    if (!flag(BDSQR_ENV) || flag("MPLAPACK_DD_LAPACK_CUDA", "0") ||
-        (std::getenv("MPLAPACK_DD_CUDA_NGPUS") && !flag("MPLAPACK_DD_CUDA_NGPUS", "1")) ||
+    if (!flag(BDSQR_ENV) || flag(BDSQR_PREFIX "LAPACK_CUDA", "0") ||
+        (std::getenv(BDSQR_PREFIX "CUDA_NGPUS") && !flag(BDSQR_PREFIX "CUDA_NGPUS", "1")) ||
         std::fegetround() != FE_TONEAREST) return false;
 #if (defined(__i386__) || defined(__x86_64__)) && defined(__SSE__)
     if (_mm_getcsr() & ((1u << 15) | (1u << 6) | (3u << 13))) return false;
@@ -200,8 +232,11 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
         using Clock = std::chrono::steady_clock;
         const auto start = Clock::now();
         const size_t h = n - 1;
-        Span operands[] = {Span(d,n), Span(e,h), Span(work,4*h), Span(vt,n,ncvt,ldvt), Span(u,nru,n,ldu),
-                           Span(c,n,ncc,ldc), Span(&info,1,1,1,sizeof(info))};
+        Span operands[] = {Span(d,n), Span(e,h), Span(work,4*h),
+                           Span(vt,n,ncvt,ldvt,sizeof(BdsqrElement)),
+                           Span(u,nru,n,ldu,sizeof(BdsqrElement)),
+                           Span(c,n,ncc,ldc,sizeof(BdsqrElement)),
+                           Span(&info,1,1,1,sizeof(info))};
         for (auto &a : operands) for (auto &b : operands) if (&a < &b && a.overlaps(b)) return false;
         std::vector<REAL> diag(d, d + n), off(e, e + h), scratch(4 * h, REAL(0.));
         check_finite(diag);
@@ -240,14 +275,14 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
         info = result;
         if (flag(BDSQR_ENV "_VERBOSE")) {
             using Seconds = std::chrono::duration<double>;
-            std::fprintf(stderr, "Rbdsqr_dd_cuda n=%lld sweeps=%zu pairs=%zu rot=%zu pack=%.6f upload=%.6f apply=%.6f download=%.6f replay=%.6f s\n",
+            std::fprintf(stderr, BDSQR_STRING(BDSQR_PUBLIC_ENTRY) " n=%lld sweeps=%zu pairs=%zu rot=%zu pack=%.6f upload=%.6f apply=%.6f download=%.6f replay=%.6f s\n",
                          (long long)n, ctx.sweeps, ctx.pairs, ctx.rots, Seconds(packed-start).count(),
                          Seconds(uploaded-packed).count(), Seconds(applied-uploaded).count(),
                          Seconds(downloaded-applied).count(), Seconds(Clock::now()-downloaded).count());
         }
         return true;
     } catch (const std::exception &ex) {
-        if (flag(BDSQR_ENV "_VERBOSE")) std::fprintf(stderr, "Rbdsqr_dd_cuda declined: %s\n", ex.what());
+        if (flag(BDSQR_ENV "_VERBOSE")) std::fprintf(stderr, BDSQR_STRING(BDSQR_PUBLIC_ENTRY) " declined: %s\n", ex.what());
         return false;
     } catch (...) { return false; }
 }

@@ -40,7 +40,7 @@ bool finite_element(const SteqrElement &z) {
 }
 
 bool STEQR_ENTRY(const char *compz, INTEGER n, REAL *d, REAL *e, SteqrElement *z, INTEGER ldz, REAL *work, INTEGER &info) {
-#if !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0
+#if !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(QD_FMS) || !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0
     return false;
 #endif
     if (!compz || (*compz != 'V' && *compz != 'v') || n < 2 || ldz < n || !d || !e || !z || !work ||

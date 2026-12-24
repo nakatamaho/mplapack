@@ -10,7 +10,7 @@
   line on stderr with dimensions, block size, panel count and seconds for
   panel, recursive T, upload, apply, download and tail. Disable for timing.
 
-Use conventional BF arithmetic, finite normalized dd inputs and round-to-nearest
+Use conventional BF arithmetic with `QD_FMS`, finite normalized dd inputs and round-to-nearest
 without FTZ/DAZ. Fast reductions, sloppy CUDA GEMM, Ozaki and Winograd are
 unsupported. Both dimensions are capped at 65535. Host panels and tail use
 CPU BLAS; the full forward columnwise block update stays on device. No
@@ -56,8 +56,9 @@ diagonal factorization. Both streams are joined before publishing results.
 
 # BDSQR singular-vector rotations (dd)
 
-`MPLAPACK_DD_BDSQR_CUDA=1` opts real `Rbdsqr` into resident VT/U/C updates
-on the calling thread's current device. Controls are read per call:
+`MPLAPACK_DD_BDSQR_CUDA=1` opts `Rbdsqr` and `Cbdsqr` into resident VT/U/C updates
+on the calling thread's current device. Complex vectors use real rotations
+on both components, without conjugation. Controls are read per call:
 
 - `MPLAPACK_DD_BDSQR_CUDA_MIN` sets a nonnegative order threshold (default 2).
 - `MPLAPACK_DD_BDSQR_CUDA_VERBOSE=1` logs sweep, pair and ROT totals summed across VT, U and C,
@@ -65,10 +66,10 @@ on the calling thread's current device. Controls are read per call:
 - `MPLAPACK_DD_LAPACK_CUDA=0` disables offload.
 - `MPLAPACK_DD_CUDA_NGPUS` must be unset or exactly `1`.
 
-Requires BF add/multiply, x86 SSE nearest without FTZ/DAZ or excess precision,
+Requires BF add/multiply with `QD_FMS`, x86 SSE nearest without FTZ/DAZ or excess precision,
 finite limbs and disjoint active operands. Scalar QR and final scales/swaps stay
 on the host. Values-only, no-update and ineligible calls or device failures
-return false from `Rbdsqr_dd_cuda` without modifying outputs; the public routine
+return false from `Rbdsqr_dd_cuda` or `Cbdsqr_dd_cuda` without modifying outputs; the public routine
 then runs the CPU reference. Positive numerical INFO commits partial results.
 
 # STEQR eigenvector rotations (dd)
@@ -89,7 +90,7 @@ work across GPUs. Complex Z uses two independent real lanes per row. Controls ar
 
 Only `COMPZ='V'` (case insensitive), valid dimensions and buffers, finite
 D/E/Z and at least one rotation sweep qualify. The build requires `QD_BF_ADD`
-and `QD_BF_MUL`. Offload requires an x86/SSE host build with
+and `QD_BF_MUL`. Offload also requires `QD_FMS` and an x86/SSE host build with
 `FLT_EVAL_METHOD == 0` (no excess precision), round-to-nearest in both
 the host and MXCSR checks, and FTZ and DAZ off.
 

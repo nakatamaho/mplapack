@@ -48,6 +48,8 @@
 // existing enable/minimum gates apply. No CPU fallback on false.
 
 bool Rgemm_td_cuda(const char *transa, const char *transb, mplapackint const m, mplapackint const n, mplapackint const k, td_real const alpha, td_real *a, mplapackint const lda, td_real *b, mplapackint const ldb, td_real const beta, td_real *c, mplapackint const ldc);
+bool Rbdsqr_td_cuda(const char *uplo, mplapackint const n, mplapackint const ncvt, mplapackint const nru, mplapackint const ncc, td_real *d, td_real *e, td_real *vt, mplapackint const ldvt, td_real *u, mplapackint const ldu, td_real *c, mplapackint const ldc, td_real *work, mplapackint &info);
+bool Cbdsqr_td_cuda(const char *uplo, mplapackint const n, mplapackint const ncvt, mplapackint const nru, mplapackint const ncc, td_real *d, td_real *e, td_complex *vt, mplapackint const ldvt, td_complex *u, mplapackint const ldu, td_complex *c, mplapackint const ldc, td_real *rwork, mplapackint &info);
 bool Rsteqr_td_cuda(const char *compz, mplapackint const n, td_real *d, td_real *e, td_real *z, mplapackint const ldz, td_real *work, mplapackint &info);
 bool Csteqr_td_cuda(const char *compz, mplapackint const n, td_real *d, td_real *e, td_complex *z, mplapackint const ldz, td_real *work, mplapackint &info);
 bool Rpotrf_td_cuda(const char *uplo, mplapackint const n, td_real *a, mplapackint const lda, mplapackint &info);

@@ -100,6 +100,13 @@ Result run(Case c, bool on) {
 }
 int main(int argc,char **argv) {
     bool small=false,dump=false,on=true,fallback=false,verbose=true;
+#ifndef QD_FMS
+    // Exercise both blocked drivers without device discovery. Require no
+    // resident commits and byte-identical results with QR disabled/enabled.
+    small=fallback=true;
+    setenv("MPLAPACK_DD_LAPACK_CUDA","1",1);
+    setenv("MPLAPACK_DD_CUDA_NGPUS","1",1);
+#else
     for (int i=1;i<argc;++i) {
         if (!std::strcmp(argv[i],"--small")) small=true;
         else if (!std::strcmp(argv[i],"--dump")) dump=true;
@@ -112,6 +119,7 @@ int main(int argc,char **argv) {
         int count=0;
         if (cudaGetDeviceCount(&count)!=cudaSuccess || !count) return 77;
     }
+#endif
     setenv("MPLAPACK_DD_QR_CUDA_MIN","1",1);
     setenv("MPLAPACK_DD_QR_CUDA_VERBOSE",verbose?"1":"0",1);
     std::vector<Case> cases;
@@ -131,10 +139,12 @@ int main(int argc,char **argv) {
         }
         Result cpu;
         if (!dump) cpu=run(c,false);
+#ifdef QD_FMS
         if (!dump) {
             setenv("MPLAPACK_DD_CUDA","1",1);
             setenv("MPLAPACK_DD_BLAS_CUDA","1",1);
         }
+#endif
         FILE *log=std::tmpfile();
         int saved=dup(2);
         require(log && saved>=0 && dup2(fileno(log),2)>=0,"capture");
@@ -162,5 +172,10 @@ int main(int argc,char **argv) {
             require(same(cpu.q,got.q) && same(cpu.meta,got.meta),"Q or WORK(1) limbs");
         }
     }
+#ifndef QD_FMS
+    std::fprintf(stderr,"QR no-FMS decline and fallback PASS\n");
+    return 77;
+#else
     std::fprintf(stderr,"QR cases passed\n");
+#endif
 }
