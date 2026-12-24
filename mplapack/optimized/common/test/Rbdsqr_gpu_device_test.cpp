@@ -6,6 +6,27 @@
 namespace oracle {
 unsigned paths = 0, sweeps = 0;
 bool identity = false, nonidentity = false;
+#ifdef MPLAPACK_BDSQR_COMPLEX
+#define Clasr cpu_lasr
+#define CRrot cpu_rot
+#define CRscal cpu_scale
+#define Cswap cpu_swap
+#include "../../../reference/Clasr.cpp"
+#include "../../../../mpblas/reference/CRrot.cpp"
+#include "../../../../mpblas/reference/CRscal.cpp"
+#include "../../../../mpblas/reference/Cswap.cpp"
+#undef Clasr
+#undef CRrot
+#define Clasr(...) do { if (idir) { paths |= 1u << (2*(idir-1) + (shift != zero)); ++sweeps; } cpu_lasr(__VA_ARGS__); } while (0)
+#define CRrot(a,b,c,d,e,f,g) do { if ((f) == one && (g) == zero) identity = true; else nonidentity = true; cpu_rot(a,b,c,d,e,f,g); } while (0)
+#define Cbdsqr solve
+#include "../../../reference/Cbdsqr.cpp"
+#undef Cbdsqr
+#undef Clasr
+#undef CRrot
+#undef CRscal
+#undef Cswap
+#else
 #define Rlasr cpu_lasr
 #define Rrot cpu_rot
 #define Rscal cpu_scale
@@ -25,14 +46,21 @@ bool identity = false, nonidentity = false;
 #undef Rrot
 #undef Rscal
 #undef Rswap
+#endif
 }
 
 // Force the real label-200 exit after a few full sweeps in both copies.
 namespace limited {
 #define iceil(...) INTEGER(0)
+#ifdef MPLAPACK_BDSQR_COMPLEX
+#define Cbdsqr cpu
+#include "../../../reference/Cbdsqr.cpp"
+#undef Cbdsqr
+#else
 #define Rbdsqr cpu
 #include "../../../reference/Rbdsqr.cpp"
 #undef Rbdsqr
+#endif
 #define BDSQR_ENTRY gpu
 #include "../Rbdsqr_cuda_entry.cuh"
 #undef BDSQR_ENTRY
@@ -59,24 +87,39 @@ void Mxerbla(const char *, INTEGER arg) { invalid = int(arg); }
 
 namespace {
 void require(bool ok, const char *what) {
-    if (!ok) { std::fprintf(stderr, "Rbdsqr FAIL: %s\n", what); std::exit(1); }
+    if (!ok) { std::fprintf(stderr, BDSQR_STRING(BDSQR_DRIVER) " FAIL: %s\n", what); std::exit(1); }
 }
 using Vec = std::vector<REAL>;
 size_t span(INTEGER rows, INTEGER cols, INTEGER ld) {
     return rows && cols ? size_t(cols - 1) * ld + rows : 1;
 }
+bool identical(const REAL &a, const REAL &b) {
+    return !std::memcmp(a.x, b.x, sizeof(a.x));
+}
+#ifdef MPLAPACK_BDSQR_COMPLEX
+bool identical(const COMPLEX &a, const COMPLEX &b) {
+    return identical(a.real(), b.real()) && identical(a.imag(), b.imag());
+}
+#endif
 struct Case {
     const char *side;
     INTEGER n, v, r, k, ldv, ldu, ldc, info = -99;
-    Vec d, e, vt, u, c, w;
+    Vec d, e;
+    std::vector<BdsqrElement> vt, u, c;
+    Vec w;
     Case(INTEGER order, int mask, const char *up = "U")
         : side(up), n(order), v(mask & 1 ? n+3 : 0), r(mask & 2 ? n+7 : 0), k(mask & 4 ? 5 : 0),
           ldv(v ? n+2 : 1), ldu(r ? r+3 : 1), ldc(k ? n+4 : 1), d(n ? n : 1), e(n > 1 ? (mask ? n-1 : n) : 1, REAL(.25)),
           vt(span(n,v,ldv)), u(span(r,n,ldu)), c(span(n,k,ldc)), w(n > 1 ? (mask ? 4*(n-1) : 4*n) : 1, REAL(-123.)) {
         for (INTEGER i = 0; i < n; ++i) d[i] = (i%3 ? 1. : -1.) * (2. + double(i)/n);
         for (auto a : {&vt,&u,&c}) for (size_t i = 0; i < a->size(); ++i) {
-            (*a)[i] = REAL(double(i%47+1))/REAL(13.);
-            if (!(i%11)) { (*a)[i].x[0] = -0.; (*a)[i].x[1] = -0.; }
+            REAL re = REAL(double(i%47+1))/REAL(13.);
+            if (!(i%11)) for (double &limb : re.x) limb = -0.;
+#ifdef MPLAPACK_BDSQR_COMPLEX
+            (*a)[i] = COMPLEX(re, REAL(double(i%23)-12.)/REAL(17.));
+#else
+            (*a)[i] = re;
+#endif
         }
     }
     template<class Fn> auto run(Fn fn) {
@@ -84,10 +127,10 @@ struct Case {
     }
     void compare(const Case &b) const {
         require(info == b.info, "INFO");
-        auto same = [](const Vec &x, const Vec &y, const char *name) {
+        auto same = [](const auto &x, const auto &y, const char *name) {
             require(x.size() == y.size(), name);
             for (size_t i = 0; i < x.size(); ++i)
-                if (std::memcmp(x[i].x,y[i].x,sizeof(x[i].x))) {
+                if (!identical(x[i],y[i])) {
                     std::fprintf(stderr,"%s[%zu] differs\n",name,i);
                     require(false,name);
                 }
@@ -99,18 +142,18 @@ void success(Case x) {
     Case cpu = x, dispatch = x;
     cpu.run(oracle::solve);
     require(!cpu.info,"oracle convergence");
-    require(x.run(Rbdsqr_dd_cuda),"expected true");
+    require(x.run(BDSQR_PUBLIC_ENTRY),"expected true");
     cpu.compare(x);
-    dispatch.run(Rbdsqr);
+    dispatch.run(BDSQR_DRIVER);
     cpu.compare(dispatch);
 }
 void decline(Case x, bool fallback = true) {
     Case before = x;
-    require(!x.run(Rbdsqr_dd_cuda),"expected false");
+    require(!x.run(BDSQR_PUBLIC_ENTRY),"expected false");
     x.compare(before);
     if (fallback) {
         before.run(oracle::solve);
-        x.run(Rbdsqr);
+        x.run(BDSQR_DRIVER);
         x.compare(before);
     }
 }
@@ -123,30 +166,50 @@ void gate(const char *key, const char *bad, const char *good, const Case &x) {
 int main() {
     setenv(BDSQR_ENV,"1",1);
     setenv(BDSQR_ENV "_MIN","2",1);
-    setenv("MPLAPACK_DD_CUDA_NGPUS","1",1);
-    setenv("MPLAPACK_DD_LAPACK_CUDA","1",1);
+    setenv(BDSQR_PREFIX "CUDA_NGPUS","1",1);
+    setenv(BDSQR_PREFIX "LAPACK_CUDA","1",1);
     Case x(17,7,"L");
-#if !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0 || !defined(__SSE__) || (!defined(__i386__) && !defined(__x86_64__))
+#if !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(QD_FMS) || !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0 || !defined(__SSE__) || (!defined(__i386__) && !defined(__x86_64__))
     decline(x);
     return 77;
 #else
     int devices = 0;
     if (cudaGetDeviceCount(&devices) != cudaSuccess || !devices) return 77;
+#ifdef MPLAPACK_BUILD_WITH_QD
+    // Noncanonical one: LASR compares after renormalization and must not
+    // touch signed zeros. ROT performs arithmetic even for this identity.
+    REAL cs(1.), sn(0.);
+    cs.x[1] = 0x1p-55;
+    cs.x[2] = -cs.x[1];
+    require(cs == REAL(1.), "renormalized identity");
+    {
+        auto rows = mplapack_rotations::make_rows<REAL, BdsqrElement>(1, 2);
+        BdsqrElement a[] = {x.u[0], x.u[1]}, b[] = {a[0], a[1]};
+        rows->upload(b);
+        rows->sweep(0, 2, true, &cs, &sn);
+        rows->download(b);
+        require(identical(a[0], b[0]) && identical(a[1], b[1]), "identity LASR");
+        oracle::cpu_rot(1, a, 1, a+1, 1, cs, sn);
+        rows->adjacent(0, cs, sn);
+        rows->download(b);
+        require(identical(a[0], b[0]) && identical(a[1], b[1]), "identity ROT");
+    }
+#endif
     gate(BDSQR_ENV,"0","1",x);
     gate(BDSQR_ENV "_MIN","18","2",x);
-    gate("MPLAPACK_DD_LAPACK_CUDA","0","1",x);
-    gate("MPLAPACK_DD_CUDA_NGPUS","2","1",x);
+    gate(BDSQR_PREFIX "LAPACK_CUDA","0","1",x);
+    gate(BDSQR_PREFIX "CUDA_NGPUS","2","1",x);
     decline(Case(0,7));
     decline(Case(1,7));
     decline(Case(17,0));
     Case retry(17,0), qr(17,1); // Request VT to bypass dqds in the oracle.
     qr.run(oracle::solve);
-    retry.run(late::Rbdsqr);
+    retry.run(late::BDSQR_DRIVER);
     require(late::retries == 1 && !late::hits && !retry.info && !qr.info,"INFO=2 CPU retry");
     require(retry.d == qr.d && std::equal(qr.e.begin(),qr.e.end(),retry.e.begin()),"retry QR result");
     Case invalid_side(5,7,"?");
     decline(invalid_side,false);
-    invalid_side.run(late::Rbdsqr);
+    invalid_side.run(late::BDSQR_DRIVER);
     require(late::invalid == 1 && invalid_side.info == -1,"invalid UPLO fallback");
     Case diagonal(9,7);
     std::fill(diagonal.e.begin(),diagonal.e.end(),REAL(0.));
@@ -154,13 +217,17 @@ int main() {
     Case bad = x;
     bad.ldv = 1;
     decline(bad,false);
-    bad.run(late::Rbdsqr);
+    bad.run(late::BDSQR_DRIVER);
     require(late::invalid == 9 && bad.info == -9,"invalid fallback");
     bad = x;
+#ifdef MPLAPACK_BDSQR_COMPLEX
+    bad.c.back().imag().x[1] = std::numeric_limits<double>::infinity();
+#else
     bad.c.back().x[1] = std::numeric_limits<double>::infinity();
+#endif
     decline(bad,false);
     Case before = x;
-    require(!Rbdsqr_dd_cuda("U",x.n,x.v,x.r,x.k,x.d.data(),x.e.data(),x.vt.data(),x.ldv,x.u.data(),x.ldu,
+    require(!BDSQR_PUBLIC_ENTRY("U",x.n,x.v,x.r,x.k,x.d.data(),x.e.data(),x.vt.data(),x.ldv,x.u.data(),x.ldu,
                             x.vt.data(),x.ldv,x.w.data(),x.info),"overlap");
     x.compare(before);
     // Use an isolated 2x2 for non-nearest arithmetic to avoid iterative QR.
@@ -176,7 +243,7 @@ int main() {
     require(!std::fesetround(FE_TONEAREST),"restore rounding");
     require(!x.run(late::failing) && late::hits == 1,"late false");
     before.compare(x);
-    x.run(late::Rbdsqr);
+    x.run(late::BDSQR_DRIVER);
     require(late::hits == 2,"late dispatcher");
     before.run(oracle::solve);
     before.compare(x);
@@ -209,6 +276,6 @@ int main() {
     cpu.run(limited::cpu);
     require(cpu.info > 0 && partial.run(limited::gpu),"partial convergence commit");
     cpu.compare(partial);
-    std::puts("Rbdsqr_dd_cuda device PASS");
+    std::puts(BDSQR_STRING(BDSQR_PUBLIC_ENTRY) " device PASS");
 #endif
 }

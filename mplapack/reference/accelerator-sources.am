@@ -1,11 +1,11 @@
 # Shared by the nested autotools accelerator archives.
 MPLAPACK_ACCEL_REFERENCE_SOURCES = $(MPLAPACK_ACCEL_WITHOUT_BDSQR) \
-../../../../mplapack/reference/Rbdsqr.cpp
+../../../../mplapack/reference/Rbdsqr.cpp \
+../../../../mplapack/reference/Cbdsqr.cpp
 
 MPLAPACK_ACCEL_WITHOUT_BDSQR = \
 ../../../../mplapack/reference/CRrscl.cpp \
 ../../../../mplapack/reference/Cbbcsd.cpp \
-../../../../mplapack/reference/Cbdsqr.cpp \
 ../../../../mplapack/reference/Cgbbrd.cpp \
 ../../../../mplapack/reference/Cgbcon.cpp \
 ../../../../mplapack/reference/Cgbequ.cpp \

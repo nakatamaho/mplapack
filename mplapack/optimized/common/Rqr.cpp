@@ -77,7 +77,7 @@ bool enabled(const char *name) {
     return s && !std::strcmp(s,"1");
 }
 bool supported(INTEGER k) {
-#if !defined(__SSE2__) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__) || !defined(QD_BF_ADD) || !defined(QD_BF_MUL)
+#if !defined(__SSE2__) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__) || !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(QD_FMS)
     return false;
 #else
     if (std::fegetround() != FE_TONEAREST || (_mm_getcsr() & 0xe040)) return false;

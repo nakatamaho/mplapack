@@ -118,7 +118,7 @@ libmplapack_dd_opt_cuda_la_SOURCES = \
 ../../common/blas_cuda/iCamax.cpp ../../common/blas/iCamax_omp.cpp \
 ../../common/blas_cuda/iRamax.cpp ../../common/blas/iRamax_omp.cpp \
 ../../../reference/mplapackinit.cpp \
-$(MPLAPACK_ACCEL_WITHOUT_BDSQR) Rbdsqr.cpp \
+$(MPLAPACK_ACCEL_WITHOUT_BDSQR) Rbdsqr.cpp Cbdsqr.cpp \
 ../../../../mplapack/optimized/common/Rqr.cpp Rqr_gpu_cuda.cu \
 Rtrtri.cpp Ctrtri.cpp Rlauum.cpp Clauum.cpp Rpotri.cpp Cpotri.cpp Rgetri.cpp Cgetri.cpp Rinverse_gpu_cuda.cu \
 ../../../../mplapack/optimized/common/Rlaswp.cpp \
@@ -214,6 +214,20 @@ qr_gpu_device_test_dd_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) $(CUDA_CFLAGS)
 qr_gpu_device_test_dd_CXXFLAGS = $(DD_CXXFLAGS)
 qr_gpu_device_test_dd_LDADD = libmplapack_dd_opt_cuda.la $(CUDA_LIBS) -lcudart $(QD_LIBADD) $(OPENMP_LIBS)
 qr_gpu_device_test_dd_LDFLAGS = $(CUDA_LDFLAGS) $(QD_RPATH_LDFLAGS)
+
+check_PROGRAMS += rbdsqr_gpu_device_test_dd
+rbdsqr_gpu_device_test_dd_SOURCES = ../../../../mplapack/optimized/common/test/Rbdsqr_gpu_device_test.cpp
+rbdsqr_gpu_device_test_dd_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) $(CUDA_CFLAGS)
+rbdsqr_gpu_device_test_dd_CXXFLAGS = $(DD_CXXFLAGS)
+rbdsqr_gpu_device_test_dd_LDADD = libmplapack_dd_opt_cuda.la $(CUDA_LIBS) -lcudart $(QD_LIBADD) $(OPENMP_LIBS)
+rbdsqr_gpu_device_test_dd_LDFLAGS = $(CUDA_LDFLAGS) $(QD_RPATH_LDFLAGS)
+
+check_PROGRAMS += cbdsqr_gpu_device_test_dd
+cbdsqr_gpu_device_test_dd_SOURCES = ../../../../mplapack/optimized/common/test/Rbdsqr_gpu_device_test.cpp
+cbdsqr_gpu_device_test_dd_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) $(CUDA_CFLAGS) -DMPLAPACK_BDSQR_COMPLEX
+cbdsqr_gpu_device_test_dd_CXXFLAGS = $(DD_CXXFLAGS)
+cbdsqr_gpu_device_test_dd_LDADD = libmplapack_dd_opt_cuda.la $(CUDA_LIBS) -lcudart $(QD_LIBADD) $(OPENMP_LIBS)
+cbdsqr_gpu_device_test_dd_LDFLAGS = $(CUDA_LDFLAGS) $(QD_RPATH_LDFLAGS)
 
 TESTS_ENVIRONMENT = OMP_NUM_THREADS=1
 

@@ -85,7 +85,7 @@ work across GPUs. Complex Z uses two independent real lanes per row. Controls ar
 
 Only `COMPZ='V'` (case insensitive), valid dimensions and buffers, finite
 D/E/Z and at least one rotation sweep qualify. The build requires `QD_BF_ADD`
-and `QD_BF_MUL`. Offload requires an x86/SSE host build with
+and `QD_BF_MUL`. Offload also requires `QD_FMS` and an x86/SSE host build with
 `FLT_EVAL_METHOD == 0` (no excess precision), round-to-nearest in both
 the host and MXCSR checks, and FTZ and DAZ off.
 
@@ -93,3 +93,21 @@ On ineligibility, allocation or CUDA failure, or nonfinite downloaded Z,
 the entry returns false without changing D, E, Z, WORK or INFO. Public
 `Rsteqr` or `Csteqr` then runs the CPU path. A completed offload can return true with
 positive INFO and partial results if iteration did not converge.
+
+# BDSQR singular-vector rotations (qd)
+
+`MPLAPACK_QD_BDSQR_CUDA=1` opts `Rbdsqr` and `Cbdsqr` into resident VT/U/C updates
+on the calling thread's current device. Complex vectors use real rotations
+on both components, without conjugation. Controls are read per call:
+
+- `MPLAPACK_QD_BDSQR_CUDA_MIN` sets a nonnegative order threshold (default 2).
+- `MPLAPACK_QD_BDSQR_CUDA_VERBOSE=1` logs sweep, pair and ROT totals summed across VT, U and C,
+  and seconds for pack, upload, host QR plus drain, download and replay including commit.
+- `MPLAPACK_QD_LAPACK_CUDA=0` disables offload.
+- `MPLAPACK_QD_CUDA_NGPUS` must be unset or exactly `1`.
+
+Requires BF add/multiply with `QD_FMS`, x86 SSE nearest without FTZ/DAZ or excess precision,
+finite limbs and disjoint active operands. Scalar QR and final scales/swaps stay
+on the host. Values-only, no-update and ineligible calls or device failures
+return false from `Rbdsqr_qd_cuda` or `Cbdsqr_qd_cuda` without modifying outputs; the public routine
+then runs the CPU reference. Positive numerical INFO commits partial results.

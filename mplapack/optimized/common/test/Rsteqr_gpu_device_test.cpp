@@ -171,6 +171,20 @@ int main() {
     setenv(STEQR_ENV "LAPACK_CUDA","1",1);
     setenv(STEQR_ENV "CUDA_NGPUS","1",1);
     setenv(minimum,"2",1);
+#ifndef QD_FMS
+    {
+        Case x(17,false), cpu = x;
+        setenv(enable,"0",1);
+        cpu.dispatch();
+        require(cpu.info == 0, "no-FMS CPU convergence");
+        setenv(enable,"1",1);
+        decline(x);
+        x.dispatch();
+        cpu.compare(x);
+        std::puts(STEQR_STRING(STEQR_PUBLIC_ENTRY) " no-FMS decline and fallback PASS");
+        return 77;
+    }
+#endif
 #if !defined(STEQR_TEST_MXCSR) || !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0
     setenv(enable,"1",1);
     decline(Case(17,false));
