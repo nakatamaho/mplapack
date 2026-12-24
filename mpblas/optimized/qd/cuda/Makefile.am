@@ -30,7 +30,7 @@ HOPPER_FLAGS = -gencode arch=compute_90,code=sm_90 -m64 -O3 --ptxas-options=-v
 NVCC_GLIBC_FEATURE_FLAGS = -U_GNU_SOURCE -D_XOPEN_SOURCE=700
 
 MPLAPACK_QD_CUDA_CPPFLAGS = -I. -I.. -I$(top_srcdir)/include -I$(QD_INCLUDEDIR) $(OPENMP_CXXFLAGS) -DMPLAPACK_BUILD_WITH_QD -DMPLAPACK_ACCELERATOR_LIBRARY=1
-Rsytrd_gpu_cuda.lo Rsytrd_gpu_cuda.o: NVCC_QD_CUDA_FLAGS += -Xcompiler=-ffp-contract=off
+Rgebrd_gpu_cuda.lo Rgebrd_gpu_cuda.o Rsytrd_gpu_cuda.lo Rsytrd_gpu_cuda.o: NVCC_QD_CUDA_FLAGS += -Xcompiler=-ffp-contract=off
 AM_CPPFLAGS = $(MPLAPACK_QD_CUDA_CPPFLAGS)
 
 lib_LTLIBRARIES = libmplapack_qd_opt_cuda.la
@@ -124,6 +124,7 @@ Rtrtri.cpp Ctrtri.cpp Rlauum.cpp Clauum.cpp Rpotri.cpp Cpotri.cpp Rgetri.cpp Cge
 ../../../../mplapack/optimized/common/Claswp.cpp \
 Rsteqr.cpp Rsteqr_gpu_cuda.cu \
 ../../../../mplapack/optimized/sytrd/host.cpp Rsytrd_gpu_cuda.cu \
+../../../../mplapack/optimized/gebrd/brd.cpp Rgebrd_gpu_cuda.cu \
 ../../../../mplapack/optimized/common/Rgebrd.cpp \
 ../../../../mplapack/optimized/common/Cgebrd.cpp \
 Csteqr.cpp \
@@ -150,11 +151,24 @@ EXTRA_DIST = README.md
 
 # Require non-contracting host arithmetic even if the optional probe failed.
 ../../../../mplapack/optimized/sytrd/libmplapack_qd_opt_cuda_la-host.lo: CXXFLAGS += -ffp-contract=off
-libmplapack_qd_opt_cuda_la_CPPFLAGS += -DMPLAPACK_SYTRD_BACKEND=1
+../../../../mplapack/optimized/gebrd/libmplapack_qd_opt_cuda_la-brd.lo: CXXFLAGS += -ffp-contract=off
+libmplapack_qd_opt_cuda_la_CPPFLAGS += -DMPLAPACK_SYTRD_BACKEND=1 -DMPLAPACK_GEBRD_BACKEND=1
 
 check_PROGRAMS = solver_gpu_host_test_qd
 TESTS = $(check_PROGRAMS) sytrd-quiet.sh
 EXTRA_DIST += sytrd-quiet.sh
+check_PROGRAMS += gebrd_gpu_device_test_qd
+gebrd_gpu_device_test_qd_SOURCES = ../../../../mplapack/optimized/gebrd/Rgebrd_gpu_device_test.cpp
+gebrd_gpu_device_test_qd_CPPFLAGS = $(MPLAPACK_QD_CUDA_CPPFLAGS) $(CUDA_CFLAGS)
+gebrd_gpu_device_test_qd_CXXFLAGS = $(DD_CXXFLAGS)
+gebrd_gpu_device_test_qd_LDADD = libmplapack_qd_opt_cuda.la $(CUDA_LIBS) -lcudart $(QD_LIBADD) $(OPENMP_LIBS)
+gebrd_gpu_device_test_qd_LDFLAGS = $(CUDA_LDFLAGS) $(QD_RPATH_LDFLAGS)
+check_PROGRAMS += cgebrd_gpu_device_test_qd
+cgebrd_gpu_device_test_qd_SOURCES = ../../../../mplapack/optimized/gebrd/Rgebrd_gpu_device_test.cpp
+cgebrd_gpu_device_test_qd_CPPFLAGS = $(MPLAPACK_QD_CUDA_CPPFLAGS) $(CUDA_CFLAGS) -DMPLAPACK_GEBRD_COMPLEX
+cgebrd_gpu_device_test_qd_CXXFLAGS = $(DD_CXXFLAGS)
+cgebrd_gpu_device_test_qd_LDADD = libmplapack_qd_opt_cuda.la $(CUDA_LIBS) -lcudart $(QD_LIBADD) $(OPENMP_LIBS)
+cgebrd_gpu_device_test_qd_LDFLAGS = $(CUDA_LDFLAGS) $(QD_RPATH_LDFLAGS)
 check_PROGRAMS += sytrd_gpu_device_test_qd
 sytrd_gpu_device_test_qd_SOURCES = ../../../../mplapack/optimized/sytrd/Rsytrd_gpu_device_test.cpp
 sytrd_gpu_device_test_qd_CPPFLAGS = $(MPLAPACK_QD_CUDA_CPPFLAGS) $(CUDA_CFLAGS)

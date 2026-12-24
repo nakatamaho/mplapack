@@ -36,6 +36,9 @@
 #include <mpblas.h>
 #include <mplapack.h>
 
+#ifdef MPLAPACK_GEBRD_BACKEND
+#include "../optimized/gebrd/dispatch.h"
+#endif
 void Cgebrd(INTEGER const m, INTEGER const n, COMPLEX *a, INTEGER const lda, REAL *d, REAL *e, COMPLEX *tauq, COMPLEX *taup, COMPLEX *work, INTEGER const lwork, INTEGER &info) {
     //
     // Test the input parameters
@@ -113,6 +116,13 @@ void Cgebrd(INTEGER const m, INTEGER const n, COMPLEX *a, INTEGER const lda, REA
         nx = minmn;
     }
     //
+#ifdef MPLAPACK_GEBRD_BACKEND
+    if (nb == 32 && nx == 128 && minmn > nx && lwork >= lwkopt &&
+        BRD_NS::resident(m, n, a, lda, d, e, tauq, taup)) {
+        work[0] = ws;
+        return;
+    }
+#endif
     INTEGER i = 0;
     const COMPLEX one = COMPLEX(1.0, 0.0);
     INTEGER j = 0;

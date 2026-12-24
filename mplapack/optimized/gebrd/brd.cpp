@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <type_traits>
 #include <vector>
 #ifdef __SSE__
 #include <xmmintrin.h>
@@ -26,10 +27,33 @@ extern mplapack_solver_cpu_detail::boolean_result<decltype(Rger)>::type Rger_omp
 static decltype(Raxpy) brd_axpy;
 #define Raxpy brd_axpy
 #undef SINGLEOROMP
+#if defined(MPLAPACK_BUILD_WITH_DD)
 #include "../../../mpblas/optimized/dd/Raxpy.cpp"
+#elif defined(MPLAPACK_BUILD_WITH_TD)
+#include "../../../mpblas/optimized/td/Raxpy.cpp"
+#else
+#include "../../../mpblas/optimized/qd/Raxpy.cpp"
+#endif
 
-namespace dd_brd {
+#define BRD_CPU(fn) \
+    extern decltype(fn) fn##_reference_cpu; \
+    extern mplapack_solver_cpu_detail::boolean_result<decltype(fn)>::type fn##_omp; \
+    template<class... Args> static void brd_##fn(Args... args) { \
+        if (!fn##_omp(args...)) fn##_reference_cpu(args...); \
+    }
+BRD_CPU(Caxpy)
+BRD_CPU(Cgerc)
+#undef BRD_CPU
+extern decltype(RCnrm2) RCnrm2_reference_cpu;
+extern bool RCnrm2_omp(INTEGER, COMPLEX *, INTEGER, REAL &);
+
+namespace BRD_NS {
 namespace {
+REAL cnorm(INTEGER n, COMPLEX *x, INTEGER ix) {
+    REAL r;
+    if (RCnrm2_omp(n,x,ix,r)) return r;
+    return RCnrm2_reference_cpu(n,x,ix);
+}
 REAL norm_cpu(INTEGER n,REAL *x,INTEGER inc) {
     REAL r;
     if (Rnrm2_omp(n,x,inc,r)) return r;
@@ -48,49 +72,73 @@ template<class... Args> void ger_cpu(Args... args) {
 #include "../../reference/Rgebd2.cpp"
 #undef Rgemv
 
-struct panel {
-    device *gpu;
-    REAL *matrix;
+#define Caxpy brd_Caxpy
+#define Cgerc brd_Cgerc
+#define RCnrm2 cnorm
+#define Clarfg brd_clarfg
+#define Clarf1f brd_clarf
+#define Cgebd2 brd_tail
+#include "../../reference/Clarfg.cpp"
+#include "../../reference/Clarf1f.cpp"
+#include "../../reference/Cgebd2.cpp"
+#undef Cgemv
+
+// Keep Clabrd's row conjugations (including restoration) and Clarfg's
+// real beta on the host. Only the long, still pristine suffix is remote.
+template<class V> struct panel {
+    static constexpr bool C=std::is_same_v<V,COMPLEX>;
+    device<C> *gpu;
+    V *matrix;
     INTEGER m,n;
     int calls=0;
-    void exchange(const char *op, INTEGER rows, INTEGER cols, REAL alpha, REAL *a, INTEGER ld,
-                  REAL *v, INTEGER inc, REAL beta, REAL *y, INTEGER iy) {
+    void exchange(const char *op, INTEGER rows, INTEGER cols, V alpha, V *a, INTEGER ld,
+                  V *v, INTEGER inc, V beta, V *y, INTEGER iy) {
         if (rows<=32 || cols<=32) {
-            inverse_Rgemv_cpu(op,rows,cols,alpha,a,ld,v,inc,beta,y,iy);
+            if constexpr (C) inverse_Cgemv_cpu(op,rows,cols,alpha,a,ld,v,inc,beta,y,iy);
+            else inverse_Rgemv_cpu(op,rows,cols,alpha,a,ld,v,inc,beta,y,iy);
             return;
         }
         // LABRD only changes rows/columns strictly outside this suffix.
-        // For upper, T includes the current row and N excludes it; for
-        // lower, N includes the current column and T excludes it.
-        bool trans=Mlsame(op,"T");
-        if (ld!=m || rows>m || cols>n || a!=matrix+(m-rows)+(n-cols)*m ||
-            alpha!=1 || beta!=0 || iy!=1 || inc!=(trans?1:m) || trans!=((m>=n)^(calls%2)))
+        // For upper, T/C includes the current row and N excludes it; for
+        // lower, N includes the current column and T/C excludes it.
+        bool trans=Mlsame(op,C?"C":"T");
+        if ((!trans && !Mlsame(op,"N")) || ld!=m || rows>m || cols>n || a!=matrix+(m-rows)+(n-cols)*m ||
+            alpha!=V(1) || beta!=V(0) || iy!=1 || inc!=(trans?1:m) || trans!=((m>=n)^(calls%2)))
             throw "unexpected LABRD call";
         multiply(gpu,trans,rows,cols,v,inc,y);
         ++calls;
     }
+#define Clabrd reduce
+#define Rlabrd reduce
 #define Rgemv exchange
+#define Cgemv exchange
+#include "../../reference/Clabrd.cpp"
+#undef Cgemv
 #include "../../reference/Rlabrd.cpp"
 #undef Rgemv
 };
 
-#define DD "MPLAPACK_DD_"
-#define BRD DD "GEBRD_CUDA"
+#define BRD BRD_ENV "GEBRD_CUDA"
 bool one(const char *key,bool fallback=false) {
     auto s=std::getenv(key);
     return s ? !std::strcmp(s,"1") : fallback;
 }
-bool supported(INTEGER k) {
+bool nonzero(const char *key) {
+    auto s=std::getenv(key);
+    return s && *s && std::strcmp(s,"0");
+}
+bool supported(INTEGER k,bool complex_case) {
 #if !defined(__SSE2__) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__) || __FINITE_MATH_ONLY__ || !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(QD_FMS)
     return false;
 #else
     if (std::fegetround()!=FE_TONEAREST || (_mm_getcsr() & 0xe040) ||
-        !one(DD "CUDA_NGPUS",true) || !one(DD "LAPACK_CUDA",true)) return false;
-    for (auto key : {"MPLAPACK_MPBLAS_FAST", "MPLAPACK_LAPACK_FAST", DD "GEMM_WINOGRAD_CUTOFF",
-                     DD "GEMM_OZAKI", DD "CUDA_WINOGRAD_CUTOFF", DD "CUDA_OZAKI",
-                     DD "CUDA_SLOPPY_ADD", DD "CUDA_SLOPPY_MUL"}) {
-        auto s=std::getenv(key);
-        if (s && *s && std::strcmp(s,"0")) return false;
+        !one(BRD_ENV "CUDA_NGPUS",true) || !one(BRD_ENV "LAPACK_CUDA",true)) return false;
+    if (complex_case && nonzero(BRD_ENV "CGEMM_WINOGRAD_CUTOFF")) return false;
+    for (auto key : {"MPLAPACK_MPBLAS_FAST", "MPLAPACK_LAPACK_FAST", BRD_ENV "GEMM_WINOGRAD_CUTOFF",
+                     BRD_ENV "GEMM_OZAKI",
+                     BRD_ENV "CUDA_WINOGRAD_CUTOFF", BRD_ENV "CUDA_OZAKI",
+                     BRD_ENV "CUDA_SLOPPY_ADD", BRD_ENV "CUDA_SLOPPY_MUL"}) {
+        if (nonzero(key)) return false;
     }
     auto s=std::getenv(BRD "_MIN");
     if (!s) return k>=129;
@@ -99,35 +147,41 @@ bool supported(INTEGER k) {
     return end!=s && !*end && threshold>=0 && threshold<=k;
 #endif
 }
-using Array=std::vector<REAL>;
-bool valid(const Array &a) {
-    for (auto &v:a) for (double x:v.x) if (!std::isfinite(x)) return false;
+bool finite_value(const REAL &v) {
+    for (double x:v.x) if (!std::isfinite(x)) return false;
+    return true;
+}
+bool finite_value(const COMPLEX &v) { return finite_value(v.real()) && finite_value(v.imag()); }
+template<class V> bool valid(const std::vector<V> &a) {
+    for (auto &v:a) if (!finite_value(v)) return false;
     return true;
 }
 }
 
-bool resident(INTEGER m,INTEGER n,REAL *a,INTEGER lda,REAL *d,REAL *e,REAL *q,REAL *p) noexcept {
-    static_assert(sizeof(REAL)==16);
+template<class V> bool resident(INTEGER m,INTEGER n,V *a,INTEGER lda,REAL *d,REAL *e,V *q,V *p) noexcept {
+    constexpr bool C=std::is_same_v<V,COMPLEX>;
+    static_assert(sizeof(V)==BRD_LIMBS*8*(C?2:1));
     INTEGER k=min(m,n);
     if (!one(BRD) || sizeof(long)<8 || sizeof(size_t)<8 || sizeof(INTEGER)<8 ||
-        k<=128 || max(m,n)>32768 || lda<m || lda>PTRDIFF_MAX/INTEGER(sizeof(REAL))/n ||
-        !supported(k)) return false;
+        k<=128 || max(m,n)>32768 || lda<m || lda>PTRDIFF_MAX/INTEGER(sizeof(V))/n ||
+        !supported(k,C)) return false;
     bool verbose=one(BRD "_VERBOSE");
     try {
         auto start=std::chrono::steady_clock::now();
         // Reserve device capacity before touching the private host matrix.
-        Array A, D, E, Q, P, W;
+        std::vector<V> A, Q, P, W;
+        std::vector<REAL> D, E;
         times t;
-        std::unique_ptr<device,decltype(&destroy)> gpu(create(m,n,verbose,t),destroy);
+        std::unique_ptr<device<C>,decltype(&destroy<C>)> gpu(create<C>(m,n,verbose,t),destroy<C>);
         A.resize(m*n); D.resize(k); E.resize(k-1); Q.resize(k); P.resize(k); W.resize(32*(m+n));
-        for (INTEGER j=0;j<n;j++) std::memcpy(A.data()+j*m,a+j*lda,m*sizeof(REAL));
+        for (INTEGER j=0;j<n;j++) std::memcpy(A.data()+j*m,a+j*lda,m*sizeof(V));
         if (!valid(A)) return false;
         upload(gpu.get(),A.data());
-        panel lab{gpu.get(),A.data(),m,n};
+        panel<V> lab{gpu.get(),A.data(),m,n};
         INTEGER o=0;
         for (;o<k-128;o+=32) {
             if (o) download(gpu.get(),o,false,A.data());
-            lab.Rlabrd(m-o,n-o,32,A.data()+o*(m+1),m,D.data()+o,E.data()+o,Q.data()+o,P.data()+o,
+            lab.reduce(m-o,n-o,32,A.data()+o*(m+1),m,D.data()+o,E.data()+o,Q.data()+o,P.data()+o,
                        W.data(),m,W.data()+32*m,n);
             if (lab.calls!=64) return false;
             lab.calls=0;
@@ -142,18 +196,20 @@ bool resident(INTEGER m,INTEGER n,REAL *a,INTEGER lda,REAL *d,REAL *e,REAL *q,RE
         brd_tail(m-o,n-o,A.data()+o*(m+1),m,D.data()+o,E.data()+o,Q.data()+o,P.data()+o,W.data(),info);
         if (info || !valid(A) || !valid(D) || !valid(E) || !valid(Q) || !valid(P)) return false;
         gpu.reset();
-        for (INTEGER j=0;j<n;j++) std::memcpy(a+j*lda,A.data()+j*m,m*sizeof(REAL));
+        for (INTEGER j=0;j<n;j++) std::memcpy(a+j*lda,A.data()+j*m,m*sizeof(V));
         std::memcpy(d,D.data(),k*sizeof(REAL));
         std::memcpy(e,E.data(),(k-1)*sizeof(REAL));
-        std::memcpy(q,Q.data(),k*sizeof(REAL));
-        std::memcpy(p,P.data(),k*sizeof(REAL));
-        if (verbose) std::fprintf(stderr,"Rgebrd_resident m=%ld n=%ld N_s=%g T_s=%g N_Gterms_s=%g T_Gterms_s=%g gemms_s=%g copies_s=%g total_s=%g\n",
-            long(m),long(n),t.gemv[0],t.gemv[1],t.terms[0]*1e-9/t.gemv[0],t.terms[1]*1e-9/t.gemv[1],t.updates,t.transfers,
+        std::memcpy(q,Q.data(),k*sizeof(V));
+        std::memcpy(p,P.data(),k*sizeof(V));
+        if (verbose) std::fprintf(stderr,"%cgebrd_resident m=%ld n=%ld N_s=%g %c_s=%g N_Gterms_s=%g %c_Gterms_s=%g gemms_s=%g copies_s=%g total_s=%g\n",
+            C?'C':'R',long(m),long(n),t.gemv[0],C?'C':'T',t.gemv[1],t.terms[0]*1e-9/t.gemv[0],C?'C':'T',t.terms[1]*1e-9/t.gemv[1],t.updates,t.transfers,
             std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count());
         return true;
     } catch (...) {
-        if (verbose) std::fputs("Rgebrd CUDA declined\n",stderr);
+        if (verbose) std::fprintf(stderr,"%cgebrd CUDA declined\n",C?'C':'R');
         return false;
     }
 }
+template bool resident(INTEGER,INTEGER,REAL *,INTEGER,REAL *,REAL *,REAL *,REAL *) noexcept;
+template bool resident(INTEGER,INTEGER,COMPLEX *,INTEGER,REAL *,REAL *,COMPLEX *,COMPLEX *) noexcept;
 }
