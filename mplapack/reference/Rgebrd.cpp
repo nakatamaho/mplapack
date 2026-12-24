@@ -35,6 +35,9 @@
 
 #include <mpblas.h>
 #include <mplapack.h>
+#ifdef MPLAPACK_DD_GEBRD_BACKEND
+#include "../optimized/gebrd/dispatch.h"
+#endif
 
 void Rgebrd(INTEGER const m, INTEGER const n, REAL *a, INTEGER const lda, REAL *d, REAL *e, REAL *tauq, REAL *taup, REAL *work, INTEGER const lwork, INTEGER &info) {
     //
@@ -113,6 +116,13 @@ void Rgebrd(INTEGER const m, INTEGER const n, REAL *a, INTEGER const lda, REAL *
         nx = minmn;
     }
     //
+#ifdef MPLAPACK_DD_GEBRD_BACKEND
+    if (nb == 32 && nx == 128 && minmn > nx && lwork >= lwkopt &&
+        dd_brd::resident(m, n, a, lda, d, e, tauq, taup)) {
+        work[0] = ws;
+        return;
+    }
+#endif
     INTEGER i = 0;
     const REAL one = 1.0;
     INTEGER j = 0;
