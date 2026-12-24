@@ -130,3 +130,31 @@ finite limbs and disjoint active operands. Scalar QR and final scales/swaps stay
 on the host. Values-only, no-update and ineligible calls or device failures
 return false from `Rbdsqr_td_cuda` or `Cbdsqr_td_cuda` without modifying outputs; the public routine
 then runs the CPU reference. Positive numerical INFO commits partial results.
+
+### Resident real and complex bidiagonalization (experimental)
+
+`MPLAPACK_TD_GEBRD_CUDA=1` opts the td CUDA library's `Rgebrd` and `Cgebrd` into
+single-device execution on the current device. Default off. Both shapes
+are supported, including padded column-major arrays. The nonnegative
+`MPLAPACK_TD_GEBRD_CUDA_MIN` threshold applies to min(m,n) (default 129).
+Requires NB=32, NX=128, min(m,n)>128, max(m,n)<=32768 and the full
+queried workspace. Queries, short workspaces and unblocked calls retain
+the original driver. Use one GPU, libQD3 BF add/multiply and QD_FMS,
+round-to-nearest without FTZ/DAZ, no excess precision, no contraction
+outside explicit FMA, and consistent worker FP modes. Do not enable
+MPBLAS/LAPACK FAST, sloppy arithmetic, Winograd or Ozaki. The bitwise
+oracle is the optimized CPU library with those arithmetic settings.
+
+A private packed copy of A plus linear scratch is needed on each side
+(24 bytes real, twice that complex per element). Host LABRD exchanges two reflector vectors and
+results per step with ordered N and T/C GEMVs. Each panel ends with two
+ordered device GEMMs (NT/NC then NN); GEBD2 runs on the host. Only after
+successful synchronization and finite-result checks are A, D, E, tauq
+and taup published. Declines and failures before publication resume the
+ordinary driver with its usual BLAS policy. The scratch beyond WORK(1)
+is unspecified. `MPLAPACK_TD_GEBRD_CUDA_VERBOSE=1` adds synchronization
+and reports `Rgebrd_resident` or `Cgebrd_resident` on success, including separate GEMV rates
+and elapsed seconds. Leave off for normal use. Run the device test with
+`--profile` for isolated ordered GEMV measurements or `--quiet` to verify
+unprofiled dispatch. BDSQR acceleration remains separately controlled.
+Complex tests also run with `MPLAPACK_BLAS_SIMD=0`.

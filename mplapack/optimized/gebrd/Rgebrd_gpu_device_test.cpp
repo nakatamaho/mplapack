@@ -12,25 +12,39 @@
 #include <unistd.h>
 #include "device.h"
 
-#define BRD "MPLAPACK_DD_GEBRD_CUDA"
+#define BRD BRD_ENV "GEBRD_CUDA"
+#ifdef MPLAPACK_GEBRD_COMPLEX
+using V=COMPLEX;
+constexpr bool complex_case=true;
+#define DRIVER Cgebrd
+#define MV Cgemv
+#define HIT "Cgebrd_resident "
+#else
+using V=REAL;
+constexpr bool complex_case=false;
+#define DRIVER Rgebrd
+#define MV Rgemv
+#define HIT "Rgebrd_resident "
+#endif
 namespace {
-using Array=std::vector<REAL>;
+using Array=std::vector<V>;
 void require(bool ok,const char *why) {
     if (!ok) { std::fprintf(stderr,"failed: %s\n",why); std::exit(1); }
 }
-void compare(const Array &a,const Array &b,const char *name) {
+template<class T> void compare(const std::vector<T> &a,const std::vector<T> &b,const char *name) {
     require(a.size()==b.size(),name);
-    for (size_t i=0;i<a.size();i++) if (std::memcmp(&a[i],&b[i],sizeof(REAL))) {
+    for (size_t i=0;i<a.size();i++) if (std::memcmp(&a[i],&b[i],sizeof(T))) {
         std::fprintf(stderr,"%s[%zu] differs\n",name,i);
         std::exit(1);
     }
 }
 struct result {
     int m,n,ld,k;
-    Array a,d,e,q,p,w;
+    Array a,q,p,w;
+    std::vector<REAL> d,e;
     bool scratch=false;
     result(int m,int n,int pattern,int pad=3):m(m),n(n),ld(std::max(1,m+pad)),k(std::min(m,n)),
-        a(ld*n,REAL(NAN)),d(k),e(k),q(k),p(k),w(1) {
+        a(ld*n,V(REAL(NAN))),q(k),p(k),w(1),d(k),e(k) {
         unsigned seed=333;
         for (int j=0;j<n;j++) for (int i=0;i<m;i++) {
             seed=1664525*seed+1013904223;
@@ -38,25 +52,35 @@ struct result {
             if (pattern==1) v=i==j?REAL(i):REAL(i%2?-0.:0.);
             if (pattern==2) v*=0x1p-350;
             if (pattern==3) v=(REAL((i+j)%2?1:-1)+0x1p-65*v)*0x1p300;
+            // A zero leading limb need not represent zero (notably qd).
             if (pattern==4 && i==j) { v.x[0]=0; v.x[1]=0.5; }
             if (pattern==5 && !i && !j) v=REAL(NAN);
+#ifdef MPLAPACK_GEBRD_COMPLEX
+            seed=1664525*seed+1013904223;
+            REAL u=REAL(int(seed>>8)-8388608)/8388609.;
+            if (pattern==1) u=0;
+            if (pattern==2) u*=0x1p-350;
+            if (pattern==3) u*=0x1p235;
+            a[i+j*ld]=V(v,u);
+#else
             a[i+j*ld]=v;
+#endif
         }
     }
     void run(int lw) {
         INTEGER info=-1;
-        REAL poison(12345.25);
+        V poison(12345.25);
         w.assign(std::max(lw,1),poison);
-        Rgebrd(m,n,a.data(),ld,d.data(),e.data(),q.data(),p.data(),w.data(),lw,info);
-        require(!info,"Rgebrd info");
-        for (size_t i=1;i<w.size();++i) if (std::memcmp(&w[i],&poison,sizeof(REAL))) scratch=true;
+        DRIVER(m,n,a.data(),ld,d.data(),e.data(),q.data(),p.data(),w.data(),lw,info);
+        require(!info,"gebrd info");
+        for (size_t i=1;i<w.size();++i) if (std::memcmp(&w[i],&poison,sizeof(V))) scratch=true;
         w.resize(1);
     }
     void hash(char job) {
         unsigned long long h=14695981039346656037ULL;
-        auto mix=[&](const Array &v) {
+        auto mix=[&](const auto &v) {
             auto bytes=reinterpret_cast<const unsigned char *>(v.data());
-            for (size_t i=0;i<v.size()*sizeof(REAL);++i) h=(h^bytes[i])*1099511628211ULL;
+            for (size_t i=0;i<v.size()*sizeof(v[0]);++i) h=(h^bytes[i])*1099511628211ULL;
         };
         if (job=='B') {
             run((m+n)*32);
@@ -66,9 +90,15 @@ struct result {
             const char *op=job=='V'?"A":"N";
             Array u(m*m),vt(n*n);
             for (int pass=0;pass<2;pass++) {
+#ifdef MPLAPACK_GEBRD_COMPLEX
+                std::vector<REAL> rw(5*k);
+                Cgesvd(op,op,m,n,a.data(),ld,d.data(),u.data(),m,vt.data(),n,w.data(),pass?INTEGER(w.size()):-1,rw.data(),info);
+                if (!pass && !info) w.resize(castINTEGER(w[0].real()));
+#else
                 Rgesvd(op,op,m,n,a.data(),ld,d.data(),u.data(),m,vt.data(),n,w.data(),pass?INTEGER(w.size()):-1,info);
-                require(!info,"Rgesvd info");
-                if (!pass) w.resize(castINTEGER(w[0]));
+                if (!pass && !info) w.resize(castINTEGER(w[0]));
+#endif
+                require(!info,"gesvd info");
             }
             mix(d);
             if (job=='V') { mix(u); mix(vt); }
@@ -79,18 +109,18 @@ struct result {
 #ifndef BRD_HASH_ONLY
 void profile(int n) {
     result r(n,n,0,0);
-    dd_brd::times t;
-    std::unique_ptr<dd_brd::device,decltype(&dd_brd::destroy)> gpu(dd_brd::create(n,n,true,t),dd_brd::destroy);
-    dd_brd::upload(gpu.get(),r.a.data());
+    BRD_NS::times t;
+    std::unique_ptr<BRD_NS::device<complex_case>,decltype(&BRD_NS::destroy<complex_case>)> gpu(BRD_NS::create<complex_case>(n,n,true,t),BRD_NS::destroy<complex_case>);
+    BRD_NS::upload(gpu.get(),r.a.data());
     for (int trans:{0,1}) {
         Array y(n),ref(n);
         int inc=trans?1:n;
-        Rgemv(trans?"T":"N",n,n,1,r.a.data(),n,r.a.data(),inc,0,ref.data(),1);
-        dd_brd::multiply(gpu.get(),trans,n,n,r.a.data(),inc,y.data());
+        MV(trans?(complex_case?"C":"T"):"N",n,n,V(1),r.a.data(),n,r.a.data(),inc,V(0),ref.data(),1);
+        BRD_NS::multiply(gpu.get(),trans,n,n,r.a.data(),inc,y.data());
         t={};
-        for (int i=0;i<30;i++) dd_brd::multiply(gpu.get(),trans,n,n,r.a.data(),inc,y.data());
+        for (int i=0;i<30;i++) BRD_NS::multiply(gpu.get(),trans,n,n,r.a.data(),inc,y.data());
         compare(y,ref,"GEMV");
-        std::printf("GEMV %c n=%d %.4f Gterms/s (%g s, copies %g s)\n",trans?'T':'N',n,t.terms[trans]*1e-9/t.gemv[trans],t.gemv[trans],t.transfers);
+        std::printf("GEMV %c n=%d %.4f Gterms/s (%g s, copies %g s)\n",trans?(complex_case?'C':'T'):'N',n,t.terms[trans]*1e-9/t.gemv[trans],t.gemv[trans],t.transfers);
     }
 }
 #endif
@@ -112,7 +142,7 @@ void test(int m,int n,int pattern,int lw,bool verbose,bool decline=false) {
     char line[512];
     while (std::fgets(line,sizeof line,log)) {
         std::fputs(line,stderr);
-        hits+=std::strstr(line,"Rgebrd_resident ")!=nullptr;
+        hits+=std::strstr(line,HIT)!=nullptr;
     }
     std::fclose(log);
     bool blocked=x.k>128 && lw>=32*(m+n);
@@ -138,7 +168,7 @@ int main(int argc,char **argv) {
     auto err=cudaGetDeviceCount(&count);
     if (err==cudaErrorNoDevice || err==cudaErrorInsufficientDriver || (!err && !count)) return 77;
     require(err==cudaSuccess,"device");
-    setenv("MPLAPACK_DD_BLAS_CUDA","0",1);
+    setenv(BRD_ENV "BLAS_CUDA","0",1);
     setenv(BRD "_MIN","1",1);
 #ifndef BRD_HASH_ONLY
     if (argc==2 && !std::strcmp(argv[1],"--profile")) {
@@ -168,6 +198,11 @@ int main(int argc,char **argv) {
         setenv(BRD "_MIN","130",1);
         test(129,129,0,258*32,verbose,true);
     }
+#if defined(MPLAPACK_BUILD_WITH_DD) && !defined(MPLAPACK_GEBRD_COMPLEX)
+    // A complex-only Winograd cutoff must not disable real publication.
+    require(setenv(BRD_ENV "CGEMM_WINOGRAD_CUTOFF","8",1)==0,"set CGEMM cutoff");
+    test(130,143,0,273*32,verbose);
+#endif
     require(cudaDeviceSynchronize()==cudaSuccess && cudaGetLastError()==cudaSuccess,"cuda status");
     return 0;
 }

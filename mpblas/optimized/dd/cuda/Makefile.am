@@ -179,18 +179,23 @@ Rsyrk_TU_p.cu
 # Require non-contracting host arithmetic even if the optional probe failed.
 ../../../../mplapack/optimized/sytrd/libmplapack_dd_opt_cuda_la-host.lo: CXXFLAGS += -ffp-contract=off
 ../../../../mplapack/optimized/gebrd/libmplapack_dd_opt_cuda_la-brd.lo: CXXFLAGS += -ffp-contract=off
-libmplapack_dd_opt_cuda_la_CPPFLAGS += -DMPLAPACK_SYTRD_BACKEND=1 -DMPLAPACK_DD_GEBRD_BACKEND=1
+libmplapack_dd_opt_cuda_la_CPPFLAGS += -DMPLAPACK_SYTRD_BACKEND=1 -DMPLAPACK_GEBRD_BACKEND=1
 
 check_PROGRAMS = solver_gpu_host_test_dd
 TESTS = $(check_PROGRAMS) sytrd-quiet.sh
 EXTRA_DIST += sytrd-quiet.sh
-EXTRA_DIST += ../../../../mplapack/optimized/gebrd/dispatch.h ../../../../mplapack/optimized/gebrd/device.h
 check_PROGRAMS += gebrd_gpu_device_test_dd
 gebrd_gpu_device_test_dd_SOURCES = ../../../../mplapack/optimized/gebrd/Rgebrd_gpu_device_test.cpp
 gebrd_gpu_device_test_dd_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) $(CUDA_CFLAGS)
 gebrd_gpu_device_test_dd_CXXFLAGS = $(DD_CXXFLAGS)
 gebrd_gpu_device_test_dd_LDADD = libmplapack_dd_opt_cuda.la $(CUDA_LIBS) -lcudart $(QD_LIBADD) $(OPENMP_LIBS)
 gebrd_gpu_device_test_dd_LDFLAGS = $(CUDA_LDFLAGS) $(QD_RPATH_LDFLAGS)
+check_PROGRAMS += cgebrd_gpu_device_test_dd
+cgebrd_gpu_device_test_dd_SOURCES = ../../../../mplapack/optimized/gebrd/Rgebrd_gpu_device_test.cpp
+cgebrd_gpu_device_test_dd_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) $(CUDA_CFLAGS) -DMPLAPACK_GEBRD_COMPLEX
+cgebrd_gpu_device_test_dd_CXXFLAGS = $(DD_CXXFLAGS)
+cgebrd_gpu_device_test_dd_LDADD = libmplapack_dd_opt_cuda.la $(CUDA_LIBS) -lcudart $(QD_LIBADD) $(OPENMP_LIBS)
+cgebrd_gpu_device_test_dd_LDFLAGS = $(CUDA_LDFLAGS) $(QD_RPATH_LDFLAGS)
 check_PROGRAMS += sytrd_gpu_device_test_dd
 sytrd_gpu_device_test_dd_SOURCES = ../../../../mplapack/optimized/sytrd/Rsytrd_gpu_device_test.cpp
 sytrd_gpu_device_test_dd_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) $(CUDA_CFLAGS)
