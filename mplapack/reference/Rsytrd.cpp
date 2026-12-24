@@ -35,6 +35,9 @@
 
 #include <mpblas.h>
 #include <mplapack.h>
+#ifdef MPLAPACK_DD_SYTRD_BACKEND
+#include "../optimized/sytrd/dispatch.h"
+#endif
 
 void Rsytrd(const char *uplo, INTEGER const n, REAL *a, INTEGER const lda, REAL *d, REAL *e, REAL *tau, REAL *work, INTEGER const lwork, INTEGER &info) {
     //
@@ -118,6 +121,13 @@ void Rsytrd(const char *uplo, INTEGER const n, REAL *a, INTEGER const lda, REAL 
     const REAL one = 1.0;
     INTEGER j = 0;
     INTEGER iinfo = 0;
+#ifdef MPLAPACK_DD_SYTRD_BACKEND
+    if (nb == 32 && nx == 32 && n > nx && lwork >= lwkopt && lwkopt == n * nb &&
+        mplapack_dd_sytrd_resident(upper, n, a, lda, d, e, tau)) {
+        work[0] = lwkopt;
+        return;
+    }
+#endif
     if (upper) {
         //
         // Reduce the upper triangle of A.

@@ -128,3 +128,32 @@ The matrix plus O(max(m,n)*nb) workspace is checked against available device
 memory. Padding is preserved; all host outputs are committed only after both
 streams and all downloads succeed. Verbose times include packing/pivot
 publication, but not allocation/initialization/free.
+
+# Resident symmetric tridiagonalization (real dd, experimental)
+
+`MPLAPACK_DD_SYTRD_CUDA=1` opts `Rsytrd` (including calls from `Rsyev`)
+into a one-device path for either triangle. Default off. Uses the current
+CUDA device; `MPLAPACK_DD_CUDA_NGPUS` and `MPLAPACK_DD_LAPACK_CUDA` must
+be unset or `1`. This switch is independent of GEMM and BLAS offload.
+`MPLAPACK_DD_SYTRD_CUDA_MIN` is the minimum n (nonnegative, default 129).
+Only full-workspace NB=NX=32 plans with 32 < n <= 32768 qualify.
+Validation, queries, INFO and WORK(1) follow the original driver. Other
+workspace contents are scratch, not outputs.
+
+Use libQD3 BF add/multiply with `QD_FMS` (fused product residual) and
+contraction disabled, finite dd data, round to nearest, no FTZ/DAZ and
+consistent worker FP modes. MPBLAS/LAPACK FAST,
+sloppy CUDA arithmetic, Winograd and Ozaki are unsupported. Only the
+selected triangle is copied from and committed to caller storage. Private
+host and device storage each require approximately 16 n² bytes plus linear
+scratch. LATRD uses CPU helpers except for ordered one-output-per-thread
+SYMV. The remaining triangle is updated on device by ordered SYR2K. SYTD2
+runs on host. Rejection or failure before commit leaves the original driver
+to run once under its usual BLAS policy.
+
+`MPLAPACK_DD_SYTRD_CUDA_VERBOSE=1` logs a decline reason for attempted
+calls or a `Rsytrd_dd_resident` commit with panel count and wall seconds:
+`panel` excludes SYMV calls; `exchange` includes the vector copies;
+`symv`, `syr2k`, `upload`, `download` and `tail` are separate. Profiling
+adds synchronization. Leave verbose off for end-to-end measurements.
+Both CTest and make check run the device test with and without profiling.

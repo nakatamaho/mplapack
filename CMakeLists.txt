@@ -409,6 +409,14 @@ if(MPLAPACK_ENABLE_CUDA)
   mplapack_configure_dd_arithmetic(mplapack_dd_opt_cuda)
   # The double-double device arithmetic must not be contracted into FMAs.
   target_compile_options(mplapack_dd_opt_cuda PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:-fmad=false>")
+  # Rsytrd_gpu_cuda.cu is in the dd CUDA glob. Keep host bindings dd-only.
+  set_property(SOURCE "mpblas/optimized/dd/cuda/Rsytrd_gpu_cuda.cu" APPEND PROPERTY
+    COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-ffp-contract=off>")
+  target_sources(mplapack_dd_opt_cuda PRIVATE mplapack/optimized/sytrd/host.cpp)
+  if(NOT MPLAPACK_HAS_FP_CONTRACT_OFF)
+    message(FATAL_ERROR "dd CUDA SYTRD requires host -ffp-contract=off")
+  endif()
+  target_compile_definitions(mplapack_dd_opt_cuda PRIVATE MPLAPACK_DD_SYTRD_BACKEND=1)
   set_target_properties(mplapack_dd_opt_cuda PROPERTIES
     CUDA_ARCHITECTURES "${MPLAPACK_CUDA_ARCHITECTURES}"
     CUDA_STANDARD 17
@@ -848,6 +856,13 @@ if(MPLAPACK_BUILD_TESTS)
         mplapack_configure_dd_arithmetic(${_exe})
         add_test(NAME ${_test} COMMAND ${_exe})
         set_tests_properties(${_test} PROPERTIES TIMEOUT 1800 SKIP_RETURN_CODE 77 ENVIRONMENT "OMP_NUM_THREADS=1;MPLAPACK_DD_CUDA_NGPUS=1")
+        add_executable(dd_cuda_Rsytrd_device_test mplapack/optimized/sytrd/Rsytrd_gpu_device_test.cpp)
+        target_link_libraries(dd_cuda_Rsytrd_device_test PRIVATE mplapack_dd_opt_cuda CUDA::cudart)
+        mplapack_configure_dd_arithmetic(dd_cuda_Rsytrd_device_test)
+        add_test(NAME dd_cuda_Rsytrd_device COMMAND dd_cuda_Rsytrd_device_test)
+        add_test(NAME dd_cuda_Rsytrd_device_quiet COMMAND dd_cuda_Rsytrd_device_test --quiet)
+        set_tests_properties(dd_cuda_Rsytrd_device dd_cuda_Rsytrd_device_quiet PROPERTIES
+          TIMEOUT 1800 SKIP_RETURN_CODE 77 ENVIRONMENT "OMP_NUM_THREADS=1;MPLAPACK_DD_CUDA_NGPUS=1")
       endif()
       foreach(_kind R C)
         set(_test ${b}_cuda_${_kind}steqr_device)

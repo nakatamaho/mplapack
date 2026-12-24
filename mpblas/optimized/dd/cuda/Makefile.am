@@ -32,6 +32,7 @@ HOPPER_FLAGS = -gencode arch=compute_90,code=sm_90 -m64 -O3 --ptxas-options=-v
 NVCC_GLIBC_FEATURE_FLAGS = -U_GNU_SOURCE -D_XOPEN_SOURCE=700
 
 MPLAPACK_DD_CUDA_CPPFLAGS = -I. -I.. -I$(top_srcdir)/include -I$(QD_INCLUDEDIR) $(OPENMP_CXXFLAGS) -DMPLAPACK_BUILD_WITH_DD -DMPLAPACK_ACCELERATOR_LIBRARY=1
+Rsytrd_gpu_cuda.lo Rsytrd_gpu_cuda.o: NVCC_DD_CUDA_FLAGS += -Xcompiler=-ffp-contract=off
 AM_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS)
 
 lib_LTLIBRARIES = libmplapack_dd_opt_cuda.la
@@ -123,6 +124,7 @@ Rtrtri.cpp Ctrtri.cpp Rlauum.cpp Clauum.cpp Rpotri.cpp Cpotri.cpp Rgetri.cpp Cge
 ../../../../mplapack/optimized/common/Rlaswp.cpp \
 ../../../../mplapack/optimized/common/Claswp.cpp \
 Rsteqr.cpp Rsteqr_gpu_cuda.cu \
+../../../../mplapack/optimized/sytrd/host.cpp Rsytrd_gpu_cuda.cu \
 ../../../../mplapack/optimized/common/Rgebrd.cpp \
 ../../../../mplapack/optimized/common/Cgebrd.cpp \
 Csteqr.cpp \
@@ -173,8 +175,19 @@ Rsyrk_TL_p.cu \
 Rsyrk_TU_0.cu \
 Rsyrk_TU_p.cu
 
+# Require non-contracting host arithmetic even if the optional probe failed.
+../../../../mplapack/optimized/sytrd/libmplapack_dd_opt_cuda_la-host.lo: CXXFLAGS += -ffp-contract=off
+libmplapack_dd_opt_cuda_la_CPPFLAGS += -DMPLAPACK_DD_SYTRD_BACKEND=1
+
 check_PROGRAMS = solver_gpu_host_test_dd
-TESTS = $(check_PROGRAMS)
+TESTS = $(check_PROGRAMS) sytrd-quiet.sh
+EXTRA_DIST += sytrd-quiet.sh
+check_PROGRAMS += sytrd_gpu_device_test_dd
+sytrd_gpu_device_test_dd_SOURCES = ../../../../mplapack/optimized/sytrd/Rsytrd_gpu_device_test.cpp
+sytrd_gpu_device_test_dd_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) $(CUDA_CFLAGS)
+sytrd_gpu_device_test_dd_CXXFLAGS = $(DD_CXXFLAGS)
+sytrd_gpu_device_test_dd_LDADD = libmplapack_dd_opt_cuda.la $(CUDA_LIBS) -lcudart $(QD_LIBADD) $(OPENMP_LIBS)
+sytrd_gpu_device_test_dd_LDFLAGS = $(CUDA_LDFLAGS) $(QD_RPATH_LDFLAGS)
 solver_gpu_host_test_dd_SOURCES = ../../../../mplapack/optimized/common/test/Rsolver_gpu_test.cpp
 solver_gpu_host_test_dd_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) -DMPLAPACK_GEMM_CUDA_HOST_EMULATION
 solver_gpu_host_test_dd_CXXFLAGS = $(DD_CXXFLAGS)
