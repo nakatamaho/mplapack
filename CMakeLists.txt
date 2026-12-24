@@ -409,14 +409,6 @@ if(MPLAPACK_ENABLE_CUDA)
   mplapack_configure_dd_arithmetic(mplapack_dd_opt_cuda)
   # The double-double device arithmetic must not be contracted into FMAs.
   target_compile_options(mplapack_dd_opt_cuda PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:-fmad=false>")
-  # Rsytrd_gpu_cuda.cu is in the dd CUDA glob. Keep host bindings dd-only.
-  set_property(SOURCE "mpblas/optimized/dd/cuda/Rsytrd_gpu_cuda.cu" APPEND PROPERTY
-    COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-ffp-contract=off>")
-  target_sources(mplapack_dd_opt_cuda PRIVATE mplapack/optimized/sytrd/host.cpp)
-  if(NOT MPLAPACK_HAS_FP_CONTRACT_OFF)
-    message(FATAL_ERROR "dd CUDA SYTRD requires host -ffp-contract=off")
-  endif()
-  target_compile_definitions(mplapack_dd_opt_cuda PRIVATE MPLAPACK_DD_SYTRD_BACKEND=1)
   set_target_properties(mplapack_dd_opt_cuda PROPERTIES
     CUDA_ARCHITECTURES "${MPLAPACK_CUDA_ARCHITECTURES}"
     CUDA_STANDARD 17
@@ -453,6 +445,23 @@ foreach(_b qd td)
     CUDA_STANDARD_REQUIRED ON)
   mplapack_add_unique_symbol_post_build(mplapack_${_b}_opt_cuda)
   list(APPEND MPLAPACK_INSTALL_TARGETS mplapack_${_b}_opt_cuda)
+endforeach()
+
+foreach(_b dd td qd)
+  set(_target mplapack_${_b}_opt_cuda)
+  if(TARGET ${_target})
+    if(NOT MPLAPACK_HAS_FP_CONTRACT_OFF)
+      message(FATAL_ERROR "CUDA SYTRD requires host -ffp-contract=off")
+    endif()
+    set(_trd "mpblas/optimized/${_b}/cuda/Rsytrd_gpu_cuda.cu")
+    set_property(SOURCE "${_trd}" APPEND PROPERTY
+      COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-ffp-contract=off>")
+    if(NOT _b STREQUAL "dd") # already in the dd CUDA glob
+      target_sources(${_target} PRIVATE "${_trd}")
+    endif()
+    target_sources(${_target} PRIVATE mplapack/optimized/sytrd/host.cpp)
+    target_compile_definitions(${_target} PRIVATE MPLAPACK_SYTRD_BACKEND=1)
+  endif()
 endforeach()
 
 if(_mplapack_mpc_cuda_bundled)
@@ -875,6 +884,23 @@ if(MPLAPACK_BUILD_TESTS)
         mplapack_configure_dd_arithmetic(${_exe})
         add_test(NAME ${_test} COMMAND ${_exe})
         set_tests_properties(${_test} PROPERTIES TIMEOUT 1800 SKIP_RETURN_CODE 77 ENVIRONMENT "OMP_NUM_THREADS=1;MPLAPACK_${_B}_CUDA_NGPUS=1")
+      endforeach()
+      foreach(_driver Rsytrd Chetrd)
+        if(b STREQUAL "dd" AND _driver STREQUAL "Rsytrd")
+          continue() # registered above
+        endif()
+        set(_test ${b}_cuda_${_driver}_device)
+        set(_exe ${_test}_test)
+        add_executable(${_exe} mplapack/optimized/sytrd/Rsytrd_gpu_device_test.cpp)
+        if(_driver STREQUAL "Chetrd")
+          target_compile_definitions(${_exe} PRIVATE MPLAPACK_SYTRD_COMPLEX)
+        endif()
+        target_link_libraries(${_exe} PRIVATE mplapack_${b}_opt_cuda CUDA::cudart)
+        mplapack_configure_dd_arithmetic(${_exe})
+        add_test(NAME ${_test} COMMAND ${_exe})
+        add_test(NAME ${_test}_quiet COMMAND ${_exe} --quiet)
+        set_tests_properties(${_test} ${_test}_quiet PROPERTIES TIMEOUT 1800 SKIP_RETURN_CODE 77
+          ENVIRONMENT "OMP_NUM_THREADS=1;MPLAPACK_${_B}_CUDA_NGPUS=1")
       endforeach()
       set(_exe ${b}_cuda_Rpotrf_device_test)
       add_executable(${_exe} mplapack/optimized/common/test/Rpotrf_gpu_device_test.cu)

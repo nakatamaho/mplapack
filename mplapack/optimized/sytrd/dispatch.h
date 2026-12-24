@@ -1,2 +1,5 @@
 #pragma once
-bool mplapack_dd_sytrd_resident(bool upper, INTEGER n, REAL *a, INTEGER lda, REAL *d, REAL *e, REAL *tau);
+#include "device.h"
+namespace TRD_NS {
+template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *d, REAL *e, V *tau);
+}

@@ -35,6 +35,9 @@
 
 #include <mpblas.h>
 #include <mplapack.h>
+#ifdef MPLAPACK_SYTRD_BACKEND
+#include "../optimized/sytrd/dispatch.h"
+#endif
 
 void Chetrd(const char *uplo, INTEGER const n, COMPLEX *a, INTEGER const lda, REAL *d, REAL *e, COMPLEX *tau, COMPLEX *work, INTEGER const lwork, INTEGER &info) {
     //
@@ -119,6 +122,13 @@ void Chetrd(const char *uplo, INTEGER const n, COMPLEX *a, INTEGER const lda, RE
     const REAL one = 1.0;
     INTEGER j = 0;
     INTEGER iinfo = 0;
+#ifdef MPLAPACK_SYTRD_BACKEND
+    if (nb == 32 && nx == 32 && n > nx && lwork >= lwkopt && lwkopt == n * nb &&
+        TRD_NS::resident(upper, n, a, lda, d, e, tau)) {
+        work[0] = lwkopt;
+        return;
+    }
+#endif
     if (upper) {
         //
         // Reduce the upper triangle of A.

@@ -34,6 +34,39 @@ See the dd LU notes for reference ordering, pivot semantics, two-stream
 scheduling and transactional A/ipiv/info publication. The dispatchers use
 the optimized CPU LU when an entry returns false.
 
+# Resident symmetric/Hermitian tridiagonalization (qd, experimental)
+
+`MPLAPACK_QD_SYTRD_CUDA=1` opts `Rsytrd` and `Chetrd`
+(including calls from `Rsyev` and `Cheev`)
+into a one-device path for either triangle. Default off. Uses the current
+CUDA device; `MPLAPACK_QD_CUDA_NGPUS` and `MPLAPACK_QD_LAPACK_CUDA` must
+be unset or `1`. This switch is independent of GEMM and BLAS offload.
+`MPLAPACK_QD_SYTRD_CUDA_MIN` is the minimum n (nonnegative, default 129).
+Only full-workspace NB=NX=32 plans with 32 < n <= 32768 qualify.
+Validation, queries, INFO and WORK(1) follow the original driver. Other
+workspace contents are scratch, not outputs.
+
+Use libQD3 BF add/multiply with `QD_FMS` (fused product residual) and
+contraction disabled, finite qd data, round to nearest, no FTZ/DAZ and
+consistent worker FP modes. MPBLAS/LAPACK FAST,
+sloppy CUDA arithmetic, Winograd and Ozaki are unsupported. Successful
+resident calls read and write only the selected triangle of the caller's
+matrix. On fallback, the nondefault CPU block engine (`MPLAPACK_BLAS_BLOCK=2`)
+may read the opposite triangle when staging diagonal tiles. Private
+host and device storage each require approximately 32 n² real or 64 n² complex bytes plus linear
+scratch. LATRD uses CPU helpers except for ordered one-output-per-thread
+SYMV/HEMV. The remaining triangle is updated on device by ordered
+SYR2K/HER2K. SYTD2/HETD2
+runs on host. Rejection or failure before commit leaves the original driver
+to run once under its usual BLAS policy.
+
+`MPLAPACK_QD_SYTRD_CUDA_VERBOSE=1` logs a decline reason for attempted
+calls or a `Rsytrd_qd_resident` or `Chetrd_qd_resident` commit with panel count and wall seconds:
+`panel` excludes SYMV/HEMV calls; `exchange` includes the vector copies;
+`symv`, `syr2k`, `upload`, `download` and `tail` are separate. Profiling
+adds synchronization. Leave verbose off for end-to-end measurements.
+Both CTest and make check run the device test with and without profiling.
+
 # STEQR eigenvector rotations (qd)
 
 `Rsteqr_qd_cuda` and `Csteqr_qd_cuda` keep Z on the calling thread's current CUDA device while
