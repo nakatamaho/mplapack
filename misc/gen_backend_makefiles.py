@@ -101,6 +101,10 @@ def values(name, traits, conf):
         v["opt_cppflags"] = ("-I. -I$(top_srcdir)/include -I$(QD_INCLUDEDIR) $(OPENMP_CXXFLAGS) "
                              "-DMPLAPACK_BUILD_WITH_%%B%%")
         v["opt_libadd"] = ("$(QD_LIBADD) " if qd else "") + "$(OPENMP_LIBS)"
+    # __float128 math functions come from libquadmath on some platforms.
+    v["opt_quadmath"] = ["if BINARY128_USE_QUADMATH",
+                         "libmplapack_%%b%%_opt_la_LIBADD += $(QUADMATH_LDFLAGS) -lquadmath",
+                         "endif"] if name == "binary128" else []
     if nofma:
         v["opt_cxxflags"] = ["libmplapack_%%b%%_opt_la_CXXFLAGS = $(DD_CXXFLAGS)"]
     elif c.get("opt_nofma", "no") == "yes":
