@@ -15,3 +15,7 @@ from active order 14 when blocking is possible.
 The changed operation order can affect eigenvalues and vectors returned by
 calling drivers, especially for sensitive nonnormal problems. Results need
 not be bitwise identical to earlier releases.
+
+`Rhgeqz` and `Chgeqz` now cap QZ iterations per active eigenvalue rather
+than per call. The previous 1,000-pass limit could report nonconvergence
+even for a diagonal pencil of order 1,001.

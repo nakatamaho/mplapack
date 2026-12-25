@@ -35,6 +35,7 @@ backend_rpath_ldflags = $(QD_RPATH_LDFLAGS)
 backend_testdir = $(prefix)/lib/$(target)/mplapack/test/compare/qd
 mplibs = -L$(MPC_LIBDIR) -L$(MPFR_LIBDIR) -L$(QD_LIBDIR) -lmpc -lmpfr -lgmp -lqd
 
+hgeqz_test = Hgeqz.test_qd
 compare_tests = \
     Cgelq2.test_qd \
     Cgeqr2.test_qd \
@@ -86,6 +87,7 @@ compare_tests = \
     Cungtr.test_qd \
     Cunmqr.test_qd \
     Mlsamen.test_qd \
+    $(hgeqz_test) \
     Mutils.test_qd \
     RCsum1.test_qd \
     Rgecon.test_qd \
@@ -245,6 +247,8 @@ Cunmqr_test_qd_SOURCES = ../common/Cunmqr.test.cpp $(test_srcdepends)
 Cunmqr_test_qd_CXXFLAGS = $(test_cxxflags)
 Mlsamen_test_qd_SOURCES = ../common/Mlsamen.test.cpp $(test_srcdepends)
 Mlsamen_test_qd_CXXFLAGS = $(test_cxxflags)
+Hgeqz_test_qd_SOURCES = ../common/Hgeqz.test.cpp $(test_srcdepends)
+Hgeqz_test_qd_CXXFLAGS = $(test_cxxflags)
 Mutils_test_qd_SOURCES = ../common/Mutils.test.cpp $(test_srcdepends) ../common/ilaenv.cpp
 Mutils_test_qd_CXXFLAGS = $(test_cxxflags)
 RCsum1_test_qd_SOURCES = ../common/RCsum1.test.cpp $(test_srcdepends)

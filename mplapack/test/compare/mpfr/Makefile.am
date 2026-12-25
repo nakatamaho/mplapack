@@ -37,6 +37,7 @@ backend_link_libs =
 backend_testdir = $(prefix)/lib/$(target)/mplapack/test/compare/mpfr
 mplibs = -L$(MPC_LIBDIR) -L$(MPFR_LIBDIR) -L$(GMP_LIBDIR) -lmpc -lmpfr -lgmp
 
+hgeqz_test = Hgeqz.test_mpfr
 compare_tests = \
     Cgelq2.test_mpfr \
     Cgeqr2.test_mpfr \
@@ -88,6 +89,7 @@ compare_tests = \
     Cungtr.test_mpfr \
     Cunmqr.test_mpfr \
     Mlsamen.test_mpfr \
+    $(hgeqz_test) \
     Mutils.test_mpfr \
     RCsum1.test_mpfr \
     Rgecon.test_mpfr \
@@ -247,6 +249,8 @@ Cunmqr_test_mpfr_SOURCES = ../common/Cunmqr.test.cpp $(test_srcdepends)
 Cunmqr_test_mpfr_CXXFLAGS = $(test_cxxflags)
 Mlsamen_test_mpfr_SOURCES = ../common/Mlsamen.test.cpp $(test_srcdepends)
 Mlsamen_test_mpfr_CXXFLAGS = $(test_cxxflags)
+Hgeqz_test_mpfr_SOURCES = ../common/Hgeqz.test.cpp $(test_srcdepends)
+Hgeqz_test_mpfr_CXXFLAGS = $(test_cxxflags)
 Mutils_test_mpfr_SOURCES = ../common/Mutils.test.cpp $(test_srcdepends) ../common/ilaenv.cpp
 Mutils_test_mpfr_CXXFLAGS = $(test_cxxflags)
 RCsum1_test_mpfr_SOURCES = ../common/RCsum1.test.cpp $(test_srcdepends)

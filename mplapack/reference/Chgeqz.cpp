@@ -33,6 +33,7 @@
 //   Univ. of Colorado Denver
 //   NAG Ltd.
 
+#include <limits>
 #include <mpblas.h>
 #include <mplapack.h>
 #include <mplapack_arithmetic_params.h>
@@ -196,7 +197,7 @@ void Chgeqz(const char *job, const char *compq, const char *compz, INTEGER const
     //
     // Machine Constants
     //
-    in = ihi + 1 - ilo;
+    in = ihi - ilo + 1;
     safmin = Rlamch("S");
     eps = Rlamch("E");
     ulp = eps * Rlamch("B");
@@ -262,15 +263,16 @@ void Chgeqz(const char *job, const char *compq, const char *compz, INTEGER const
     }
     iiter = 0;
     eshift = czero;
-    // maxit is tuned for double precision. For high-precision backends,
-    // scale the QZ sweep limit with log(1/eps).
-    maxit = maxit_base * in;
-    scale_ratio = log(eps) / log(eps_ref);
-    if (scale_ratio >= one) {
-        maxit = iceil(castREAL(maxit_base * in) * scale_ratio);
-    }
-    if (maxit > maxit_cap) {
-        maxit = maxit_cap;
+    // The loop counts deflations too. Cap passes per active eigenvalue,
+    // scaling the double-precision budget with log(1/eps).
+    // Empty blocks skip this code. Leave room for the final jiter++
+    // and bound both the integer product and the conversion in iceil.
+    {
+        const INTEGER limit = std::numeric_limits<INTEGER>::max() / 2 + 1;
+        const INTEGER cap = in > limit / maxit_cap ? limit : maxit_cap * in;
+        scale_ratio = log(eps) / log(eps_ref);
+        const REAL budget = castREAL(maxit_base) * castREAL(in) * max(one, scale_ratio);
+        maxit = budget < castREAL(cap) ? iceil(budget) : cap;
     }
     //
     for (jiter = 1; jiter <= maxit; jiter = jiter + 1) {

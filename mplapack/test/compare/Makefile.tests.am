@@ -5,6 +5,8 @@ CLEANFILES = run_Rlaruv_test.sh run_Rlamch_test.sh Rlaruv.txt Rlamch.txt
 TEST_EXTENSIONS = .sh
 SH_LOG_COMPILER = $(SHELL)
 
+TESTS += $(hgeqz_test)
+
 AM_TESTS_ENVIRONMENT = \
     LOG_COMPILER='$(LOG_COMPILER)'; export LOG_COMPILER; \
     EXEEXT='$(EXEEXT)'; export EXEEXT; \
