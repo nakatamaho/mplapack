@@ -116,6 +116,7 @@ $(MPLAPACK_%%B%%_OPTIMIZED_SOURCES)
 
 libmplapack_%%b%%_opt_la_LDFLAGS = $(AM_LDFLAGS) -version-info $(MPLAPACK_LT_VERSION_INFO) -Wl,-rpath,$(libdir)
 libmplapack_%%b%%_opt_la_LIBADD = %%opt_libadd%%
+%%block opt_quadmath%%
 if IS_MACOS
 libmplapack_%%b%%_opt_la_LDFLAGS += -Wl,-flat_namespace,-undefined,dynamic_lookup
 endif
