@@ -1,0 +1,223 @@
+// The direct entry must succeed even when quiet. Public BDSQR with the
+// switch off supplies the oracle; compare all storage, including gaps.
+#include <mpblas.h>
+#include <mplapack.h>
+#include <mpblas_mpfr_cuda.h>
+#include <cuda_runtime_api.h>
+#include <cfenv>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <type_traits>
+#include <vector>
+#ifdef BDSQR_INSTRUMENTED
+#include "bdsqr_proxy.h"
+#endif
+
+namespace {
+constexpr auto gate = "MPLAPACK_MPFR_BDSQR_CUDA";
+int errors;
+bool same(mpfr_srcptr a, mpfr_srcptr b) {
+    return mpfr_get_prec(a)==mpfr_get_prec(b) && mpfr_signbit(a)==mpfr_signbit(b) &&
+           (mpfr_equal_p(a,b) || (mpfr_nan_p(a) && mpfr_nan_p(b)));
+}
+bool same(const REAL &a, const REAL &b) { return same(a.get_mpfr_t(),b.get_mpfr_t()); }
+bool same(const COMPLEX &a, const COMPLEX &b) {
+    return same(mpc_realref(a.mpc_data()),mpc_realref(b.mpc_data())) &&
+           same(mpc_imagref(a.mpc_data()),mpc_imagref(b.mpc_data()));
+}
+mpfr_ptr part(REAL &x) { return x.get_mpfr_t(); }
+mpfr_ptr part(COMPLEX &x) { return mpc_realref(x.mpc_data()); }
+void fill(mpfr_ptr x, long i) {
+    if (i%4 < 2) mpfr_set_zero(x, i%2 ? -1 : 1);
+    else {
+        mpfr_set_si(x,i%23-11,MPFR_RNDN);
+        mpfr_div_ui(x,x,29,MPFR_RNDN);
+    }
+}
+template<class T> struct Case {
+    static constexpr bool real = std::is_same_v<T,REAL>;
+    const char *side;
+    INTEGER n,v,r,k,lv,lu,lc,info=-73;
+    std::vector<REAL> d,e,w;
+    std::vector<T> vt,u,c;
+    Case(const char *s, INTEGER m, int mask) : side(s),n(m),v(mask&1?n+4:0),r(mask&2?n+2:0),k(mask&4?n/2+2:0),
+        lv(n+2),lu(r+4),lc(n+4),d(n),e(n-1),w(4*n),vt(lv*v),u(lu*n),c(lc*k) {
+        for (long i=0;i<n;++i) {
+            d[i]=(*s=='L' ? n-i : i+1)*(i%3 ? 1 : -1);
+            if (i<n-1) e[i]=i%2 ? -0.25 : 0.125;
+        }
+        for (auto &x:w) x=-17;
+        for (auto a:{&vt,&u,&c}) for (size_t i=0;i<a->size();++i) {
+            fill(part((*a)[i]),i);
+            if constexpr (!real) fill(mpc_imagref((*a)[i].mpc_data()),i/3+1);
+        }
+    }
+    template<class Fn> auto call(Fn f) {
+        return f(side,n,v,r,k,d.data(),e.data(),vt.data(),lv,u.data(),lu,c.data(),lc,w.data(),info);
+    }
+    void test(bool expected, const char *label, bool proxy=false) {
+        Case ref=*this;
+#ifdef BDSQR_INSTRUMENTED
+        using namespace bdsqr_test;
+        if (!proxy && expected && std::string(std::getenv("MPLAPACK_MPFR_BDSQR_CUDA_VERBOSE"))=="0") {
+            stats={};
+            Case(*this).test(true,label,true);
+        }
+#endif
+        if (expected) {
+            setenv(gate,"0",1);
+#ifdef BDSQR_INSTRUMENTED
+            if (proxy && stats.limited) ref.call([](auto &&...args){ oracle(args...); });
+            else
+#endif
+            if constexpr (real) ref.call(Rbdsqr); else ref.call(Cbdsqr);
+            setenv(gate,"1",1);
+        }
+        bool used;
+#ifdef BDSQR_INSTRUMENTED
+        if (proxy) used=call([](auto &&...args){ return direct(args...); });
+        else
+#endif
+        if constexpr (real) used=call(Rbdsqr_mpfr_cuda); else used=call(Cbdsqr_mpfr_cuda);
+        auto fail=[&](const char *field,size_t i) {
+            ++errors;
+            std::fprintf(stderr,"FAIL %cbdsqr %s %s n=%ld used=%d info=%ld %s[%zu]\n",
+                         real?'R':'C',side,label,long(n),used,long(info),field,i);
+        };
+#ifdef BDSQR_INSTRUMENTED
+        if (proxy) {
+            if (stats.limited && info<=0) fail("nonconvergence",0);
+            if (stats.fault!=none && !stats.injected) fail("fault not reached",0);
+            const size_t active = !!v + !!r + !!k;
+            if (expected && (stats.uploads!=active || stats.downloads!=active)) fail("transfers",0);
+            if (expected && (n==2 ? (stats.rotations!=active || stats.sweeps) : (!stats.sweeps || !stats.pairs))) fail("counts",0);
+            if (!expected && stats.fault==none && stats.allocations) fail("late refusal",0);
+        }
+#endif
+        if (expected!=used || info!=ref.info) fail("dispatch/info",0);
+        auto compare=[&](const auto &x,const auto &y,const char *name) {
+            for (size_t i=0;i<x.size();++i) if (!same(x[i],y[i])) { fail(name,i); break; }
+        };
+        compare(d,ref.d,"D"); compare(e,ref.e,"E"); compare(w,ref.w,"WORK");
+        compare(vt,ref.vt,"VT"); compare(u,ref.u,"U"); compare(c,ref.c,"C");
+    }
+};
+template<class T> void suite(bool small, bool gated) {
+    using A=Case<T>;
+    if (gated) { A("U",9,7).test(false,"CPU policy"); return; }
+    setenv("MPLAPACK_MPFR_BDSQR_CUDA_VERBOSE","1",1);
+    A("L",9,7).test(true,"rectangular");
+    if (small) return;
+    setenv("MPLAPACK_MPFR_BDSQR_CUDA_VERBOSE","0",1);
+    A("U",2,7).test(true,"ROT only");
+#ifdef BDSQR_INSTRUMENTED
+    using namespace bdsqr_test;
+    for (auto fault:{allocation,upload,packet,download}) {
+        stats={}; stats.fault=fault;
+        A("L",9,7).test(false,"fault",true);
+    }
+    for (auto side:{"U","L"}) {
+        stats={}; stats.limited=true;
+        A partial(side,9,7);
+        partial.e[5]=0;
+        partial.test(true,"iteration limit",true);
+    }
+    stats={};
+#endif
+    setenv("MPLAPACK_MPFR_BDSQR_CUDA_HOST_BYTES",A::real?"80000":"145000",1);
+    A("U",9,7).test(false,"aggregate budget");
+#ifdef BDSQR_INSTRUMENTED
+    A("U",9,7).test(false,"aggregate budget",true);
+#endif
+    unsetenv("MPLAPACK_MPFR_BDSQR_CUDA_HOST_BYTES");
+    for (auto s:{"U","L"}) for (int mask:{1,2,4,7}) A(s,mask==7?33:7,mask).test(true,"quiet");
+    A split("U",7,7);
+    split.e[1]=split.e[2]=split.e[3]=0;
+    split.d[2]=split.d[3]=-4;
+    split.test(true,"split/tie");
+    A("U",9,0).test(false,"values");
+    A diagonal("U",7,7);
+    for (auto &x:diagonal.e) x=0;
+    diagonal.test(false,"no vector kernels");
+    A inactive("L",9,1);
+    mpfr_set_nan(part(inactive.u[0]));
+    mpfr_set_nan(part(inactive.vt[9])); // padding
+    inactive.test(true,"inactive storage");
+    A late("U",2,7);
+    mpfr_set_ui_2exp(part(late.c[0]),1,mpfr_get_emin()-1,MPFR_RNDN);
+    late.test(false,"device intermediate underflow");
+    A mixed("U",9,7);
+    mpfr_prec_round(part(mixed.u[0]),256,MPFR_RNDN);
+    mixed.test(false,"precision");
+    if constexpr (!A::real) {
+        A imag("U",9,7);
+        mpfr_prec_round(mpc_imagref(imag.vt[0].mpc_data()),256,MPFR_RNDN);
+        imag.test(false,"imaginary precision");
+    }
+    A inf("L",9,7);
+    mpfr_set_inf(part(inf.c[1]),1);
+    inf.test(false,"nonfinite");
+    A a("U",9,7);
+    for (auto key:{gate,"MPLAPACK_MPFR_CUDA","MPLAPACK_MPFR_LAPACK_CUDA","MPLAPACK_MPFR_CUDA_NGPUS"}) {
+        setenv(key,"0",1); a.test(false,key); setenv(key,"1",1);
+    }
+    setenv("MPLAPACK_MPFR_BDSQR_CUDA_MIN","10",1); a.test(false,"threshold");
+    setenv("MPLAPACK_MPFR_BDSQR_CUDA_MIN","9",1); a.test(true,"inclusive");
+    setenv("MPLAPACK_MPFR_BDSQR_CUDA_MIN","2",1);
+    mpfrxx::set_default_mpc_rounding_mode(MPFR_RNDN,MPFR_RNDZ);
+    a.test(false,"MPC rounding");
+    mpfrxx::set_default_mpc_rounding_mode(MPFR_RNDN);
+    std::fesetround(FE_UPWARD); a.test(false,"rounding"); std::fesetround(FE_TONEAREST);
+}
+}
+int main(int argc,char **argv) {
+    const std::string mode=argc>1?argv[1]:"";
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+    if (!__builtin_cpu_supports("bmi2") || !__builtin_cpu_supports("adx")) return 77;
+#endif
+    if (gmpfrxx_mkII::detail::build_options::enable_fma) return 77;
+    int count=0;
+    if (cudaGetDeviceCount(&count)!=cudaSuccess || !count) return 77;
+    mpfrxx::set_default_precision_bits(512);
+    setenv("MPLAPACK_MPFR_CUDA_L12","0",1); // keep the oracle on CPU
+    setenv("MPLAPACK_MPFR_CPU_FREAL",mode=="disabled"?"0":"1",1);
+    if (mode=="default") unsetenv("MPLAPACK_MPFR_CPU_FREAL_MIN");
+    else setenv("MPLAPACK_MPFR_CPU_FREAL_MIN",mode=="minimum"?"730":"0",1);
+    setenv("MPLAPACK_MPFR_CPU_FREAL_L12_PREC",mode=="l12"?"256":"512",1);
+    setenv("MPLAPACK_MPFR_BDSQR_CUDA_MIN","2",1);
+    for (auto key:{gate,"MPLAPACK_MPFR_CUDA","MPLAPACK_MPFR_LAPACK_CUDA","MPLAPACK_MPFR_CUDA_NGPUS"}) setenv(key,"1",1);
+    bool gated=mode=="disabled" || mode=="minimum" || mode=="l12";
+    if (mode=="default") {
+        setenv("MPLAPACK_MPFR_BDSQR_CUDA_VERBOSE","0",1);
+        for (auto side:{"U","L"}) {
+            Case<REAL> a(side,9,7);
+            a.v=a.r=a.k=1;
+            a.e[6]=0;
+            a.test(true,"narrow");
+            Case<COMPLEX> narrow(side,9,7);
+            narrow.v=narrow.r=narrow.k=1;
+            narrow.e[6]=0;
+            narrow.test(true,"narrow");
+            Case<COMPLEX> crossing(side,33,7);
+            crossing.v=crossing.r=crossing.k=17;
+            crossing.test(true,"LASR crossover");
+            for (int signs=0; signs<16; ++signs) {
+                Case<COMPLEX> b(side,9,7);
+                b.v=b.r=b.k=1;
+                b.e[6]=0;
+                for (int j=0;j<9;++j) for (auto *z:{&b.vt[j],&b.c[j],&b.u[j*b.lu]}) {
+                    int bits=signs >> (2*(j%2));
+                    mpfr_set_zero(part(*z),bits&1?-1:1);
+                    mpfr_set_zero(mpc_imagref(z->mpc_data()),bits&2?-1:1);
+                }
+                b.test(true,"narrow signed zeros");
+            }
+        }
+    } else {
+        if (mode!="small") suite<REAL>(false,gated);
+        suite<COMPLEX>(mode=="small",gated);
+    }
+    std::printf("MPFR BDSQR %s: %d failures\n",mode.c_str(),errors);
+    return errors!=0;
+}

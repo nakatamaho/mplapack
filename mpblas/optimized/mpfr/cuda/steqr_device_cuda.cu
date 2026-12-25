@@ -28,12 +28,11 @@ __device__ __noinline__ void combine(Engine &e, F &out, const F &c, const F &y, 
 
 // Component planes, column-major. Save the companion signs before
 // overwriting either plane; all adjacent pairs of a row stay in order.
-__global__ void rotate(F *z, size_t n, size_t count, bool forward, bool complex_z,
-                       const Rotation512 *pairs, int *bad) {
+__device__ __forceinline__ void rotate_rows(F *z, size_t n, size_t count, bool forward, bool complex_z,
+                                            const Rotation512 *pairs, int *bad, size_t plane) {
     size_t i = size_t(blockIdx.x)*blockDim.x + threadIdx.x;
     if (i >= n) return;
     Engine e;
-    const size_t plane = n*n;
     for (size_t k = 0; k < count; ++k) {
         const size_t j = forward ? k : count-1-k;
         const auto &p = pairs[j];
@@ -54,15 +53,26 @@ __global__ void rotate(F *z, size_t n, size_t count, bool forward, bool complex_
     if (!e.ok) atomicExch(bad, 1);
 }
 
-struct Rows final : SteqrTransport {
-    size_t n, bytes;
+// Keep STEQR's square kernel and launch ABI separate from the rectangular
+// specialization. Both inline exactly the same ordered pair arithmetic.
+__global__ void rotate(F *z, size_t n, size_t count, bool forward, bool complex_z,
+                       const Rotation512 *pairs, int *bad) {
+    rotate_rows(z, n, count, forward, complex_z, pairs, bad, n*n);
+}
+__global__ void rotate_rect(F *z, size_t n, size_t count, bool forward, bool complex_z,
+                            const Rotation512 *pairs, int *bad, size_t plane) {
+    rotate_rows(z, n, count, forward, complex_z, pairs, bad, plane);
+}
+
+template<bool rectangular> struct Rows final : SteqrTransport {
+    size_t n, cols, bytes;
     bool complex_z;
     mpfr_stack_guard stack{8192};
     mplapack_rotations::RotationRing<Rotation512> packets;
     cudaStream_t stream = nullptr;
     F *matrix = nullptr;
     int *bad = nullptr;
-    Rows(size_t m, bool c) : n(m), bytes(n*n*sizeof(F)*(1+c)), complex_z(c) {}
+    Rows(size_t m, size_t k, bool c) : n(m), cols(k), bytes(n*cols*sizeof(F)*(1+c)), complex_z(c) {}
     ~Rows() override {
         if (stream) cudaStreamSynchronize(stream);
         if (bad) cudaFree(bad);
@@ -74,7 +84,7 @@ struct Rows final : SteqrTransport {
         check(cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking));
         check(cudaMalloc(&matrix, bytes));
         check(cudaMalloc(&bad, sizeof(int)));
-        packets.init(n);
+        packets.init(cols);
         check(cudaMemsetAsync(bad, 0, sizeof(int), stream));
         check(cudaMemcpyAsync(matrix, a, bytes, cudaMemcpyHostToDevice, stream));
         drain();
@@ -82,7 +92,10 @@ struct Rows final : SteqrTransport {
     Rotation512 *acquire() override { return packets.acquire(); }
     void apply(size_t first, size_t count, bool forward) override {
         auto *p = packets.submit(count, stream);
-        rotate<<<(n+31)/32, 32, 0, stream>>>(matrix+first*n, n, count, forward, complex_z, p, bad);
+        if constexpr (rectangular)
+            rotate_rect<<<(n+31)/32, 32, 0, stream>>>(matrix+first*n, n, count, forward, complex_z, p, bad, n*cols);
+        else
+            rotate<<<(n+31)/32, 32, 0, stream>>>(matrix+first*n, n, count, forward, complex_z, p, bad);
         check(cudaGetLastError());
     }
     void drain() override { check(cudaStreamSynchronize(stream)); }
@@ -96,6 +109,9 @@ struct Rows final : SteqrTransport {
 };
 }
 std::unique_ptr<SteqrTransport> steqr_transport(size_t n, bool complex_z) {
-    return std::make_unique<Rows>(n, complex_z);
+    return std::make_unique<Rows<false>>(n, n, complex_z);
+}
+std::unique_ptr<SteqrTransport> bdsqr_transport(size_t rows, size_t cols, bool complex_z) {
+    return std::make_unique<Rows<true>>(rows, cols, complex_z);
 }
 }

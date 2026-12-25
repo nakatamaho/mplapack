@@ -54,6 +54,8 @@
 // Restore mode avoids retaining that increase after the call.
 
 bool Rgemm_mpfr_cuda(const char *transa, const char *transb, mplapackint const m, mplapackint const n, mplapackint const k, mpfr_class const alpha, mpfr_class *a, mplapackint const lda, mpfr_class *b, mplapackint const ldb, mpfr_class const beta, mpfr_class *c, mplapackint const ldc);
+bool Rbdsqr_mpfr_cuda(const char *, mplapackint, mplapackint, mplapackint, mplapackint, mpfr_class *, mpfr_class *, mpfr_class *, mplapackint, mpfr_class *, mplapackint, mpfr_class *, mplapackint, mpfr_class *, mplapackint &);
+bool Cbdsqr_mpfr_cuda(const char *, mplapackint, mplapackint, mplapackint, mplapackint, mpfr_class *, mpfr_class *, mpc_class *, mplapackint, mpc_class *, mplapackint, mpc_class *, mplapackint, mpfr_class *, mplapackint &);
 bool Rsteqr_mpfr_cuda(const char *compz, mplapackint const n, mpfr_class *d, mpfr_class *e, mpfr_class *z, mplapackint const ldz, mpfr_class *work, mplapackint &info);
 bool Csteqr_mpfr_cuda(const char *compz, mplapackint const n, mpfr_class *d, mpfr_class *e, mpc_class *z, mplapackint const ldz, mpfr_class *work, mplapackint &info);
 bool Rpotrf_mpfr_cuda(const char *uplo, mplapackint const n, mpfr_class *a, mplapackint const lda, mplapackint &info);

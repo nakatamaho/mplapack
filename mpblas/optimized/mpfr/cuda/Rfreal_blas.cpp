@@ -41,6 +41,21 @@ bool attempt(const char *compz, mplapackint n, mpfr_class *d, mpfr_class *e, Z *
     } catch (...) { return false; }
 }
 }
+// BDSQR retains MPFR scalar arithmetic. Consult the real CPU dispatcher
+// here, not a second copy of its cached environment and ISA tests.
+__attribute__((visibility("hidden"))) bool bdsqr_plan(mplapackint n) {
+    return n >= 2 && (n >= 512 || std::getenv("MPLAPACK_MPFR_BDSQR_CUDA_MIN")) &&
+           freal_blas_env("MPLAPACK_BLAS_BLOCK", 1) == 1 &&
+           freal_blas_env("MPLAPACK_MPFR_GEMM_WINOGRAD_CUTOFF", 0) <= 0 &&
+           freal_blas_env("MPLAPACK_MPFR_CGEMM_WINOGRAD_CUTOFF", 0) <= 0 &&
+           freal_blas_env("MPLAPACK_MPFR_CUDA_WINOGRAD_CUTOFF", 0) <= 0 &&
+           !freal_blas_env("MPLAPACK_MPFR_CUDA_FORCE_RUNTIME", 0) &&
+           freal_blas_precision() == 512 && mplapack_freal_l12_prec() >= 512 &&
+           double(n)*n*n >= mplapack_freal_min_work() &&
+           !gmpfrxx_mkII::detail::build_options::enable_fma &&
+           mpfrxx::default_rounding_mode() == MPFR_RNDN && std::fegetround() == FE_TONEAREST &&
+           mpfr_get_emax() == 1073741823L && mpfr_get_emin() == -1073741823L;
+}
 bool Rsteqr_mpfr_cuda(const char *c, mplapackint n, mpfr_class *d, mpfr_class *e, mpfr_class *z,
                       mplapackint ld, mpfr_class *w, mplapackint &info) {
     return attempt(c,n,d,e,z,ld,w,info);
