@@ -1,5 +1,5 @@
 check_PROGRAMS = $(compare_tests)
-TESTS = run_Rlaruv_test.sh run_Rlamch_test.sh
+TESTS = run_Rlaruv_test.sh run_Rlamch_test.sh $(iparmq_test)
 CLEANFILES = run_Rlaruv_test.sh run_Rlamch_test.sh Rlaruv.txt Rlamch.txt
 
 TEST_EXTENSIONS = .sh

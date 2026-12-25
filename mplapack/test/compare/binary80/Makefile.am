@@ -139,7 +139,8 @@ compare_tests = \
     Rtrtri.test_binary80 \
     Rtrtrs.test_binary80 \
     iCmax1.test_binary80 \
-    iMlaenv.test_binary80
+    iMlaenv.test_binary80 \
+    $(iparmq_test)
 
 Cgelq2_test_binary80_SOURCES = ../common/Cgelq2.test.cpp $(test_srcdepends)
 Cgelq2_test_binary80_CXXFLAGS = $(test_cxxflags)
@@ -355,6 +356,9 @@ iCmax1_test_binary80_SOURCES = ../common/iCmax1.test.cpp $(test_srcdepends)
 iCmax1_test_binary80_CXXFLAGS = $(test_cxxflags)
 iMlaenv_test_binary80_SOURCES = ../common/iMlaenv.test.cpp $(test_srcdepends)
 iMlaenv_test_binary80_CXXFLAGS = $(test_cxxflags)
+iparmq_test = iMparmq.test_binary80
+iMparmq_test_binary80_SOURCES = ../common/iMparmq.test.cpp
+iMparmq_test_binary80_CXXFLAGS = $(test_cxxflags)
 
 include $(top_srcdir)/mplapack/test/compare/Makefile.backend.am
 include $(top_srcdir)/mplapack/test/compare/Makefile.tests.am

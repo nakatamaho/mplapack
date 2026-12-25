@@ -121,7 +121,8 @@ compare_tests = \
     Rtrtri.test_%%b%% \
     Rtrtrs.test_%%b%% \
     iCmax1.test_%%b%% \
-    iMlaenv.test_%%b%%
+    iMlaenv.test_%%b%% \
+    $(iparmq_test)
 
 Cgelq2_test_%%b%%_SOURCES = ../common/Cgelq2.test.cpp $(test_srcdepends)
 Cgelq2_test_%%b%%_CXXFLAGS = $(test_cxxflags)
@@ -337,6 +338,9 @@ iCmax1_test_%%b%%_SOURCES = ../common/iCmax1.test.cpp $(test_srcdepends)
 iCmax1_test_%%b%%_CXXFLAGS = $(test_cxxflags)
 iMlaenv_test_%%b%%_SOURCES = ../common/iMlaenv.test.cpp $(test_srcdepends)
 iMlaenv_test_%%b%%_CXXFLAGS = $(test_cxxflags)
+iparmq_test = iMparmq.test_%%b%%
+iMparmq_test_%%b%%_SOURCES = ../common/iMparmq.test.cpp
+iMparmq_test_%%b%%_CXXFLAGS = $(test_cxxflags)
 
 include $(top_srcdir)/mplapack/test/compare/Makefile.backend.am
 include $(top_srcdir)/mplapack/test/compare/Makefile.tests.am
