@@ -255,8 +255,20 @@ def values(name, traits, conf):
               "Rblas1_fast_test_%%b%%_CXXFLAGS = $(DD_CXXFLAGS)",
               "Rblas1_fast_test_%%b%%_LDFLAGS = -static" + (" $(QD_RPATH_LDFLAGS)" if qd else ""),
               "Rblas1_fast_test_%%b%%_LDADD = libmplapack_%%b%%_opt.la $(libmplapack_%%b%%_opt_la_LIBADD)"]
+    runners = programs.copy()
+    if name == "dd":
+        # Only the library should see the hook, not the included scalar oracle.
+        v["opt_cxxflags"].append("libmplapack_dd_opt_la_CXXFLAGS += -DMPLAPACK_USE_RCHASE")
+        programs.append("Rchase_test_dd")
+        runners.append("check-Rchase.sh")
+        tests += ["", "dist_check_SCRIPTS = check-Rchase.sh",
+                  "Rchase_test_dd_SOURCES = ../../../mplapack/optimized/common/test/Rchase_test.cpp ../../../mplapack/optimized/common/Rchase.h",
+                  "Rchase_test_dd_CPPFLAGS = $(libmplapack_dd_opt_la_CPPFLAGS)",
+                  "Rchase_test_dd_CXXFLAGS = $(DD_CXXFLAGS)",
+                  "Rchase_test_dd_LDFLAGS = -static $(QD_RPATH_LDFLAGS)",
+                  "Rchase_test_dd_LDADD = libmplapack_dd_opt.la $(libmplapack_dd_opt_la_LIBADD)"]
     tests.insert(3, "check_PROGRAMS = " + " ".join(programs))
-    tests.append("TESTS = " + " ".join(programs))
+    tests.append("TESTS = " + " ".join(runners))
     v["opt_rgemm_tests"] = tests
     v["opt_mingw_ldflags"] = " -lquadmath" if "binary128libs" in traits else ""
     accelerator = c.get("accelerator", "")

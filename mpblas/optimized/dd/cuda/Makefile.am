@@ -36,7 +36,7 @@ Rgebrd_gpu_cuda.lo Rgebrd_gpu_cuda.o Rsytrd_gpu_cuda.lo Rsytrd_gpu_cuda.o: NVCC_
 AM_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS)
 
 lib_LTLIBRARIES = libmplapack_dd_opt_cuda.la
-libmplapack_dd_opt_cuda_la_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) -DMPLAPACK_QR_BACKEND=1
+libmplapack_dd_opt_cuda_la_CPPFLAGS = $(MPLAPACK_DD_CUDA_CPPFLAGS) -DMPLAPACK_QR_BACKEND=1 -DMPLAPACK_USE_RCHASE
 libmplapack_dd_opt_cuda_la_CXXFLAGS = $(DD_CXXFLAGS)
 libmplapack_dd_opt_cuda_la_SOURCES = \
 ../../common/blas_cuda/Rcopy.cpp ../Rcopy_ref.cpp ../openmp/Rcopy_omp.cpp \
@@ -119,6 +119,7 @@ libmplapack_dd_opt_cuda_la_SOURCES = \
 ../../common/blas_cuda/iRamax.cpp ../../common/blas/iRamax_omp.cpp \
 ../../../reference/mplapackinit.cpp \
 $(MPLAPACK_ACCEL_WITHOUT_BDSQR) Rbdsqr.cpp Cbdsqr.cpp \
+../../../../mplapack/optimized/common/Rchase.h \
 ../../../../mplapack/optimized/common/Rqr.cpp Rqr_gpu_cuda.cu \
 Rtrtri.cpp Ctrtri.cpp Rlauum.cpp Clauum.cpp Rpotri.cpp Cpotri.cpp Rgetri.cpp Cgetri.cpp Rinverse_gpu_cuda.cu \
 ../../../../mplapack/optimized/common/Rlaswp.cpp \
