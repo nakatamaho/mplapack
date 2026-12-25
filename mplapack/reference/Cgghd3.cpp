@@ -111,29 +111,17 @@ void Cgghd3(const char *compq, const char *compz, INTEGER const n, INTEGER const
     // Determine the blocksize.
     //
     INTEGER nbmin = iMlaenv(2, "Cgghd3", " ", n, ilo, ihi, -1);
-    INTEGER nx = 0;
-    if (nb > 1 && nb < nh) {
+    if (nb > 1 && nb < nh && lwork < lwkopt) {
         //
-        // Determine when to use unblocked instead of blocked code.
+        // Not enough workspace to use optimal NB:  determine the
+        // minimum value of NB, and reduce NB or force use of
+        // unblocked code.
         //
-        nx = max(nb, iMlaenv(3, "Cgghd3", " ", n, ilo, ihi, -1));
-        if (nx < nh) {
-            //
-            // Determine if workspace is large enough for blocked code.
-            //
-            if (lwork < lwkopt) {
-                //
-                // Not enough workspace to use optimal NB:  determine the
-                // minimum value of NB, and reduce NB or force use of
-                // unblocked code.
-                //
-                nbmin = max((INTEGER)2, iMlaenv(2, "Cgghd3", " ", n, ilo, ihi, -1));
-                if (lwork >= 6 * n * nbmin) {
-                    nb = lwork / (6 * n);
-                } else {
-                    nb = 1;
-                }
-            }
+        nbmin = max((INTEGER)2, nbmin);
+        if (lwork >= 6 * n * nbmin) {
+            nb = lwork / (6 * n);
+        } else {
+            nb = 1;
         }
     }
     //
@@ -564,7 +552,7 @@ void Cgghd3(const char *compq, const char *compz, INTEGER const n, INTEGER const
             //
             if (wantz) {
                 j = ihi - nblst + 1;
-                if (initq) {
+                if (initz) {
                     topq = max((INTEGER)2, j - jcol + 1);
                     nh = ihi - topq + 1;
                 } else {
@@ -576,7 +564,7 @@ void Cgghd3(const char *compq, const char *compz, INTEGER const n, INTEGER const
                 ppwo = nblst * nblst + 1;
                 j0 = j - nnb;
                 for (j = j0; j >= jcol + 1; j = j - nnb) {
-                    if (initq) {
+                    if (initz) {
                         topq = max((INTEGER)2, j - jcol + 1);
                         nh = ihi - topq + 1;
                     }

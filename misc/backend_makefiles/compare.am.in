@@ -14,6 +14,7 @@ backend_link_libs =
 backend_testdir = $(prefix)/lib/$(target)/mplapack/test/compare/%%b%%
 mplibs = %%compare_mplibs%%
 
+hgeqz_test = Hgeqz.test_%%b%%
 compare_tests = \
     Cgelq2.test_%%b%% \
     Cgeqr2.test_%%b%% \
@@ -65,6 +66,7 @@ compare_tests = \
     Cungtr.test_%%b%% \
     Cunmqr.test_%%b%% \
     Mlsamen.test_%%b%% \
+    $(hgeqz_test) \
     Mutils.test_%%b%% \
     RCsum1.test_%%b%% \
     Rgecon.test_%%b%% \
@@ -121,7 +123,8 @@ compare_tests = \
     Rtrtri.test_%%b%% \
     Rtrtrs.test_%%b%% \
     iCmax1.test_%%b%% \
-    iMlaenv.test_%%b%%
+    iMlaenv.test_%%b%% \
+    $(iparmq_test)
 
 Cgelq2_test_%%b%%_SOURCES = ../common/Cgelq2.test.cpp $(test_srcdepends)
 Cgelq2_test_%%b%%_CXXFLAGS = $(test_cxxflags)
@@ -223,6 +226,8 @@ Cunmqr_test_%%b%%_SOURCES = ../common/Cunmqr.test.cpp $(test_srcdepends)
 Cunmqr_test_%%b%%_CXXFLAGS = $(test_cxxflags)
 Mlsamen_test_%%b%%_SOURCES = ../common/Mlsamen.test.cpp $(test_srcdepends)
 Mlsamen_test_%%b%%_CXXFLAGS = $(test_cxxflags)
+Hgeqz_test_%%b%%_SOURCES = ../common/Hgeqz.test.cpp $(test_srcdepends)
+Hgeqz_test_%%b%%_CXXFLAGS = $(test_cxxflags)
 Mutils_test_%%b%%_SOURCES = ../common/Mutils.test.cpp $(test_srcdepends) ../common/ilaenv.cpp
 Mutils_test_%%b%%_CXXFLAGS = $(test_cxxflags)
 RCsum1_test_%%b%%_SOURCES = ../common/RCsum1.test.cpp $(test_srcdepends)
@@ -337,6 +342,9 @@ iCmax1_test_%%b%%_SOURCES = ../common/iCmax1.test.cpp $(test_srcdepends)
 iCmax1_test_%%b%%_CXXFLAGS = $(test_cxxflags)
 iMlaenv_test_%%b%%_SOURCES = ../common/iMlaenv.test.cpp $(test_srcdepends)
 iMlaenv_test_%%b%%_CXXFLAGS = $(test_cxxflags)
+iparmq_test = iMparmq.test_%%b%%
+iMparmq_test_%%b%%_SOURCES = ../common/iMparmq.test.cpp
+iMparmq_test_%%b%%_CXXFLAGS = $(test_cxxflags)
 
 include $(top_srcdir)/mplapack/test/compare/Makefile.backend.am
 include $(top_srcdir)/mplapack/test/compare/Makefile.tests.am

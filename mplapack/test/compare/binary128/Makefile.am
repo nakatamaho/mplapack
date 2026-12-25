@@ -32,6 +32,7 @@ backend_link_libs =
 backend_testdir = $(prefix)/lib/$(target)/mplapack/test/compare/binary128
 mplibs = -L$(MPC_LIBDIR) -L$(MPFR_LIBDIR) -lmpc -lmpfr -lgmp
 
+hgeqz_test = Hgeqz.test_binary128
 compare_tests = \
     Cgelq2.test_binary128 \
     Cgeqr2.test_binary128 \
@@ -83,6 +84,7 @@ compare_tests = \
     Cungtr.test_binary128 \
     Cunmqr.test_binary128 \
     Mlsamen.test_binary128 \
+    $(hgeqz_test) \
     Mutils.test_binary128 \
     RCsum1.test_binary128 \
     Rgecon.test_binary128 \
@@ -139,7 +141,8 @@ compare_tests = \
     Rtrtri.test_binary128 \
     Rtrtrs.test_binary128 \
     iCmax1.test_binary128 \
-    iMlaenv.test_binary128
+    iMlaenv.test_binary128 \
+    $(iparmq_test)
 
 Cgelq2_test_binary128_SOURCES = ../common/Cgelq2.test.cpp $(test_srcdepends)
 Cgelq2_test_binary128_CXXFLAGS = $(test_cxxflags)
@@ -241,6 +244,8 @@ Cunmqr_test_binary128_SOURCES = ../common/Cunmqr.test.cpp $(test_srcdepends)
 Cunmqr_test_binary128_CXXFLAGS = $(test_cxxflags)
 Mlsamen_test_binary128_SOURCES = ../common/Mlsamen.test.cpp $(test_srcdepends)
 Mlsamen_test_binary128_CXXFLAGS = $(test_cxxflags)
+Hgeqz_test_binary128_SOURCES = ../common/Hgeqz.test.cpp $(test_srcdepends)
+Hgeqz_test_binary128_CXXFLAGS = $(test_cxxflags)
 Mutils_test_binary128_SOURCES = ../common/Mutils.test.cpp $(test_srcdepends) ../common/ilaenv.cpp
 Mutils_test_binary128_CXXFLAGS = $(test_cxxflags)
 RCsum1_test_binary128_SOURCES = ../common/RCsum1.test.cpp $(test_srcdepends)
@@ -355,6 +360,9 @@ iCmax1_test_binary128_SOURCES = ../common/iCmax1.test.cpp $(test_srcdepends)
 iCmax1_test_binary128_CXXFLAGS = $(test_cxxflags)
 iMlaenv_test_binary128_SOURCES = ../common/iMlaenv.test.cpp $(test_srcdepends)
 iMlaenv_test_binary128_CXXFLAGS = $(test_cxxflags)
+iparmq_test = iMparmq.test_binary128
+iMparmq_test_binary128_SOURCES = ../common/iMparmq.test.cpp
+iMparmq_test_binary128_CXXFLAGS = $(test_cxxflags)
 
 include $(top_srcdir)/mplapack/test/compare/Makefile.backend.am
 include $(top_srcdir)/mplapack/test/compare/Makefile.tests.am

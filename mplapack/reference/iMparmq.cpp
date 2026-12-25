@@ -37,8 +37,6 @@
 #include <mplapack.h>
 #include <string.h>
 
-#define subnamlen 32
-
 INTEGER
 iMparmq(INTEGER const ispec, const char *name, const char * /* opts */, INTEGER const /* n */, INTEGER const ilo, INTEGER const ihi, INTEGER const /* lwork */) {
     INTEGER return_value = 0;
@@ -47,7 +45,6 @@ iMparmq(INTEGER const ispec, const char *name, const char * /* opts */, INTEGER 
     const INTEGER iacc22 = 16;
     INTEGER nh = 0;
     INTEGER ns = 0;
-    INTEGER name_len;
     const REAL two = 2.0;
     if ((ispec == ishfts) || (ispec == inwin) || (ispec == iacc22)) {
         //
@@ -81,10 +78,6 @@ iMparmq(INTEGER const ispec, const char *name, const char * /* opts */, INTEGER 
     const INTEGER inibl = 14;
     const INTEGER nibble = 14;
     const INTEGER knwswp = 500;
-    char subnam[subnamlen];
-    INTEGER ic = 0;
-    INTEGER iz = 0;
-    INTEGER i = 0;
     const INTEGER k22min = 14;
     const INTEGER kacmin = 14;
     const INTEGER icost = 17;
@@ -130,25 +123,11 @@ iMparmq(INTEGER const ispec, const char *name, const char * /* opts */, INTEGER 
         // .     by making this choice dependent also upon the
         // .     NH=IHI-ILO+1.
         //
-        // Convert NAME to upper case if the first character is lower case.
-        //
-        return_value = 0;
-        strncpy(subnam, name, subnamlen - 1);
-        ic = *subnam;
-        iz = 'Z';
-        if (iz == 90 || iz == 122) {
-            //
-            // ASCII character set
-            //
-            if (ic >= 97 && ic <= 122) {
-                *subnam = (char)(ic - 32);
-                for (i = 2; i <= 6; i++) {
-                    ic = subnam[i - 1];
-                    if (ic >= 97 && ic <= 122) {
-                        subnam[i - 1] = (char)(ic - 32);
-                    }
-                }
-            }
+        // MPLAPACK names such as Rlaqr0 already have an uppercase prefix.
+        char subnam[7] = {};
+        for (int i = 0; i < 6 && name[i] != '\0'; ++i) {
+            char c = name[i];
+            subnam[i] = (c >= 'a' && c <= 'z') ? c - 'a' + 'A' : c;
         }
         //
         if (strncmp(subnam + 1, "GGHRD", 5) == 0 || strncmp(subnam + 1, "GGHD3", 5) == 0) {

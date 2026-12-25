@@ -37,6 +37,7 @@ backend_link_libs =
 backend_testdir = $(prefix)/lib/$(target)/mplapack/test/compare/mpfr
 mplibs = -L$(MPC_LIBDIR) -L$(MPFR_LIBDIR) -L$(GMP_LIBDIR) -lmpc -lmpfr -lgmp
 
+hgeqz_test = Hgeqz.test_mpfr
 compare_tests = \
     Cgelq2.test_mpfr \
     Cgeqr2.test_mpfr \
@@ -88,6 +89,7 @@ compare_tests = \
     Cungtr.test_mpfr \
     Cunmqr.test_mpfr \
     Mlsamen.test_mpfr \
+    $(hgeqz_test) \
     Mutils.test_mpfr \
     RCsum1.test_mpfr \
     Rgecon.test_mpfr \
@@ -144,7 +146,8 @@ compare_tests = \
     Rtrtri.test_mpfr \
     Rtrtrs.test_mpfr \
     iCmax1.test_mpfr \
-    iMlaenv.test_mpfr
+    iMlaenv.test_mpfr \
+    $(iparmq_test)
 
 Cgelq2_test_mpfr_SOURCES = ../common/Cgelq2.test.cpp $(test_srcdepends)
 Cgelq2_test_mpfr_CXXFLAGS = $(test_cxxflags)
@@ -246,6 +249,8 @@ Cunmqr_test_mpfr_SOURCES = ../common/Cunmqr.test.cpp $(test_srcdepends)
 Cunmqr_test_mpfr_CXXFLAGS = $(test_cxxflags)
 Mlsamen_test_mpfr_SOURCES = ../common/Mlsamen.test.cpp $(test_srcdepends)
 Mlsamen_test_mpfr_CXXFLAGS = $(test_cxxflags)
+Hgeqz_test_mpfr_SOURCES = ../common/Hgeqz.test.cpp $(test_srcdepends)
+Hgeqz_test_mpfr_CXXFLAGS = $(test_cxxflags)
 Mutils_test_mpfr_SOURCES = ../common/Mutils.test.cpp $(test_srcdepends) ../common/ilaenv.cpp
 Mutils_test_mpfr_CXXFLAGS = $(test_cxxflags)
 RCsum1_test_mpfr_SOURCES = ../common/RCsum1.test.cpp $(test_srcdepends)
@@ -360,6 +365,9 @@ iCmax1_test_mpfr_SOURCES = ../common/iCmax1.test.cpp $(test_srcdepends)
 iCmax1_test_mpfr_CXXFLAGS = $(test_cxxflags)
 iMlaenv_test_mpfr_SOURCES = ../common/iMlaenv.test.cpp $(test_srcdepends)
 iMlaenv_test_mpfr_CXXFLAGS = $(test_cxxflags)
+iparmq_test = iMparmq.test_mpfr
+iMparmq_test_mpfr_SOURCES = ../common/iMparmq.test.cpp
+iMparmq_test_mpfr_CXXFLAGS = $(test_cxxflags)
 
 include $(top_srcdir)/mplapack/test/compare/Makefile.backend.am
 include $(top_srcdir)/mplapack/test/compare/Makefile.tests.am
