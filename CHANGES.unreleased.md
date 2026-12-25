@@ -1,5 +1,9 @@
 # MPLAPACK – unreleased changes
 
+## BLAS
+
+The blocked CPU kernels for SYRK, SYR2K, HERK, HER2K, HEMM, TRMM and TRSM no longer read the unstored triangle or an implicit unit diagonal.
+
 ## Eigenvalue solvers
 
 `Rgghd3` and `Cgghd3` now update all rows of a supplied Z when `COMPQ='I'`

@@ -1302,7 +1302,7 @@ template <class Context, class T> void blk_trsm_lane(bool left, bool nounit, lon
     } else {
         std::vector<unsigned char> az((size_t)(n * n));
         for (long j = 0; j < n; j++)
-            for (long i = 0; i < n; i++)
+            for (long i = j + 1; i < n; i++) // right, lower, no transpose
                 az[(size_t)(i + j * n)] = A[i + j * lda] == T(0.0);
         const bool alpha_one = alpha == T(1.0);
         // chunks of rows, in place in B
@@ -1340,12 +1340,12 @@ template <class T> bool blk_trsm_takes(bool left, bool upper, bool trans, long m
 // transa = T on a conjugated copy of A; Ctrsm with N or T is blk_trsm.
 template <class T> struct blk_conj_copy {
     std::vector<T> v;
-    blk_conj_copy(const T *A, long lda, long na)
+    blk_conj_copy(const T *A, long lda, long na, bool upper, bool nounit)
     {
         v.reserve((size_t)(na * na));
         for (long j = 0; j < na; j++)
             for (long i = 0; i < na; i++)
-                v.push_back(T(conj(A[i + j * lda]))); // copies keep the precision
+                v.push_back((i == j ? nounit : (upper ? i < j : i > j)) ? T(conj(A[i + j * lda])) : T(0.0));
     }
 };
 
@@ -1382,7 +1382,7 @@ template <class Context, class T> bool blk_trsm(bool left, bool upper, bool tran
     if (!left) {
         r.az.resize((size_t)(n * n));
         blk_columns<Context>(n, r.par, [&](long j) {
-            for (long i = 0; i < n; i++)
+            for (long i = upper ? 0 : j + 1; i < (upper ? j : n); i++)
                 r.az[(size_t)(i + j * n)] = A[i + j * lda] == T(0.0);
         });
     }
@@ -1567,7 +1567,8 @@ template <class Context, class T> bool blk_trmm(bool left, bool upper, bool tran
     std::vector<unsigned char> az((size_t)(n * n));
     std::vector<T> co((size_t)(n * n)); // alpha*a(k,j) (N) or alpha*a(j,k) (T), as coef(k, j)
     blk_columns<Context>(n, par, [&](long j) {
-        for (long k = 0; k < n; k++) {
+        const bool before = upper != trans;
+        for (long k = before ? 0 : j + 1; k < (before ? j : n); k++) {
             const T &akj = trans ? A[j + k * lda] : A[k + j * lda];
             az[(size_t)(k + j * n)] = akj == zero;
             if (!az[(size_t)(k + j * n)])
@@ -1674,7 +1675,7 @@ template <class Context, class T, bool HERM = false> bool blk_symm(bool left, bo
         ah.reserve((size_t)(na * na));
         for (long j = 0; j < na; j++)
             for (long i = 0; i < na; i++)
-                ah.push_back(blk_conj_if<HERM>(MPLAPACK_BLK_A(i, j))); // copies keep the precision
+                ah.push_back((upper ? i < j : i > j) ? blk_conj_if<HERM>(MPLAPACK_BLK_A(i, j)) : zero);
     }
     // the element of temp2 (left): a(k,i) as stored, conjugated for HERM
     const auto a2 = [&](long k, long i) -> const T & {
@@ -1828,6 +1829,19 @@ template <class Context, class T, bool HERM = false> bool blk_symm(bool left, bo
     return true;
 }
 
+// The dense update needs a full diagonal tile. Copy-construct stored entries
+// to preserve their precision, and pad the unreferenced half without reading C.
+template <class T> std::vector<T> blk_triangle_tile(bool upper, long w, const T *C, long ldc)
+{
+    const T zero(0.0);
+    std::vector<T> D;
+    D.reserve((size_t)(w * w));
+    for (long j = 0; j < w; j++)
+        for (long i = 0; i < w; i++)
+            D.push_back((upper ? i <= j : i >= j) ? C[i + j * ldc] : zero);
+    return D;
+}
+
 // ---- Rsyrk ----
 // C := alpha*A*A' + beta*C or alpha*A'*A + beta*C on the triangle, with the
 // operations of the reference Rsyrk in their order: the triangle in tiles of
@@ -1855,11 +1869,7 @@ template <class Context, class T> bool blk_syrk(bool upper, bool trans, long n, 
     const auto diag = [&](long d) {
         const long p0 = d * NB, p1 = std::min(n, p0 + NB), w = p1 - p0;
         if (!trans) {
-            std::vector<T> D;
-            D.reserve((size_t)(w * w));
-            for (long j = p0; j < p1; j++)
-                for (long i = p0; i < p1; i++)
-                    D.push_back(MPLAPACK_BLK_C(i, j)); // copies keep the precision
+            auto D = blk_triangle_tile(upper, w, &MPLAPACK_BLK_C(p0, p0), ldc);
             blk_update<K, Context>(
                 BLK_ADD, w, w, k, D.data(), w, [&](long i, long l) -> const T & { return MPLAPACK_BLK_A(p0 + i, l); }, [&](long l, long j) -> const T & { return temp[(size_t)(l + (p0 + j) * k)]; }, [&](long l, long j) { return az[(size_t)(l + (p0 + j) * k)] != 0; }, true, false);
             for (long j = p0; j < p1; j++) {
@@ -1968,11 +1978,7 @@ template <class Context, class T> bool blk_syr2k(bool upper, bool trans, long n,
         blk_update<K, Context>(BLK_ADD2, n, n, 2 * k, C, ldc, xn(0), coef(0), skip(0), true, par, NB, off);
         blk_columns<Context>(nb, par, [&](long d) {
             const long p0 = d * NB, p1 = std::min(n, p0 + NB), w = p1 - p0;
-            std::vector<T> D;
-            D.reserve((size_t)(w * w));
-            for (long j = p0; j < p1; j++)
-                for (long i = p0; i < p1; i++)
-                    D.push_back(MPLAPACK_BLK_C(i, j)); // copies keep the precision
+            auto D = blk_triangle_tile(upper, w, &MPLAPACK_BLK_C(p0, p0), ldc);
             blk_update<K, Context>(BLK_ADD2, w, w, 2 * k, D.data(), w, xn(p0), coef(p0), skip(p0), true, false);
             for (long j = p0; j < p1; j++) {
                 const long i0 = upper ? p0 : j, i1 = upper ? j + 1 : p1;
@@ -2069,11 +2075,7 @@ template <class Context, class T, class R> bool blk_her2k(bool upper, bool trans
         blk_update<K, Context>(BLK_ADD2, n, n, 2 * k, C, ldc, xn(0), coef(0), skip(0), true, par, NB, off);
         blk_columns<Context>(nb, par, [&](long d) {
             const long p0 = d * NB, p1 = std::min(n, p0 + NB), w = p1 - p0;
-            std::vector<T> D;
-            D.reserve((size_t)(w * w));
-            for (long j = p0; j < p1; j++)
-                for (long i = p0; i < p1; i++)
-                    D.push_back(MPLAPACK_BLK_C(i, j)); // copies keep the precision
+            auto D = blk_triangle_tile(upper, w, &MPLAPACK_BLK_C(p0, p0), ldc);
             blk_update<K, Context>(BLK_ADD2, w, w, 2 * k, D.data(), w, xn(p0), coef(p0), skip(p0), true, false);
             for (long j = p0; j < p1; j++) {
                 const long i0 = upper ? p0 : j + 1, i1 = upper ? j : p1; // off the diagonal
@@ -2160,11 +2162,7 @@ template <class Context, class T, class R> bool blk_herk(bool upper, bool trans,
     const auto diag = [&](long d) {
         const long p0 = d * NB, p1 = std::min(n, p0 + NB), w = p1 - p0;
         if (!trans) {
-            std::vector<T> D;
-            D.reserve((size_t)(w * w));
-            for (long j = p0; j < p1; j++)
-                for (long i = p0; i < p1; i++)
-                    D.push_back(MPLAPACK_BLK_C(i, j)); // copies keep the precision
+            auto D = blk_triangle_tile(upper, w, &MPLAPACK_BLK_C(p0, p0), ldc);
             blk_update<K, Context>(
                 BLK_ADD, w, w, k, D.data(), w, [&](long i, long l) -> const T & { return MPLAPACK_BLK_A(p0 + i, l); }, [&](long l, long j) -> const T & { return temp[(size_t)(l + (p0 + j) * k)]; }, [&](long l, long j) { return az[(size_t)(l + (p0 + j) * k)] != 0; }, true, false);
             for (long j = p0; j < p1; j++) {

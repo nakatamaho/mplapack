@@ -65,7 +65,7 @@ bool Ctrmm_omp(const char *side, const char *uplo, const char *transa, const cha
     if (!(alpha == COMPLEX(0.0, 0.0)) && blk_trmm_takes<COMPLEX>(m, n, left, !ls(transa, "N"))) {
         const bool upper = ls(uplo, "U"), notr = ls(transa, "N"), nounit = ls(diag, "N");
         if (ls(transa, "C")) {
-            const blk_conj_copy<COMPLEX> ac(a, lda, left ? m : n);
+            const blk_conj_copy<COMPLEX> ac(a, lda, left ? m : n, upper, nounit);
             return blk_trmm<blas_thread_context>(left, upper, true, nounit, m, n, alpha, ac.v.data(), left ? m : n, b, ldb);
         }
         return blk_trmm<blas_thread_context>(left, upper, !notr, nounit, m, n, alpha, a, lda, b, ldb);

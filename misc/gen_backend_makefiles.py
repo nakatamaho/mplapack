@@ -146,6 +146,12 @@ def values(name, traits, conf):
              "Rgemm_winograd_omp_test_%%b%%_CPPFLAGS = $(libmplapack_%%b%%_opt_la_CPPFLAGS)",
              "Rgemm_winograd_omp_test_%%b%%_LDFLAGS = -static" + (" $(QD_RPATH_LDFLAGS)" if qd else ""),
              "Rgemm_winograd_omp_test_%%b%%_LDADD = libmplapack_%%b%%_opt.la $(libmplapack_%%b%%_opt_la_LIBADD)"]
+    if name == "double":
+        programs.append("Rblas_triangle_test_double")
+        tests += ["Rblas_triangle_test_double_SOURCES = ../common/test/Rblas_triangle_test.cpp",
+                  "Rblas_triangle_test_double_CPPFLAGS = $(libmplapack_double_opt_la_CPPFLAGS)",
+                  "Rblas_triangle_test_double_LDFLAGS = -static",
+                  "Rblas_triangle_test_double_LDADD = libmplapack_double_opt.la $(libmplapack_double_opt_la_LIBADD)"]
     if freal:
         programs += ["Rgemm_freal_test", "Rfreal_blas_test"]
         tests += ["# The fixed-precision Rgemm kernels (openmp/Rgemm_freal_*.cpp) against",
