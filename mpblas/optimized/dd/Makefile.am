@@ -16,6 +16,7 @@ lib_LTLIBRARIES = libmplapack_dd_opt.la
 
 libmplapack_dd_opt_la_CPPFLAGS = -I. -I$(top_srcdir)/include -I$(QD_INCLUDEDIR) $(OPENMP_CXXFLAGS) -DMPLAPACK_BUILD_WITH_DD
 libmplapack_dd_opt_la_CXXFLAGS = $(DD_CXXFLAGS)
+libmplapack_dd_opt_la_CXXFLAGS += -DMPLAPACK_USE_RCHASE
 libmplapack_dd_opt_la_SOURCES = \
 Rcopy.cpp Rcopy_ref.cpp openmp/Rcopy_omp.cpp \
 Rdot.cpp  Rdot_ref.cpp  openmp/Rdot_omp.cpp \
@@ -129,7 +130,7 @@ endif
 
 # Parallel Level 1/2/3 BLAS (../common/blas), real and complex:
 # bit-identical to the reference routines.
-check_PROGRAMS = Rblas1_fast_test_dd Rblas_omp_test_dd Cblas_omp_test_dd Rlapack_omp_test_dd Rgemm_winograd_omp_test_dd Rqd_ops_test Rgemm_opt_test Rgemm_gpu_host_test Rblas_gpu_host_test_dd Rtrisolve_gpu_host_test_dd Rtrisolve_wave_order_host_test_dd Rblas1_gpu_host_test_dd Cblas_gpu_host_test_dd Rlapack_gpu_host_test_dd Rpotrf_gpu_host_test_dd Rgetrf_gpu_host_test_dd
+check_PROGRAMS = Rblas1_fast_test_dd Rblas_omp_test_dd Cblas_omp_test_dd Rlapack_omp_test_dd Rgemm_winograd_omp_test_dd Rqd_ops_test Rgemm_opt_test Rgemm_gpu_host_test Rblas_gpu_host_test_dd Rtrisolve_gpu_host_test_dd Rtrisolve_wave_order_host_test_dd Rblas1_gpu_host_test_dd Cblas_gpu_host_test_dd Rlapack_gpu_host_test_dd Rpotrf_gpu_host_test_dd Rgetrf_gpu_host_test_dd Rchase_test_dd
 Rblas_omp_test_dd_SOURCES = ../common/test/Rblas_omp_test.cpp
 Rblas_omp_test_dd_CPPFLAGS = $(libmplapack_dd_opt_la_CPPFLAGS)
 Rblas_omp_test_dd_LDFLAGS = -static $(QD_RPATH_LDFLAGS)
@@ -218,7 +219,14 @@ Rblas1_fast_test_dd_CPPFLAGS = $(libmplapack_dd_opt_la_CPPFLAGS)
 Rblas1_fast_test_dd_CXXFLAGS = $(DD_CXXFLAGS)
 Rblas1_fast_test_dd_LDFLAGS = -static $(QD_RPATH_LDFLAGS)
 Rblas1_fast_test_dd_LDADD = libmplapack_dd_opt.la $(libmplapack_dd_opt_la_LIBADD)
-TESTS = Rblas1_fast_test_dd Rblas_omp_test_dd Cblas_omp_test_dd Rlapack_omp_test_dd Rgemm_winograd_omp_test_dd Rqd_ops_test Rgemm_opt_test Rgemm_gpu_host_test Rblas_gpu_host_test_dd Rtrisolve_gpu_host_test_dd Rtrisolve_wave_order_host_test_dd Rblas1_gpu_host_test_dd Cblas_gpu_host_test_dd Rlapack_gpu_host_test_dd Rpotrf_gpu_host_test_dd Rgetrf_gpu_host_test_dd
+
+dist_check_SCRIPTS = check-Rchase.sh
+Rchase_test_dd_SOURCES = ../../../mplapack/optimized/common/test/Rchase_test.cpp ../../../mplapack/optimized/common/Rchase.h
+Rchase_test_dd_CPPFLAGS = $(libmplapack_dd_opt_la_CPPFLAGS)
+Rchase_test_dd_CXXFLAGS = $(DD_CXXFLAGS)
+Rchase_test_dd_LDFLAGS = -static $(QD_RPATH_LDFLAGS)
+Rchase_test_dd_LDADD = libmplapack_dd_opt.la $(libmplapack_dd_opt_la_LIBADD)
+TESTS = Rblas1_fast_test_dd Rblas_omp_test_dd Cblas_omp_test_dd Rlapack_omp_test_dd Rgemm_winograd_omp_test_dd Rqd_ops_test Rgemm_opt_test Rgemm_gpu_host_test Rblas_gpu_host_test_dd Rtrisolve_gpu_host_test_dd Rtrisolve_wave_order_host_test_dd Rblas1_gpu_host_test_dd Cblas_gpu_host_test_dd Rlapack_gpu_host_test_dd Rpotrf_gpu_host_test_dd Rgetrf_gpu_host_test_dd check-Rchase.sh
 
 # Shared LU / Cholesky verification gates (default mode; also run with
 # MPLAPACK_LAPACK_FAST=1 to check the opt-in algorithm).
