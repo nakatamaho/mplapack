@@ -1,0 +1,60 @@
+#include "../eigen_cuda_policy.h"
+#include <cstdio>
+#include <initializer_list>
+
+#define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "line %d: %s\n", __LINE__, #expr); return 1; } } while (0)
+
+int main() {
+    using namespace mplapack_eigen_cuda;
+    const char *key = "TEST_ROUTINE_CUDA", *minimum = "TEST_ROUTINE_CUDA_MIN", *cuda = "TEST_CUDA";
+    for (auto r : {Routine::steqr, Routine::bdsqr, Routine::sytrd, Routine::gebrd, Routine::qr}) {
+        auto on = [&](int n, int vt = 64, int u = 0, int c = 0) {
+            return eligible(r, key, minimum, cuda, n, vt, u, c);
+        };
+        const bool rotations = r == Routine::steqr || r == Routine::bdsqr;
+        const int automatic = rotations ? 64 : r == Routine::qr ? 192 : 160, forced = rotations ? 2 : 129;
+        unsetenv(key);
+        unsetenv(minimum);
+        unsetenv(cuda);
+        for (auto bad : {"", "yes", "2"}) {
+            setenv(key,bad,1);
+            CHECK(!on(256));
+            unsetenv(key);
+            setenv(cuda,bad,1);
+            CHECK(on(256));
+            unsetenv(cuda);
+            setenv("TEST_NGPUS",bad,1);
+            unsetenv("TEST_LAPACK");
+            CHECK(!globals("TEST_NGPUS","TEST_LAPACK",rotations));
+            setenv("TEST_NGPUS","1",1);
+            setenv("TEST_LAPACK",bad,1);
+            CHECK(globals("TEST_NGPUS","TEST_LAPACK",rotations) == rotations);
+            setenv("TEST_LAPACK","0",1);
+            CHECK(!globals("TEST_NGPUS","TEST_LAPACK",rotations));
+        }
+        CHECK(!on(automatic - 1) && on(automatic));
+        if (r == Routine::bdsqr) {
+            CHECK(!on(128, 0) && !on(128, 63) && !on(128, 128, 1) && !on(128, 0, 0, 63));
+            CHECK(on(128, 0, 64) && on(128, 0, 0, 64) && on(128, 64, 64, 64));
+        }
+        setenv(minimum, "150", 1);
+        CHECK(!on(149) && on(150));
+        setenv(key, "0", 1);
+        CHECK(!on(256));
+        setenv(key, "1", 1);
+        CHECK(!on(149) && on(150, 1));
+        unsetenv(minimum);
+        CHECK(!on(forced - 1) && on(forced, 1));
+        setenv(cuda, "0", 1);
+        CHECK(!on(256));
+        unsetenv(cuda);
+        unsetenv(key);
+        setenv(minimum, "32", 1);
+        CHECK(!on(31) && on(32, 32));
+        if (r == Routine::bdsqr) CHECK(!on(32, 31));
+        for (auto value : {"", "-1", "12x", "99999999999999999999999"}) {
+            setenv(minimum, value, 1);
+            CHECK(!on(256));
+        }
+    }
+}

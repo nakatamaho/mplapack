@@ -25,10 +25,13 @@ public:
         if (device) cudaFree(device);
         if (ring) cudaFreeHost(ring);
     }
-    void init(size_t cols) {
+    void reserve(size_t cols) {
         if (cols > SIZE_MAX / depth / sizeof(Packet)) throw std::length_error("rotation packet");
         stride = cols;
         check(cudaMalloc(&device, cols * sizeof(Packet)));
+    }
+    void init(size_t cols) {
+        if (!device) reserve(cols); // MPFR uses the single-step interface
         check(cudaMallocHost(&ring, depth * cols * sizeof(Packet)));
         for (auto &e : ready) check(cudaEventCreateWithFlags(&e, cudaEventDisableTiming));
     }

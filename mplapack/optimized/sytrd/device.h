@@ -21,7 +21,8 @@ struct times {
 };
 template<bool C> struct device;
 template<bool C> bool fits(int n);
-template<bool C> device<C> *create(int n, bool upper, bool verbose, const void *matrix, times &t);
+template<bool C> device<C> *create(int n, bool upper, bool verbose, times &t);
+template<bool C> void upload(device<C> *, const void *matrix);
 template<bool C> void destroy(device<C> *);
 template<bool C> void download(device<C> *, int column, int count, void *panel);
 template<bool C> void multiply(device<C> *, int size, const void *v, void *w);

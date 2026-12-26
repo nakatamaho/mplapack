@@ -4,7 +4,17 @@
 
 The blocked CPU kernels for SYRK, SYR2K, HERK, HER2K, HEMM, TRMM and TRSM no longer read the unstored triangle or an implicit unit diagonal.
 
-## Eigenvalue solvers
+## Eigenvalue solvers and QR
+
+The dd, td and qd CUDA libraries now automatically use resident real and complex
+STEQR and BDSQR with vectors from n = 64 (subject to vector width), and
+SYTRD/HETRD and GEBRD from order 160 (the smaller dimension for GEBRD).
+Blocked Rgeqrf/Cgeqrf and Rorgqr/Cungqr use resident QR automatically from
+192 reflectors (min(m,n) for factorization, k for generation). `QR_CUDA=1`
+under the same precision prefix retains the 129-reflector minimum.
+These defaults come from one Tesla V100 and a Xeon Gold 5122. Set the
+routine's `MPLAPACK_<T>_<routine>_CUDA=0` to disable it or use `_CUDA_MIN`
+to tune the threshold. Use `QR` for all four QR routines. MPFR is unchanged.
 
 `Rgghd3` and `Cgghd3` now update all rows of a supplied Z when `COMPQ='I'`
 and `COMPZ='V'`, and no longer write past the end of `WORK` when `LWORK`

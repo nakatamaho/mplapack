@@ -16,6 +16,7 @@
 #endif
 #include "Rqr_dispatch.h"
 #include "Rqr_device.h"
+#include "eigen_cuda_policy.h"
 #include "Rinverse_cpu_blas.h"
 
 extern decltype(Rger) Rger_reference_cpu;
@@ -122,15 +123,9 @@ bool supported(INTEGER k, bool complex) {
     if (std::fegetround() != FE_TONEAREST || (_mm_getcsr() & 0xe040)) return false;
     const char *block = std::getenv("MPLAPACK_BLAS_BLOCK");
     if (block && *block && std::strcmp(block,"0") && std::strcmp(block,"1")) return false;
-    const char *devices = std::getenv(QR_ENV "CUDA_NGPUS");
-    const char *lapack = std::getenv(QR_ENV "LAPACK_CUDA");
-    if ((devices && std::strcmp(devices,"1")) || (lapack && std::strcmp(lapack,"1"))) return false;
-    const char *min = std::getenv(QR_ENV "QR_CUDA_MIN");
-    if (min) {
-        char *end;
-        long threshold = std::strtol(min,&end,10);
-        if (end == min || *end || threshold < 0 || k < threshold) return false;
-    } else if (k < 129) return false;
+    using namespace mplapack_eigen_cuda;
+    if (!eligible(Routine::qr, QR_ENV "QR_CUDA", QR_ENV "QR_CUDA_MIN", QR_ENV "CUDA", k) ||
+        !globals(QR_ENV "CUDA_NGPUS", QR_ENV "LAPACK_CUDA", false)) return false;
     for (auto name : {"MPLAPACK_MPBLAS_FAST", QR_ENV "GEMM_WINOGRAD_CUTOFF",
                       QR_ENV "GEMM_OZAKI", QR_ENV "CUDA_WINOGRAD_CUTOFF",
                       QR_ENV "CUDA_OZAKI", QR_ENV "CUDA_SLOPPY_ADD", QR_ENV "CUDA_SLOPPY_MUL"}) {
@@ -165,13 +160,20 @@ template<class T> bool run(bool form, INTEGER m, INTEGER n, INTEGER k,
     constexpr bool complex = std::is_same<T,COMPLEX>::value;
     static_assert(sizeof(REAL)==QR_LIMBS*8 && offsetof(REAL,x)==0);
     static_assert(sizeof(COMPLEX)==2*sizeof(REAL) && std::is_trivially_copyable<T>::value);
-    if (!enabled(QR_ENV "QR_CUDA") || !supported(k,complex)) return false;
+    if (!supported(k,complex)) return false;
     // Conservative LP64 and grid limits. Only full panels with a nonempty
     // host tail; a different environment plan simply uses the old driver.
     if (sizeof(long)<8 || sizeof(size_t)<8 || m>65535 || n>65535 || lda<m ||
         k<=0 || k>m || k>n || (form ? n>m : k!=std::min(m,n)) ||
         b<2 || b>k || nx<b || nx>=k || lda>PTRDIFF_MAX/long(sizeof(T))/n) return false;
-    if (!mplapack_qr::fits(m,n,b,complex)) return false;
+    // Charge the shadow, tau, work, T and pinned panel together. Own the
+    // device allocation before staging; unwind it before clearing errors.
+    const size_t host = (size_t(m)*n + k + n + b*b + m*b)*sizeof(T);
+    const size_t device = (size_t(m)*n + 2*n*b + b*b)*sizeof(T);
+    mplapack_eigen_cuda::Attempt attempt;
+    if (!attempt.reserve(host,device)) return false;
+    mplapack_qr::storage mem;
+    if (!mem.allocate(device)) return false;
     long split = ((k-nx-1)/b+1)*b;
     std::vector<T> matrix(size_t(m)*n,T(0)), taus(k), work(n), t(b*b,T(0));
     // ORGQR may have undefined R, diagonal and extra columns. Start from
@@ -198,7 +200,7 @@ template<class T> bool run(bool form, INTEGER m, INTEGER n, INTEGER k,
         return info==0;
     };
     if (form && !tail()) return false;
-    if (!resident(q)) return false;
+    if (!resident(q,mem)) return false;
     if (!form && !tail()) return false;
     for (const T &x:matrix) if (!valid(x)) return false;
     for (const T &x:taus) if (!valid(x)) return false;

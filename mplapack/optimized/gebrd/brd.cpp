@@ -3,6 +3,7 @@
 #include <mpblas.h>
 #include <mplapack.h>
 #include <cfloat>
+#include "../common/eigen_cuda_policy.h"
 #include <cfenv>
 #include <chrono>
 #include <cmath>
@@ -127,12 +128,12 @@ bool nonzero(const char *key) {
     auto s=std::getenv(key);
     return s && *s && std::strcmp(s,"0");
 }
-bool supported(INTEGER k,bool complex_case) {
+bool supported(bool complex_case) {
 #if !defined(__SSE2__) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__) || __FINITE_MATH_ONLY__ || !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(QD_FMS)
     return false;
 #else
     if (std::fegetround()!=FE_TONEAREST || (_mm_getcsr() & 0xe040) ||
-        !one(BRD_ENV "CUDA_NGPUS",true) || !one(BRD_ENV "LAPACK_CUDA",true)) return false;
+        !mplapack_eigen_cuda::globals(BRD_ENV "CUDA_NGPUS", BRD_ENV "LAPACK_CUDA", false)) return false;
     if (complex_case && nonzero(BRD_ENV "CGEMM_WINOGRAD_CUTOFF")) return false;
     for (auto key : {"MPLAPACK_MPBLAS_FAST", "MPLAPACK_LAPACK_FAST", BRD_ENV "GEMM_WINOGRAD_CUTOFF",
                      BRD_ENV "GEMM_OZAKI",
@@ -140,11 +141,7 @@ bool supported(INTEGER k,bool complex_case) {
                      BRD_ENV "CUDA_SLOPPY_ADD", BRD_ENV "CUDA_SLOPPY_MUL"}) {
         if (nonzero(key)) return false;
     }
-    auto s=std::getenv(BRD "_MIN");
-    if (!s) return k>=129;
-    char *end;
-    long threshold=std::strtol(s,&end,10);
-    return end!=s && !*end && threshold>=0 && threshold<=k;
+    return true;
 #endif
 }
 bool finite_value(const REAL &v) {
@@ -162,9 +159,12 @@ template<class V> bool resident(INTEGER m,INTEGER n,V *a,INTEGER lda,REAL *d,REA
     constexpr bool C=std::is_same_v<V,COMPLEX>;
     static_assert(sizeof(V)==BRD_LIMBS*8*(C?2:1));
     INTEGER k=min(m,n);
-    if (!one(BRD) || sizeof(long)<8 || sizeof(size_t)<8 || sizeof(INTEGER)<8 ||
+    if (!mplapack_eigen_cuda::eligible(mplapack_eigen_cuda::Routine::gebrd, BRD, BRD "_MIN", BRD_ENV "CUDA", k) ||
+        sizeof(long)<8 || sizeof(size_t)<8 || sizeof(INTEGER)<8 ||
         k<=128 || max(m,n)>32768 || lda<m || lda>PTRDIFF_MAX/INTEGER(sizeof(V))/n ||
-        !supported(k,C)) return false;
+        !supported(C)) return false;
+    mplapack_eigen_cuda::Attempt attempt;
+    if (!attempt.reserve(sizeof(V)*(size_t(m)*n + 36*(m+n)))) return false;
     bool verbose=one(BRD "_VERBOSE");
     try {
         auto start=std::chrono::steady_clock::now();

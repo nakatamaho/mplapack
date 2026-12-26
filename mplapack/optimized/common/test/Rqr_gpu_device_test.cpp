@@ -33,7 +33,7 @@ REAL sample(double x) {
 }
 using Vec = std::vector<Value>;
 const Value guard(987.125);
-struct Case { INTEGER m,n,k,blocks; int pattern; };
+struct Case { INTEGER m,n,k,blocks; int pattern; bool automatic=false; };
 int diagnostic = STDERR_FILENO;
 void require(bool ok, const char *what) {
     if (!ok) { dprintf(diagnostic,"QR failure: %s\n",what); std::exit(1); }
@@ -61,7 +61,13 @@ void check_math(const Case &c, const Vec &input, const Result &r) {
     }
 }
 Result run(Case c, bool on, bool fallback=false) {
-    setenv(QR_ENV "QR_CUDA",on?"1":"0",1);
+    if (on && c.automatic) {
+        unsetenv(QR_ENV "QR_CUDA");
+        unsetenv(QR_ENV "QR_CUDA_MIN");
+    } else {
+        setenv(QR_ENV "QR_CUDA",on?"1":"0",1);
+        setenv(QR_ENV "QR_CUDA_MIN","1",1);
+    }
     INTEGER m=c.m,n=c.n,ld=m+3,p=std::min(m,n);
     Vec input(ld*n+2,guard);
     unsigned seed=7;
@@ -112,7 +118,7 @@ Result run(Case c, bool on, bool fallback=false) {
         if (c.blocks>=2 && k>128) {
             bool touched=false;
             for (INTEGER i=2;i<=lw;++i) touched |= work[i]!=guard;
-            require(touched==(!on || fallback),form?"Q scratch witness":"GEQRF scratch witness");
+            require(touched==(!on || fallback || (c.automatic && k<192)),form?"Q scratch witness":"GEQRF scratch witness");
         }
         require(r.tau.front()==guard && r.tau.back()==guard && (!form || same(tau,r.tau)),"tau");
         require(a.front()==guard && a.back()==guard,"matrix guard");
@@ -148,11 +154,12 @@ int schedule(int argc,char **argv,bool verbose) {
         if (cudaGetDeviceCount(&count)!=cudaSuccess || !count) return 77;
     }
 #endif
-    setenv(QR_ENV "QR_CUDA_MIN","1",1);
     setenv(QR_ENV "QR_CUDA_VERBOSE",verbose?"1":"0",1);
     std::vector<Case> cases;
     if (small) cases.push_back({165,161,161,32,1}); // Two blocked panels in both directions.
     else {
+        for (INTEGER k : {191,192}) cases.push_back({257,192,k,32,0,true});
+        cases.push_back({257,191,191,32,0,true});
         for (int n : {0,1,31,32,33,127,128,129,159,160,161,513}) cases.push_back({n,n,n,32,0});
         for (Case c : {Case{0,17,0,1,0},Case{17,0,0,1,0},Case{237,170,135,32,0},Case{164,226,164,32,1},Case{162,160,0,32,0},
                        Case{161,161,161,1,0},Case{169,159,148,7,0},Case{132,131,129,2,1},
@@ -200,7 +207,8 @@ int schedule(int argc,char **argv,bool verbose) {
         }
         std::fclose(log);
         bool expect=on && !fallback && c.blocks>=2;
-        bool factor=expect && c.pattern!=5 && std::min(c.m,c.n)>128, form=expect && c.k>128;
+        const int minimum=c.automatic?192:129;
+        bool factor=expect && c.pattern!=5 && std::min(c.m,c.n)>=minimum, form=expect && c.k>=minimum;
         require(ge==(verbose && factor) && org==(verbose && form),"verbose trace count");
 #ifdef MPLAPACK_QR_OBSERVE
         require(committed_ge==factor && committed_q==form,"transaction return count");

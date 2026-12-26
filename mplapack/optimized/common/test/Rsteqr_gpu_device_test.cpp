@@ -168,6 +168,7 @@ void mxcsr_fallback() {
 #endif
 }
 int main() {
+    setenv(STEQR_ENV "CUDA","1",1);
     setenv(STEQR_ENV "LAPACK_CUDA","1",1);
     setenv(STEQR_ENV "CUDA_NGPUS","1",1);
     setenv(minimum,"2",1);
@@ -194,6 +195,15 @@ int main() {
     int count = 0;
     if (cudaGetDeviceCount(&count) != cudaSuccess || !count) return 77;
     directions();
+    unsetenv(enable);
+    unsetenv(minimum);
+    decline(Case(63,false));
+    Case automatic(64,false), reference = automatic;
+    require(automatic.entry(), "automatic STEQR");
+    setenv(enable,"0",1);
+    reference.dispatch();
+    reference.compare(automatic);
+    setenv(minimum,"2",1);
     Case x(17,false), cpu = x;
     setenv(enable,"0",1);
     decline(x);

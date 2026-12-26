@@ -124,11 +124,12 @@ void profile(int n) {
     }
 }
 #endif
-void test(int m,int n,int pattern,int lw,bool verbose,bool decline=false) {
+void test(int m,int n,int pattern,int lw,bool verbose,bool decline=false,bool automatic=false) {
     result x(m,n,pattern,pattern==1?0:3), ref=x;
     setenv(BRD,"0",1);
     ref.run(lw);
-    setenv(BRD,"1",1);
+    if (automatic) unsetenv(BRD);
+    else setenv(BRD,"1",1);
     std::fprintf(stderr,"test %dx%d pattern=%d lw=%d\n",m,n,pattern,lw);
     FILE *log=std::tmpfile();
     int saved=dup(2);
@@ -169,7 +170,7 @@ int main(int argc,char **argv) {
     if (err==cudaErrorNoDevice || err==cudaErrorInsufficientDriver || (!err && !count)) return 77;
     require(err==cudaSuccess,"device");
     setenv(BRD_ENV "BLAS_CUDA","0",1);
-    setenv(BRD "_MIN","1",1);
+    setenv(BRD_ENV "CUDA","1",1);
 #ifndef BRD_HASH_ONLY
     if (argc==2 && !std::strcmp(argv[1],"--profile")) {
         for (int n:{129,513,1024,2048}) profile(n);
@@ -183,6 +184,10 @@ int main(int argc,char **argv) {
         else return 2;
     }
     setenv(BRD "_VERBOSE",verbose?"1":"0",1);
+    unsetenv(BRD "_MIN");
+    test(159,181,0,340*32,verbose,true,true);
+    test(180,160,0,340*32,verbose,false,true);
+    setenv(BRD "_MIN","1",1);
     test(163,177,0,340*32,verbose);
     test(177,163,0,340*32,verbose);
     if (!small) {

@@ -166,6 +166,7 @@ void gate(const char *key, const char *bad, const char *good, const Case &x) {
 int main() {
     setenv(BDSQR_ENV,"1",1);
     setenv(BDSQR_ENV "_MIN","2",1);
+    setenv(BDSQR_PREFIX "CUDA","1",1);
     setenv(BDSQR_PREFIX "CUDA_NGPUS","1",1);
     setenv(BDSQR_PREFIX "LAPACK_CUDA","1",1);
     Case x(17,7,"L");
@@ -195,7 +196,13 @@ int main() {
         require(identical(a[0], b[0]) && identical(a[1], b[1]), "identity ROT");
     }
 #endif
+    unsetenv(BDSQR_ENV);
+    unsetenv(BDSQR_ENV "_MIN");
+    decline(Case(63,3));
+    decline(Case(64,7)); // NCC = 5
+    success(Case(64,3));
     gate(BDSQR_ENV,"0","1",x);
+    gate(BDSQR_PREFIX "CUDA","0","1",x);
     gate(BDSQR_ENV "_MIN","18","2",x);
     gate(BDSQR_PREFIX "LAPACK_CUDA","0","1",x);
     gate(BDSQR_PREFIX "CUDA_NGPUS","2","1",x);

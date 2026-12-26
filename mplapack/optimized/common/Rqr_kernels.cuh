@@ -5,6 +5,7 @@
 #include <cstring>
 
 namespace mplapack_qr {
+inline namespace QR_BACKEND {
 namespace {
 using namespace mplapack_gemm;
 using Base = QR_OPS;
@@ -140,38 +141,35 @@ void apply(bool form, long simd_min, long m, long n, long b, long ld, F *v, F *t
     check(cudaGetLastError());
 }
 
-template<class F> struct buffers {
+struct buffers {
     cudaStream_t stream = nullptr;
-    F *a = nullptr;
     void *panel = nullptr;
     ~buffers() {
         if (stream) cudaStreamSynchronize(stream);
-        if (a) cudaFree(a);
         if (panel) cudaFreeHost(panel);
         if (stream) cudaStreamDestroy(stream);
     }
 };
 }
 
-bool fits(long m, long n, long b, bool complex) {
-    size_t avail, total;
-    return cudaMemGetInfo(&avail,&total)==cudaSuccess &&
-           (m*n + 2*n*b + b*b)*(complex ? sizeof(Z) : sizeof(R)) <= avail - avail/10;
+bool storage::allocate(unsigned long bytes) {
+    return cudaMalloc(&device,bytes) == cudaSuccess;
+}
+storage::~storage() {
+    if (device) cudaFree(device);
 }
 
-template<class D> bool execute(job &q) try {
+template<class D> bool execute(job &q, storage &mem) try {
     using F = typename D::F;
     // Current device only; never switch the caller's device. Dimensions
     // bounded by the host gate (including grid.y and all byte products).
     const long m=q.m, n=q.n, b=q.b;
-    size_t bytes = (m*n + 2*n*b + b*b)*sizeof(F);
-    buffers<F> buf;
+    buffers buf;
     check(cudaStreamCreateWithFlags(&buf.stream,cudaStreamNonBlocking));
     auto s = buf.stream;
-    check(cudaMalloc(&buf.a,bytes));
     const size_t panelBytes = m*b*sizeof(F);
     check(cudaMallocHost(&buf.panel,panelBytes));
-    F *a=buf.a, *w=a+m*n, *z=w+n*b, *t=z+n*b;
+    F *a=static_cast<F *>(mem.device), *w=a+m*n, *z=w+n*b, *t=z+n*b;
     using clock = std::chrono::steady_clock;
     auto start = clock::now();
     auto finish = [&](double &time, bool required) {
@@ -217,7 +215,8 @@ template<class D> bool execute(job &q) try {
     return true;
 } catch (...) { return false; }
 
-bool resident(job &q) {
-    return q.complex ? execute<ComplexOps>(q) : execute<RealOps>(q);
+bool resident(job &q, storage &mem) {
+    return q.complex ? execute<ComplexOps>(q,mem) : execute<RealOps>(q,mem);
+}
 }
 }

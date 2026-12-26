@@ -22,6 +22,7 @@
 #endif
 
 #include "resident_rotations.h"
+#include "eigen_cuda_policy.h"
 #include <algorithm>
 #include <cfenv>
 #include <cfloat>
