@@ -39,6 +39,37 @@ range failure or CUDA failure; public STEQR then runs its ordinary CPU path.
 counts and seconds for staging/upload, scalar iteration through stream drain,
 and download/unpacking (excluding final swaps and commit).
 
+## Opt-in resident singular vectors (BDSQR)
+
+`MPLAPACK_MPFR_BDSQR_CUDA=1` enables `Rbdsqr_mpfr_cuda` and
+`Cbdsqr_mpfr_cuda` on one device. The inclusive order threshold
+`MPLAPACK_MPFR_BDSQR_CUDA_MIN` defaults to 512 (experimental, not a
+measured crossover). Set it to 2 and `MPLAPACK_MPFR_CPU_FREAL_MIN=0`
+to exercise small blocks. The STEQR device, arithmetic and CPU freal
+requirements above apply, including the n³ work gate. BDSQR also requires
+`MPLAPACK_MPFR_CPU_FREAL_L12_PREC` ≥ 512, the default BLAS blocking plan,
+no forced runtime CUDA and no Winograd cutoff. WORK is output storage:
+its precision is checked but its initial values are not read.
+
+The MPFR GPU mutex covers staging through transport destruction. Before
+building shadows, the estimated aggregate host staging (including limb
+storage, packed planes and pinned rings) must fit 3 GiB and half of free
+physical memory when reported. `MPLAPACK_MPFR_BDSQR_CUDA_HOST_BYTES`
+can lower this cap. This is a preflight estimate, not a reservation; it
+cannot guarantee recovery from GMP allocation failure.
+
+The reference MPFR scalar iteration drives independent streams for active
+VT, U and C. VT and C are transposed without conjugation. Each matrix is
+uploaded and downloaded once. LASR and two-column ROT run on the device;
+sign changes and swaps run on private host copies. Only a successful drain,
+range check and replay permit commit, including for positive algorithmic
+INFO. The public routine falls back on a false return, including values-only
+calls, order below two, overlapping active storage or no rotations.
+`MPLAPACK_MPFR_BDSQR_CUDA_VERBOSE=1` reports successful sweep, pair and ROT
+counts and wall seconds for pack, upload, iteration through drain, download
+and replay through commit. The direct device test checks the bool result
+also in quiet mode.
+
 ## GPU arithmetic
 
 Every other routine, and every call that is not eligible, uses the same code as

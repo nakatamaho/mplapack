@@ -15,4 +15,5 @@ struct SteqrTransport {
     virtual void download(Limb512 *) = 0;
 };
 __attribute__((visibility("hidden"))) std::unique_ptr<SteqrTransport> steqr_transport(size_t n, bool complex_z);
+__attribute__((visibility("hidden"))) std::unique_ptr<SteqrTransport> bdsqr_transport(size_t rows, size_t cols, bool complex_z);
 }

@@ -9,6 +9,11 @@ bool flag(const char *key, const char *value = "1") {
 void require_shape(bool ok) {
     if (!ok) throw std::invalid_argument("BDSQR operand or event");
 }
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+template<class T> void check_finite(const std::vector<T> &v) {
+    bdsqr_check(v.data(), v.size());
+}
+#else
 void check_finite(const std::vector<REAL> &v) {
     for (const auto &x : v) for (double limb : x.x)
         if (!std::isfinite(limb)) throw std::domain_error("nonfinite BDSQR limb");
@@ -19,6 +24,7 @@ void check_finite(const std::vector<COMPLEX> &v) {
     for (const auto &z : v) for (const auto &x : {z.real(), z.imag()}) for (double limb : x.x)
         if (!std::isfinite(limb)) throw std::domain_error("nonfinite BDSQR limb");
 }
+#endif
 #endif
 
 // Each active column is a byte interval; padding may contain another slice.
@@ -60,6 +66,10 @@ struct Matrix {
     Matrix(BdsqrElement *a, size_t ld, size_t r, size_t n, bool transpose)
         : caller(a), stride(ld), lanes(r), rows(transpose ? n : r), cols(transpose ? r : n), left(transpose) {
         if (!r) return;
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+        // Assignment into a uniform shadow could hide mixed precision.
+        for (size_t j = 0; j < cols; ++j) bdsqr_check(a + j * ld, rows);
+#endif
         shadow.resize(rows * cols);
         for (size_t j = 0; j < cols; ++j) std::copy_n(a + j * ld, rows, shadow.data() + j * rows);
         check_finite(shadow);
@@ -203,6 +213,11 @@ struct ResidentBdsqr {
 
 bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER ncc, REAL *d, REAL *e,
                  BdsqrElement *vt, INTEGER ldvt, BdsqrElement *u, INTEGER ldu, BdsqrElement *c, INTEGER ldc, REAL *work, INTEGER &info) {
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+    if (!flag(BDSQR_ENV) || flag(BDSQR_PREFIX "LAPACK_CUDA", "0") || flag(BDSQR_PREFIX "CUDA", "0") ||
+        (std::getenv(BDSQR_PREFIX "CUDA_NGPUS") && !flag(BDSQR_PREFIX "CUDA_NGPUS")) ||
+        (!ncvt && !nru && !ncc) || !bdsqr_plan(n)) return false;
+#else
 #if !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(QD_FMS) || !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__)
     return false;
 #endif
@@ -213,6 +228,7 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
     if (_mm_getcsr() & ((1u << 15) | (1u << 6) | (3u << 13))) return false;
 #else
     return false;
+#endif
 #endif
     if (const char *v = std::getenv(BDSQR_ENV "_MIN")) {
         char *end = nullptr;
@@ -238,6 +254,13 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
                            Span(c,n,ncc,ldc,sizeof(BdsqrElement)),
                            Span(&info,1,1,1,sizeof(info))};
         for (auto &a : operands) for (auto &b : operands) if (&a < &b && a.overlaps(b)) return false;
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+        std::lock_guard<std::mutex> lock(mplapack_mpfr_cuda_host::gpu_mutex());
+        if (!bdsqr_fits(n,ncvt,nru,ncc)) return false;
+        bdsqr_check(d, n);
+        bdsqr_check(e, h);
+        bdsqr_check(work, 4*h, false); // output only
+#endif
         std::vector<REAL> diag(d, d + n), off(e, e + h), scratch(4 * h, REAL(0.));
         check_finite(diag);
         check_finite(off);

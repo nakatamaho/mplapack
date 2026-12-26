@@ -3,7 +3,11 @@
 #include <mplapack.h>
 #include <mplapack_arithmetic_params.h>
 #include <mplapack_arithmetic_params_double.h>
-#if defined(MPLAPACK_BUILD_WITH_DD)
+#if defined(MPLAPACK_BUILD_WITH_MPFR)
+#include <mpblas_mpfr_cuda.h>
+#define BDSQR_PREFIX "MPLAPACK_MPFR_"
+#define BDSQR_SYMBOL(fn) fn##_mpfr_cuda
+#elif defined(MPLAPACK_BUILD_WITH_DD)
 #include <mpblas_dd_cuda.h>
 #define BDSQR_PREFIX "MPLAPACK_DD_"
 #define BDSQR_SYMBOL(fn) fn##_dd_cuda

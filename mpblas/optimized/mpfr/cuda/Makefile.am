@@ -122,7 +122,7 @@ Rfreal_blas.cpp ../openmp/Rfreal_blas_128.cpp ../openmp/Rfreal_blas_192.cpp ../o
 ../../common/blas_cuda/iCamax.cpp ../../common/blas/iCamax_omp.cpp \
 ../../common/blas_cuda/iRamax.cpp ../../common/blas/iRamax_omp.cpp \
 ../../../reference/mplapackinit.cpp \
-$(MPLAPACK_ACCEL_REFERENCE_SOURCES) \
+$(MPLAPACK_ACCEL_WITHOUT_BDSQR) Rbdsqr.cpp Cbdsqr.cpp \
 Rgetri.cpp Cgetri.cpp Rpotri.cpp Cpotri.cpp Rtrtri.cpp Ctrtri.cpp Rlauum.cpp Clauum.cpp \
 Rinverse_bridge_cuda.cpp Rinverse_device_cuda.cu Rinverse_rt_cuda.cu Rinverse_dynamic_cuda.cu \
 Rinverse_types.h Rinverse_kernel_cuda.h Rinverse_device_body.cuh Rinverse_dynamic_cuda.h \
@@ -240,6 +240,13 @@ check_PROGRAMS += Rfactor_gpu_device_test_mpfr Cfactor_gpu_device_test_mpfr solv
 stack_guard_host_test_mpfr_SOURCES = test/stack_guard_test.cpp test/stack_guard_stub/cuda_runtime.h
 stack_guard_host_test_mpfr_CPPFLAGS = -I$(srcdir)/test/stack_guard_stub
 stack_guard_host_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
+check_PROGRAMS += bdsqr_device_test_mpfr
+bdsqr_device_test_mpfr_SOURCES = test/bdsqr_device_test.cpp test/bdsqr_proxy.cpp test/Cbdsqr_proxy.cpp test/bdsqr_proxy.h
+bdsqr_device_test_mpfr_CPPFLAGS = $(AM_CPPFLAGS) -DBDSQR_INSTRUMENTED
+bdsqr_device_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
+bdsqr_device_test_mpfr_LDADD = $(stack_device_ldadd)
+bdsqr_device_test_mpfr_LDFLAGS = $(stack_device_ldflags)
+TESTS += bdsqr_device_test_mpfr
 check_PROGRAMS += steqr_device_test_mpfr
 steqr_device_test_mpfr_SOURCES = test/steqr_device_test.cpp
 steqr_device_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
@@ -295,7 +302,7 @@ if IS_MINGW
 libmplapack_mpfr_opt_cuda_la_LDFLAGS += -fopenmp -no-undefined
 endif
 
-EXTRA_DIST = steqr_fixed.h steqr_transport.h \
+EXTRA_DIST = bdsqr_rows.h steqr_fixed.h steqr_transport.h \
     test/steqr_disabled.sh test/steqr_minimum.sh \
     test/stack_restore_solver.sh test/stack_restore_Rfactor.sh test/stack_restore_Cfactor.sh \
     test/stack_restore_inverse.sh test/stack_restore_Rgemm.sh test/stack_restore_Cblas.sh test/stack_restore_blas3.sh \
