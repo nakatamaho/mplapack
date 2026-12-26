@@ -1,4 +1,5 @@
 // Public MPFR inverse entries. No CPU computation or fallback in this TU.
+#include "../../../../mplapack/optimized/common/eigen_cuda_policy.h"
 #include <mpblas_mpfr_cuda.h>
 #include <mplapack_mpfr.h>
 #include "mpfr_pack_cuda.h"
@@ -133,9 +134,7 @@ template<class H> bool inverse_call(const char *name,int kind,const char *uplo,c
     char u=flag(uplo),d=flag(diag);
     if(n<=0 || lda<n || !a || (kind<3 && u!='U' && u!='L') || (kind==0 && d!='U' && d!='N') ||
        (kind==3 && (!ipiv || !work || lwork<n))) return false;
-    long minimum=env_long("MPLAPACK_MPFR_LAPACK_CUDA_MIN",std::numeric_limits<long>::max());
-    minimum=env_long("MPLAPACK_MPFR_LAPACK_INVERSE_CUDA_MIN",minimum);
-    if(minimum<0 || n<minimum || !env_long("MPLAPACK_MPFR_CUDA",1) || !env_long("MPLAPACK_MPFR_LAPACK_CUDA",1)) return false;
+    if(!lapack_cuda::inverse_enabled("MPLAPACK_MPFR",kind,complex,n) || !env_long("MPLAPACK_MPFR_CUDA",1) || !env_long("MPLAPACK_MPFR_LAPACK_CUDA",1)) return false;
     long prec=mpfrxx::default_precision_bits();
     if(prec<MPFR_PREC_MIN || prec>std::numeric_limits<int>::max()-1024L || (complex && prec>4096) || mpfr_get_default_rounding_mode()!=MPFR_RNDN ||
        mpfr_get_emax()!=RT_DEVICE_EMAX || mpfr_get_emin()!=-RT_DEVICE_EMAX) return false;
@@ -143,6 +142,8 @@ template<class H> bool inverse_call(const char *name,int kind,const char *uplo,c
        mpfrxx::default_mpc_rounding_mode()!=MPC_RNDNN)) return false;
     size_t max=std::numeric_limits<size_t>::max();
     if(size_t(n)>max/size_t(n)/(2*((prec+63)/64*8+32)) || size_t(n)>max/size_t(lda)/sizeof(H)) return false;
+    mplapack_eigen_cuda::Attempt attempt;
+    if (!attempt.ready()) return false;
     try {
         inverse_lock lock(gpu_mutex());
         bool fixed=false;

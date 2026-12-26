@@ -123,7 +123,9 @@ and resident GPU arithmetic are unchanged.
 
 The CUDA libraries additionally provide [resident real/complex solvers](Rsolver_cuda.md)
 for dd/td/qd/mpfr, and [resident real/complex inverses](Rinverse_cuda.md) for
-dd/td/qd (opt-in until crossovers are measured); the CPU solvers are unchanged.
+dd/td/qd and MPFR (MPFR inverses opt-in); the CPU solvers are unchanged.
+See [resident CUDA defaults and environment reference](CUDA_DEFAULTS.md) for
+thread classes, RHS rules, per-routine overrides and diagnostics.
 
 ## Dedicated CPU triangular inverses and products
 

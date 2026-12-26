@@ -4,6 +4,15 @@
 # (MPBLAS_SOURCES, MPLAPACK_SOURCES) and shared include directories are set by
 # the top-level CMakeLists before this file is included.
 
+function(mplapack_cuda_dispatch_sources target)
+  target_sources(${target} PRIVATE mplapack/optimized/common/cuda_attempt.cpp
+                                   mplapack/optimized/common/cuda_threads.cpp)
+  target_compile_definitions(${target} PRIVATE MPLAPACK_CUDA_THREAD_HELPER)
+  if(TARGET OpenMP::OpenMP_CXX)
+    target_link_libraries(${target} PRIVATE OpenMP::OpenMP_CXX)
+  endif()
+endfunction()
+
 function(mplapack_configure_backend_target target macro)
   target_compile_features(${target} PUBLIC cxx_std_17)
   set_target_properties(${target} PROPERTIES
@@ -18,7 +27,9 @@ function(mplapack_configure_backend_target target macro)
     "$<BUILD_INTERFACE:${MPLAPACK_INCLUDE_BUILD_DIRS}>"
     "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/mplapack>")
 
-  if(TARGET OpenMP::OpenMP_CXX)
+  if(target MATCHES "^mplapack_(dd|td|qd|mpfr)_opt_cuda$")
+    mplapack_cuda_dispatch_sources(${target})
+  elseif(TARGET OpenMP::OpenMP_CXX)
     target_link_libraries(${target} PRIVATE OpenMP::OpenMP_CXX)
   endif()
 endfunction()
@@ -130,8 +141,10 @@ function(mplapack_collect_opt_backend_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/mplapack/optimized/${backend}/*.cpp"
     # LAPACK routines shared by every backend (parallel, bit-identical).
     "${CMAKE_CURRENT_SOURCE_DIR}/mplapack/optimized/common/*.cpp")
-  # Rqr depends on private CUDA symbols; only QD CUDA targets add it explicitly.
+  # CUDA-only sources are added explicitly.
   list(REMOVE_ITEM _mplapack_opt_sources
+    "${CMAKE_CURRENT_SOURCE_DIR}/mplapack/optimized/common/cuda_attempt.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/mplapack/optimized/common/cuda_threads.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/mplapack/optimized/common/Rqr.cpp")
 
   mplapack_shadow_sources(

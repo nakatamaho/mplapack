@@ -24,6 +24,8 @@ gebrd/dispatch.h gebrd/device.h gebrd/kernels.cuh gebrd/brd.cpp gebrd/Rgebrd_gpu
 sytrd/dispatch.h sytrd/device.h sytrd/kernels.cuh sytrd/host.cpp sytrd/Rsytrd_gpu_device_test.cpp \
 common/test/Rpotrf_gpu_test.cpp common/test/Rpotrf_gpu_device_test.cu \
 common/Rqr.cpp common/Rqr_device.h common/Rqr_kernels.cuh common/Rqr_dispatch.h common/test/Rqr_gpu_device_test.cpp \
+common/lapack_cuda_policy.h common/CUDA_DEFAULTS.md common/test/lapack_cuda_policy_test.cpp \
+common/test/dispatch_hash.cpp common/test/dispatch_hash.py common/test/dispatch_expected.h common/test/paired_gesv.sh \
 common/eigen_cuda_policy.h common/test/eigen_cuda_driver_test.cpp \
 common/bdsqr_cuda_config.h common/bdsqr_cuda_dispatch.h common/Rbdsqr_cuda_entry.cuh common/test/Rbdsqr_gpu_device_test.cpp \
 common/steqr_cuda_config.h common/steqr_cuda_dispatch.h \

@@ -3,6 +3,7 @@
 #include "steqr_fixed.h"
 #include "steqr_transport.h"
 #include "mpfr_pack_cuda.h"
+#include "../../../../mplapack/optimized/common/eigen_cuda_policy.h"
 #include "../../../../mplapack/optimized/common/resident_rotations.h"
 #include <chrono>
 #include <cstdio>
@@ -95,6 +96,13 @@ bool solve(const char *c, INTEGER n, mpfr_class *d, mpfr_class *e, Z *z, INTEGER
     using Seconds = std::chrono::duration<double>;
     const size_t m = n;
     if (m > PTRDIFF_MAX/m/sizeof(T) || m > PTRDIFF_MAX/m/sizeof(F)/2) return false;
+    // Shadow + packed planes, scalar shadows, replay and pinned ring.
+    constexpr size_t packed = sizeof(F) * (1 + std::is_same_v<Z,mpc_class>);
+    constexpr size_t packet = sizeof(mplapack_mpfr_cuda::Rotation512);
+    constexpr size_t linear = 4*sizeof(REAL) + 128 + 8*packet;
+    if (m > (SIZE_MAX/m-linear)/(sizeof(T)+packed)) return false;
+    mplapack_eigen_cuda::Attempt attempt;
+    if (!attempt.reserve(m*(m*(sizeof(T)+packed)+linear), m*(m*packed+packet)+sizeof(int))) return false;
     const auto start = Clock::now();
     // Match the CPU driver's F_INOUT (including untouched WORK entries).
     // fcall owns all shadows, the sticky scalar error and the sole commit.

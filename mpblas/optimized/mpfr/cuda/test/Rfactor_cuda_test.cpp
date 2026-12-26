@@ -2,6 +2,7 @@
 #include <mpblas.h>
 #include <mplapack.h>
 #include <mpblas_mpfr_cuda.h>
+#include "../../../../../mplapack/optimized/common/lapack_cuda_policy.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -187,7 +188,7 @@ void natural_defaults() {
     setenv("MPLAPACK_MPFR_CUDA","1",1); setenv("MPLAPACK_MPFR_LAPACK_CUDA","1",1);
     setenv("MPLAPACK_MPFR_CUDA_FORCE_RUNTIME","0",1);
     for(bool chol:{false,true}) {
-        long n=chol?2048:512;
+        long n=lapack_cuda::threads()<=8 ? 512 : (chol?2048:1024);
         std::vector<REAL> a(n*n,REAL(0)); std::vector<INTEGER> p(n,-11);
         for(long i=0;i<n;++i) a[i+i*n]=2;
         INTEGER info=-9;

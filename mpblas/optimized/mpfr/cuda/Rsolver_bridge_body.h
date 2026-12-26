@@ -31,21 +31,10 @@ __attribute__((flatten)) static bool solver_call(const char *name,bool factorize
     char f=flag?*flag:0; if(f>='a' && f<='z') f-=32;
     if(n<=0 || rhs<=0 || lda<n || ldb<n || !a || !b || (!chol && !ipiv) ||
        (chol?(f!='U' && f!='L'):(f!='N' && f!='T' && f!='C'))) return false;
-    // Real LU drivers win from 1024 in warm CPU-library comparisons.
-    // Complex LU and Cholesky drivers lose for narrow RHS: opt in rather
-    // than invent an unmeasured crossover. Rejection still uses the public
-    // factor followed by the CPU solve. Standalone controls are unchanged.
-    const long default_minimum=factorize?(chol?std::numeric_limits<long>::max():(name[0]=='C'?std::numeric_limits<long>::max():1024)):2048;
-    long minimum=env_long("MPLAPACK_MPFR_LAPACK_CUDA_MIN",default_minimum);
-    if(minimum<0) minimum=default_minimum;
-    long specific=env_long(factorize?"MPLAPACK_MPFR_LAPACK_DRIVER_CUDA_MIN":"MPLAPACK_MPFR_LAPACK_SOLVE_CUDA_MIN",minimum);
-    if(specific>=0) minimum=specific;
-    if(!env_long("MPLAPACK_MPFR_CUDA",1) || !env_long("MPLAPACK_MPFR_LAPACK_CUDA",1) || n<minimum) return false;
-    if(!factorize) {
-        long min_rhs=env_long("MPLAPACK_MPFR_LAPACK_SOLVE_CUDA_MIN_RHS",2048);
-        if(min_rhs<0) min_rhs=2048;
-        if(rhs<min_rhs) return false;
-    }
+    // Compare fusion with the public factor followed by the CPU solve,
+    // not with CPU-only factorization. See CUDA_DEFAULTS.md for RHS gates.
+    if(!env_long("MPLAPACK_MPFR_CUDA",1) || !env_long("MPLAPACK_MPFR_LAPACK_CUDA",1) ||
+       !lapack_cuda::solver("MPLAPACK_MPFR",factorize,chol,name[0]=='C',f,n,rhs)) return false;
     if(mpfr_get_default_rounding_mode()!=MPFR_RNDN || mpfr_get_emax()!=RT_DEVICE_EMAX || mpfr_get_emin()!=-RT_DEVICE_EMAX) return false;
     long prec=mpfrxx::default_precision_bits();
     if(prec<MPFR_PREC_MIN || prec>std::numeric_limits<int>::max()-1024L) return false;
@@ -59,6 +48,8 @@ __attribute__((flatten)) static bool solver_call(const char *name,bool factorize
     if(size_t(n)>max/size_t(n)/element_bytes || size_t(rhs)>max/size_t(n)/element_bytes-size_t(n) ||
        size_t(n)>max/size_t(lda)/sizeof(SolveHost) || size_t(rhs)>max/size_t(ldb)/sizeof(SolveHost)) return false;
     if(!factorize && !chol) for(long i=0;i<n;++i) if(ipiv[i]<1 || ipiv[i]>n) return false;
+    mplapack_eigen_cuda::Attempt attempt;
+    if (!attempt.ready()) return false;
     try {
         std::lock_guard<std::mutex> lock(gpu_mutex());
         bool fixed=false;

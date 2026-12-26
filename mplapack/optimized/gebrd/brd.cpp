@@ -159,7 +159,7 @@ template<class V> bool resident(INTEGER m,INTEGER n,V *a,INTEGER lda,REAL *d,REA
     constexpr bool C=std::is_same_v<V,COMPLEX>;
     static_assert(sizeof(V)==BRD_LIMBS*8*(C?2:1));
     INTEGER k=min(m,n);
-    if (!mplapack_eigen_cuda::eligible(mplapack_eigen_cuda::Routine::gebrd, BRD, BRD "_MIN", BRD_ENV "CUDA", k) ||
+    if (!mplapack_eigen_cuda::eligible(mplapack_eigen_cuda::Routine::gebrd, BRD, BRD "_MIN", BRD_ENV "CUDA", k,0,0,0,C) ||
         sizeof(long)<8 || sizeof(size_t)<8 || sizeof(INTEGER)<8 ||
         k<=128 || max(m,n)>32768 || lda<m || lda>PTRDIFF_MAX/INTEGER(sizeof(V))/n ||
         !supported(C)) return false;

@@ -167,7 +167,7 @@ template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *
     static_assert(sizeof(V)==sizeof(REAL)*(C?2:1) && std::is_trivially_copyable_v<V>);
     static_assert(sizeof(REAL)==TRD_LIMBS*8 && offsetof(REAL,x)==0 && std::is_trivially_copyable<REAL>::value);
     if (!mplapack_eigen_cuda::eligible(mplapack_eigen_cuda::Routine::sytrd, TRD_ENV "SYTRD_CUDA",
-                                       TRD_ENV "SYTRD_CUDA_MIN", TRD_ENV "CUDA", n)) return false;
+                                       TRD_ENV "SYTRD_CUDA_MIN", TRD_ENV "CUDA", n,0,0,0,C)) return false;
     bool verbose=one(TRD_ENV "SYTRD_CUDA_VERBOSE");
     auto decline=[&](const char *why) {
         if (verbose) std::fprintf(stderr,"%s_decline n=%ld reason=%s\n",name,long(n),why);

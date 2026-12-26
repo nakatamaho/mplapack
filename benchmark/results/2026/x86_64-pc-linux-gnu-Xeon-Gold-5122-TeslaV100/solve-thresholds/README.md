@@ -30,3 +30,9 @@ at n=2048; each run checks the residual.
 Copy both scripts to an empty directory. Export `BIN` pointing to
 `Rfactor.<type>_opt` and `Rfactor.<type>_cuda_total` (`mpfr` for mpfr512).
 Run `bash run.sh` for GPU and CPU, then `bash run_default.sh` for defaults.
+
+`paired-gesv.csv`: Rgesv with fusion forced on (`path=Rgesv`) and with only the
+factor on the GPU (`path=Rgetrf`), three warm calls each, from
+`mplapack/optimized/common/test/paired_gesv.sh` of the branch that made the
+defaults depend on the thread count. Results are summarized in
+`mplapack/optimized/common/CUDA_DEFAULTS.md`.

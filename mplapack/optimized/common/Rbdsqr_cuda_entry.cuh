@@ -216,29 +216,22 @@ struct ResidentBdsqr {
 
 bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER ncc, REAL *d, REAL *e,
                  BdsqrElement *vt, INTEGER ldvt, BdsqrElement *u, INTEGER ldu, BdsqrElement *c, INTEGER ldc, REAL *work, INTEGER &info) {
+    if (!mplapack_eigen_cuda::eligible(mplapack_eigen_cuda::Routine::bdsqr, BDSQR_ENV, BDSQR_ENV "_MIN",
+                                       BDSQR_PREFIX "CUDA", n, ncvt, nru, ncc, std::is_same_v<BdsqrElement,COMPLEX>) ||
+        !mplapack_eigen_cuda::globals(BDSQR_PREFIX "CUDA_NGPUS", BDSQR_PREFIX "LAPACK_CUDA", true)) return false;
 #ifdef MPLAPACK_BUILD_WITH_MPFR
-    if (!flag(BDSQR_ENV) || flag(BDSQR_PREFIX "LAPACK_CUDA", "0") || flag(BDSQR_PREFIX "CUDA", "0") ||
-        (std::getenv(BDSQR_PREFIX "CUDA_NGPUS") && !flag(BDSQR_PREFIX "CUDA_NGPUS")) ||
-        (!ncvt && !nru && !ncc) || !bdsqr_plan(n)) return false;
+    if (!bdsqr_plan(n)) return false;
 #else
 #if !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(QD_FMS) || !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__)
     return false;
 #endif
-    if (!mplapack_eigen_cuda::eligible(mplapack_eigen_cuda::Routine::bdsqr, BDSQR_ENV, BDSQR_ENV "_MIN",
-                                       BDSQR_PREFIX "CUDA", n, ncvt, nru, ncc) ||
-        !mplapack_eigen_cuda::globals(BDSQR_PREFIX "CUDA_NGPUS", BDSQR_PREFIX "LAPACK_CUDA", true) ||
-        std::fegetround() != FE_TONEAREST) return false;
+    if (std::fegetround() != FE_TONEAREST) return false;
 #if (defined(__i386__) || defined(__x86_64__)) && defined(__SSE__)
     if (_mm_getcsr() & ((1u << 15) | (1u << 6) | (3u << 13))) return false;
 #else
     return false;
 #endif
 #endif
-    if (const char *v = std::getenv(BDSQR_ENV "_MIN")) {
-        char *end = nullptr;
-        long threshold = std::strtol(v, &end, 10);
-        if (end == v || *end || threshold < 0 || n < threshold) return false;
-    }
     const bool lower = uplo && (*uplo == 'L' || *uplo == 'l');
     constexpr INTEGER limit = std::numeric_limits<INTEGER>::max();
     if (!uplo || (!lower && *uplo != 'U' && *uplo != 'u') || n < 2 || n > INT_MAX || n > limit / 1000 ||
@@ -248,8 +241,8 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
         (nru && (ldu > limit / n || uintmax_t(ldu) > SIZE_MAX)) ||
         (ncc && (ldc > (limit - n) / ncc || uintmax_t(ldc) > SIZE_MAX)) ||
         size_t(n) > PTRDIFF_MAX / sizeof(REAL) / 4) return false;
-#ifndef MPLAPACK_BUILD_WITH_MPFR
     mplapack_eigen_cuda::Attempt attempt;
+#ifndef MPLAPACK_BUILD_WITH_MPFR
     if (!attempt.rotations(n, sizeof(BdsqrElement), ncvt, nru, ncc)) return false;
 #endif
     try {
@@ -270,7 +263,7 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
         for (auto &a : operands) for (auto &b : operands) if (&a < &b && a.overlaps(b)) return false;
 #ifdef MPLAPACK_BUILD_WITH_MPFR
         std::lock_guard<std::mutex> lock(mplapack_mpfr_cuda_host::gpu_mutex());
-        if (!bdsqr_fits(n,ncvt,nru,ncc)) return false;
+        if (!bdsqr_fits(attempt,n,ncvt,nru,ncc)) return false;
         bdsqr_check(d, n);
         bdsqr_check(e, h);
         bdsqr_check(work, 4*h, false); // output only

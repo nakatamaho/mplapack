@@ -1,4 +1,5 @@
 // Public MPFR LAPACK accelerator entries. CPU fallback belongs to dispatchers.
+#include "../../../../mplapack/optimized/common/eigen_cuda_policy.h"
 #include <mpblas_mpfr_cuda.h>
 #include <mplapack_mpfr.h>
 #include <chrono>
@@ -58,13 +59,10 @@ static bool factor_call(bool chol,const char *uplo,long m,long n,mpfr_class *a,l
     if(m<=0 || n<=0 || lda<m || !a || (!chol && !ipiv)) return false;
     bool upper=chol && uplo && (*uplo=='U' || *uplo=='u');
     if(chol && !upper && (!uplo || (*uplo!='L' && *uplo!='l'))) return false;
-    // Retuned warm CPU-library comparisons: LU is parity at 512, wins at
+    // Many-thread warm CPU-library comparisons: LU is parity at 512, wins at
     // 1024; Cholesky's clear both-triangle win starts at 2048.
-    const long default_minimum=chol?2048:1024;
-    long minimum=env_long("MPLAPACK_MPFR_LAPACK_CUDA_MIN",default_minimum);
-    if(minimum<0) minimum=default_minimum;
     if(!env_long("MPLAPACK_MPFR_CUDA",1) || !env_long("MPLAPACK_MPFR_LAPACK_CUDA",1) ||
-       std::min(m,n)<minimum) return false;
+       !lapack_cuda::enabled("MPLAPACK_MPFR",chol?lapack_cuda::potrf:lapack_cuda::getrf,false,std::min(m,n))) return false;
     if(mpfr_get_default_rounding_mode()!=MPFR_RNDN ||
        mpfr_get_emax()!=RT_DEVICE_EMAX || mpfr_get_emin()!=-RT_DEVICE_EMAX) return false;
     long prec=mpfrxx::default_precision_bits();
@@ -72,6 +70,8 @@ static bool factor_call(bool chol,const char *uplo,long m,long n,mpfr_class *a,l
     // Reject both device-size and host-address overflow before reading A.
     if((size_t)n>std::numeric_limits<size_t>::max()/(size_t)m/((prec+63)/64*8+16) ||
        (size_t)n>std::numeric_limits<size_t>::max()/(size_t)lda/sizeof(mpfr_class)) return false;
+    mplapack_eigen_cuda::Attempt attempt;
+    if (!attempt.ready()) return false;
     try {
         std::lock_guard<std::mutex> lock(gpu_mutex());
         bool fixed=false;

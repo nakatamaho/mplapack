@@ -2,29 +2,40 @@
 #include <cstdlib>
 #include <cstddef>
 #include <cstring>
-#include <cerrno>
+#include <type_traits>
+#include "lapack_cuda_policy.h"
 
 namespace mplapack_eigen_cuda {
-// Single V100 vs Xeon Gold 5122. Explicit opt-in retains the old minima.
-enum class Routine { steqr, bdsqr, sytrd, gebrd, qr };
+#ifdef MPLAPACK_ATTEMPT_NS
+inline namespace MPLAPACK_ATTEMPT_NS {
+#endif
+enum class Routine { steqr=lapack_cuda::steqr, bdsqr=lapack_cuda::bdsqr, sytrd=lapack_cuda::sytrd,
+                     gebrd=lapack_cuda::gebrd, qr=lapack_cuda::geqrf, form=lapack_cuda::orgqr };
 inline bool globals(const char *ngpus, const char *lapack, bool rotations) {
     const char *g = std::getenv(ngpus), *l = std::getenv(lapack);
     return (!g || !std::strcmp(g,"1")) &&
            (!l || (rotations ? std::strcmp(l,"0") != 0 : !std::strcmp(l,"1")));
 }
 inline bool eligible(Routine routine, const char *key, const char *minimum, const char *cuda,
-                     long long n, long long ncvt = 0, long long nru = 0, long long ncc = 0) {
+                     long long n, long long ncvt = 0, long long nru = 0, long long ncc = 0, bool complex = false) {
     const char *mode = std::getenv(key);
     if (mode && std::strcmp(mode, "1")) return false;
     const bool rotations = routine == Routine::steqr || routine == Routine::bdsqr;
-    long threshold = mode ? (rotations ? 2 : 129) : (rotations ? 64 : routine == Routine::qr ? 192 : 160);
-    if (const char *s = std::getenv(minimum)) {
-        char *end;
-        errno = 0;
-        threshold = std::strtol(s, &end, 10);
-        if (errno || end == s || *end || threshold < 0) return false;
+    auto b = lapack_cuda::backend(cuda);
+    auto op = static_cast<lapack_cuda::Op>(routine);
+    long threshold = lapack_cuda::specific(b,op,complex);
+    if (threshold == lapack_cuda::absent) {
+        if (const char *s = std::getenv(minimum)) {
+            if (!mode && rotations && b==lapack_cuda::mpfr && lapack_cuda::threads()>8) return false;
+            char *end;
+            errno = 0;
+            threshold = std::strtol(s, &end, 10);
+            if (errno || end == s || *end || threshold < 0) return false;
+        } else if (mode) {
+            threshold = b==lapack_cuda::mpfr && op==lapack_cuda::bdsqr ? 512 : rotations ? 2 : 129;
+        } else threshold = lapack_cuda::minimum(b,op,complex,lapack_cuda::threads());
     }
-    if (n < threshold) return false;
+    if (!lapack_cuda::meets(n,threshold)) return false;
     if (const char *s = std::getenv(cuda))
         if (!std::strcmp(s, "0")) return false;
     // Conservative width heuristic, not a measured crossover.
@@ -38,23 +49,20 @@ inline bool eligible(Routine routine, const char *key, const char *minimum, cons
     return true;
 }
 
-// Defined in the resident rotations CUDA TU. Call only after host gates.
-#if defined(MPLAPACK_BUILD_WITH_DD)
-#define MPLAPACK_ATTEMPT_NS dd_backend
-#elif defined(MPLAPACK_BUILD_WITH_TD)
-#define MPLAPACK_ATTEMPT_NS td_backend
-#elif defined(MPLAPACK_BUILD_WITH_QD)
-#define MPLAPACK_ATTEMPT_NS qd_backend
-#endif
+// Defined in cuda_attempt.cpp. Construct after host gates, before resources.
 #ifdef MPLAPACK_ATTEMPT_NS
-inline namespace MPLAPACK_ATTEMPT_NS {
 class Attempt {
     bool clean;
     size_t held = 0;
 public:
+#if defined(MPLAPACK_MPFR_CUDA_HOST_EMULATION) || defined(MPLAPACK_GEMM_CUDA_HOST_EMULATION)
+    Attempt() : clean(true) {}
+#else
     Attempt();
-    Attempt(const Attempt &) = delete;
     ~Attempt();
+#endif
+    Attempt(const Attempt &) = delete;
+    bool ready() const { return clean; }
     bool reserve(size_t host, size_t device = 0);
     bool rotations(size_t n, size_t element, size_t vt, size_t u, size_t c);
 };

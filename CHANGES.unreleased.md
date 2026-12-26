@@ -1,5 +1,9 @@
 # MPLAPACK – unreleased changes
 
+## CUDA LAPACK dispatch
+
+- Select [resident LAPACK defaults](mplapack/optimized/common/CUDA_DEFAULTS.md) per call for 1–8 versus 9+ OpenMP threads. Eligible 512-bit MPFR STEQR/BDSQR rotations are automatic with few threads. Add per-routine order and standalone RHS overrides, including `never`. BLAS gates are unchanged.
+
 ## BLAS
 
 The blocked CPU kernels for SYRK, SYR2K, HERK, HER2K, HEMM, TRMM and TRSM no longer read the unstored triangle or an implicit unit diagonal.

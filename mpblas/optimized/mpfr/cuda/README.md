@@ -17,10 +17,13 @@ reusing these factors without a device round trip before solving. Opt-in
 real/complex `trtri`, `lauum`, `potri`, and `getri` entries are described in
 [Device-resident inverses](#device-resident-inverses-goal-11) below.
 
-## Opt-in resident eigenvectors (STEQR)
+See [current resident LAPACK defaults and per-routine overrides](../../../../mplapack/optimized/common/CUDA_DEFAULTS.md).
+The historical factor and solve measurements below predate the 1–8 thread gates.
+
+## Resident eigenvectors (STEQR)
 
 `MPLAPACK_MPFR_STEQR_CUDA=1` enables `Rsteqr_mpfr_cuda` and
-`Csteqr_mpfr_cuda` for `COMPZ=V` only (default off). Use the current CUDA
+`Csteqr_mpfr_cuda` for `COMPZ=V` only (automatic from n=64 at 1–8 threads, opt-in otherwise). Use the current CUDA
 device; `MPLAPACK_MPFR_CUDA_NGPUS` must be unset or exactly `1`.
 `MPLAPACK_MPFR_CUDA=0` or `MPLAPACK_MPFR_LAPACK_CUDA=0` vetoes it.
 `MPLAPACK_MPFR_STEQR_CUDA_MIN` is an inclusive order threshold (minimum
@@ -39,7 +42,10 @@ range failure or CUDA failure; public STEQR then runs its ordinary CPU path.
 counts and seconds for staging/upload, scalar iteration through stream drain,
 and download/unpacking (excluding final swaps and commit).
 
-## Opt-in resident singular vectors (BDSQR)
+## Resident singular vectors (BDSQR)
+
+Automatic from n=512 at 1–8 threads when each active width is at least
+min(n,64); explicit mode bypasses this width test.
 
 `MPLAPACK_MPFR_BDSQR_CUDA=1` enables `Rbdsqr_mpfr_cuda` and
 `Cbdsqr_mpfr_cuda` on one device. The inclusive order threshold
@@ -421,7 +427,7 @@ Settings are read on every factorization call:
 | Variable | Meaning |
 |---|---|
 | `MPLAPACK_MPFR_LAPACK_CUDA=0` | disable resident factorization |
-| `MPLAPACK_MPFR_LAPACK_CUDA_MIN=N` | minimum min(m,n); defaults Rgetrf 512, Rpotrf 2048 (measured below); one override applies to both |
+| `MPLAPACK_MPFR_LAPACK_CUDA_MIN=N` | minimum min(m,n); one override applies to all four factors unless overridden per routine |
 | `MPLAPACK_MPFR_LAPACK_FAST=1` | currently the same reference-order algorithm |
 | `MPLAPACK_MPFR_CUDA=0` | disable the MPFR GPU entries, including these |
 | `MPLAPACK_MPFR_CUDA_RUNTIME=0` | disable the cu_mpfr engine |
@@ -751,7 +757,7 @@ for raw cold/warm data, host-load caveats and limited verification.
 See [solver controls](../../../../mplapack/optimized/common/Rsolver_cuda.md).
 These are measured eligibility points, not extrapolated exact crossovers;
 other precisions retain the conservative shared policy. One explicit
-`MPLAPACK_MPFR_LAPACK_CUDA_MIN` overrides all four factors. Real defaults
+`MPLAPACK_MPFR_LAPACK_CUDA_MIN` overrides all four factors. Many-thread real defaults
 are now Rgetrf 1024 / Rpotrf 2048: LU at 512 is only warm CPU/GPU
 parity (0.302/0.303 s). Cgetrf stays 1024, Cpotrf stays 4096. MPFR
 Lower Rpotrf 1024 has residual CPU-fallback overhead; its root cause is

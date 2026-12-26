@@ -116,7 +116,7 @@ bool enabled(const char *name) {
     const char *s = std::getenv(name);
     return s && !std::strcmp(s,"1");
 }
-bool supported(INTEGER k, bool complex) {
+bool supported(INTEGER k, bool complex, bool form) {
 #if !defined(__SSE2__) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__) || !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(QD_FMS)
     return false;
 #else
@@ -124,7 +124,7 @@ bool supported(INTEGER k, bool complex) {
     const char *block = std::getenv("MPLAPACK_BLAS_BLOCK");
     if (block && *block && std::strcmp(block,"0") && std::strcmp(block,"1")) return false;
     using namespace mplapack_eigen_cuda;
-    if (!eligible(Routine::qr, QR_ENV "QR_CUDA", QR_ENV "QR_CUDA_MIN", QR_ENV "CUDA", k) ||
+    if (!eligible(form ? Routine::form : Routine::qr, QR_ENV "QR_CUDA", QR_ENV "QR_CUDA_MIN", QR_ENV "CUDA", k,0,0,0,complex) ||
         !globals(QR_ENV "CUDA_NGPUS", QR_ENV "LAPACK_CUDA", false)) return false;
     for (auto name : {"MPLAPACK_MPBLAS_FAST", QR_ENV "GEMM_WINOGRAD_CUTOFF",
                       QR_ENV "GEMM_OZAKI", QR_ENV "CUDA_WINOGRAD_CUTOFF",
@@ -160,7 +160,7 @@ template<class T> bool run(bool form, INTEGER m, INTEGER n, INTEGER k,
     constexpr bool complex = std::is_same<T,COMPLEX>::value;
     static_assert(sizeof(REAL)==QR_LIMBS*8 && offsetof(REAL,x)==0);
     static_assert(sizeof(COMPLEX)==2*sizeof(REAL) && std::is_trivially_copyable<T>::value);
-    if (!supported(k,complex)) return false;
+    if (!supported(k,complex,form)) return false;
     // Conservative LP64 and grid limits. Only full panels with a nonempty
     // host tail; a different environment plan simply uses the old driver.
     if (sizeof(long)<8 || sizeof(size_t)<8 || m>65535 || n>65535 || lda<m ||

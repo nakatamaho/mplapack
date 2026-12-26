@@ -76,7 +76,11 @@ the next applicable value (built-in minimum or enabled for the veto). Decimal
 `strtol` accepts leading whitespace and `+`, rejects trailing characters here,
 and saturates positive overflow at `LONG_MAX`.
 
-Default minimum n (inclusive):
+See [current thread-dependent defaults](CUDA_DEFAULTS.md). Per-routine
+`<P>_<ROUTINE>_CUDA_MIN` overrides both legacy settings, e.g.
+`MPLAPACK_DD_RGETRI_CUDA_MIN=never`.
+
+V100 minimum n (inclusive, 1–8 threads only):
 
 | Backend | Rtrtri | Rlauum | Rpotri | Rgetri | Ctrtri | Clauum | Cpotri | Cgetri |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
