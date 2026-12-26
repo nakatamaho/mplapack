@@ -1,0 +1,13 @@
+2026-12-26T05:47:03 dd geqrf R end
+2026-12-26T05:47:28 dd geqrf C end
+2026-12-26T05:48:05 dd orgqr R end
+2026-12-26T05:49:40 dd orgqr C end
+2026-12-26T05:50:12 td geqrf R end
+2026-12-26T05:51:24 td geqrf C end
+2026-12-26T05:53:02 td orgqr R end
+2026-12-26T05:58:54 td orgqr C end
+2026-12-26T05:59:52 qd geqrf R end
+2026-12-26T06:01:50 qd geqrf C end
+2026-12-26T06:04:56 qd orgqr R end
+2026-12-26T06:16:18 qd orgqr C end
+2026-12-26T06:16:18 done errors=0

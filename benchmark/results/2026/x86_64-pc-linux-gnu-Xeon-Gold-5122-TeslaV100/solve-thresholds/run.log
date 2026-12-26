@@ -1,0 +1,165 @@
+2026-12-26T06:44:04 dd getrs R end
+2026-12-26T06:44:47 dd potrs R end
+2026-12-26T06:46:53 dd gesv R end
+2026-12-26T06:48:26 dd posv R end
+2026-12-26T06:51:09 dd getrs C end
+2026-12-26T06:53:10 dd potrs C end
+2026-12-26T06:55:56 dd gesv C end
+2026-12-26T06:58:42 dd posv C end
+2026-12-26T07:00:46 td getrs R end
+2026-12-26T07:02:28 td potrs R end
+2026-12-26T07:09:06 td gesv R end
+2026-12-26T07:13:45 td posv R end
+2026-12-26T07:19:55 td getrs C nrhs=n cpu stopped after n=1536
+2026-12-26T07:19:55 td getrs C end
+2026-12-26T07:25:55 td potrs C nrhs=n cpu stopped after n=1024
+2026-12-26T07:25:55 td potrs C end
+2026-12-26T07:32:42 td gesv C nrhs=n cpu stopped after n=1536
+2026-12-26T07:32:42 td gesv C end
+2026-12-26T07:41:17 td posv C nrhs=n cpu stopped after n=1024
+2026-12-26T07:41:17 td posv C end
+2026-12-26T07:44:52 qd getrs R end
+2026-12-26T07:47:45 qd potrs R end
+2026-12-26T07:49:28 qd gesv R nrhs=1 cpu stopped after n=1536
+2026-12-26T07:51:13 qd gesv R nrhs=16 cpu stopped after n=1536
+2026-12-26T07:53:01 qd gesv R nrhs=128 cpu stopped after n=1536
+2026-12-26T07:55:34 qd gesv R nrhs=n cpu stopped after n=1536
+2026-12-26T07:55:34 qd gesv R end
+2026-12-26T08:03:22 qd posv R nrhs=n cpu stopped after n=1536
+2026-12-26T08:03:22 qd posv R end
+2026-12-26T08:15:08 qd getrs C nrhs=n cpu stopped after n=1536
+2026-12-26T08:15:08 qd getrs C end
+2026-12-26T08:48:13 dd getrs R end
+2026-12-26T08:48:13 dd potrs R end
+2026-12-26T08:48:13 dd gesv R end
+2026-12-26T08:48:13 dd posv R end
+2026-12-26T08:48:13 dd getrs C end
+2026-12-26T08:48:13 dd potrs C end
+2026-12-26T08:48:13 dd gesv C end
+2026-12-26T08:48:13 dd posv C end
+2026-12-26T08:48:13 td getrs R end
+2026-12-26T08:48:13 td potrs R end
+2026-12-26T08:48:13 td gesv R end
+2026-12-26T08:48:13 td posv R end
+2026-12-26T08:48:13 td getrs C end
+2026-12-26T08:48:13 td potrs C end
+2026-12-26T08:48:13 td gesv C end
+2026-12-26T08:48:13 td posv C end
+2026-12-26T08:48:13 qd getrs R end
+2026-12-26T08:48:13 qd potrs R end
+2026-12-26T08:48:13 qd gesv R end
+2026-12-26T08:48:13 qd posv R end
+2026-12-26T08:48:13 qd getrs C end
+2026-12-26T08:53:02 qd potrs C nrhs=n cpu stopped after n=1536
+2026-12-26T08:53:02 qd potrs C end
+2026-12-26T09:04:53 qd gesv C nrhs=n cpu stopped after n=1536
+2026-12-26T09:04:53 qd gesv C end
+2026-12-26T09:16:22 qd posv C nrhs=n cpu stopped after n=1536
+2026-12-26T09:16:22 qd posv C end
+2026-12-26T09:24:08 mpfr512 getrs R nrhs=128 gpu stopped after n=1536
+2026-12-26T09:28:19 mpfr512 getrs R nrhs=n gpu stopped after n=1536
+2026-12-26T09:31:47 mpfr512 getrs R nrhs=n cpu stopped after n=1024
+2026-12-26T09:31:47 mpfr512 getrs R end
+2026-12-26T09:45:11 mpfr512 potrs R nrhs=n cpu stopped after n=1024
+2026-12-26T09:45:11 mpfr512 potrs R end
+2026-12-26T09:49:14 mpfr512 gesv R nrhs=1 cpu stopped after n=1536
+2026-12-26T09:53:47 mpfr512 gesv R nrhs=16 cpu stopped after n=1536
+2026-12-26T09:59:26 mpfr512 gesv R nrhs=128 cpu stopped after n=1536
+2026-12-26T10:05:44 mpfr512 gesv R nrhs=n cpu stopped after n=1024
+2026-12-26T10:05:44 mpfr512 gesv R end
+2026-12-26T10:14:38 mpfr512 posv R nrhs=16 cpu stopped after n=2048
+2026-12-26T10:19:20 mpfr512 posv R nrhs=128 cpu stopped after n=1536
+2026-12-26T10:25:11 mpfr512 posv R nrhs=n cpu stopped after n=1024
+2026-12-26T10:25:12 mpfr512 posv R end
+2026-12-26T10:28:25 mpfr512 getrs C nrhs=1 gpu stopped after n=2048
+2026-12-26T10:32:46 mpfr512 getrs C nrhs=16 gpu stopped after n=2048
+2026-12-26T10:36:40 mpfr512 getrs C nrhs=128 gpu stopped after n=1536
+2026-12-26T10:39:45 mpfr512 getrs C nrhs=128 cpu stopped after n=1024
+2026-12-26T10:43:49 mpfr512 getrs C nrhs=n gpu stopped after n=1536
+2026-12-26T10:46:12 mpfr512 getrs C nrhs=n cpu stopped after n=512
+2026-12-26T10:46:12 mpfr512 getrs C end
+2026-12-26T10:49:12 mpfr512 potrs C nrhs=1 gpu stopped after n=1536
+2026-12-26T10:52:58 mpfr512 potrs C nrhs=16 gpu stopped after n=1536
+2026-12-26T10:57:49 mpfr512 potrs C nrhs=128 gpu stopped after n=1536
+2026-12-26T11:00:26 mpfr512 potrs C nrhs=128 cpu stopped after n=1024
+2026-12-26T11:02:39 mpfr512 potrs C nrhs=n gpu stopped after n=1024
+2026-12-26T11:04:39 mpfr512 potrs C nrhs=n cpu stopped after n=512
+2026-12-26T11:04:39 mpfr512 potrs C end
+2026-12-26T11:07:15 mpfr512 gesv C nrhs=1 gpu stopped after n=1536
+2026-12-26T11:10:54 mpfr512 gesv C nrhs=1 cpu stopped after n=1024
+2026-12-26T11:13:33 mpfr512 gesv C nrhs=16 gpu stopped after n=1536
+2026-12-26T11:17:21 mpfr512 gesv C nrhs=16 cpu stopped after n=1024
+2026-12-26T11:20:01 mpfr512 gesv C nrhs=128 gpu stopped after n=1536
+2026-12-26T11:22:18 mpfr512 gesv C nrhs=128 cpu stopped after n=768
+2026-12-26T11:26:55 mpfr512 gesv C nrhs=n gpu stopped after n=1536
+2026-12-26T11:28:39 mpfr512 gesv C nrhs=n cpu stopped after n=512
+2026-12-26T11:28:39 mpfr512 gesv C end
+2026-12-26T11:32:02 mpfr512 posv C nrhs=1 gpu stopped after n=1536
+2026-12-26T11:33:52 mpfr512 posv C nrhs=1 cpu stopped after n=1024
+2026-12-26T11:37:35 mpfr512 posv C nrhs=16 gpu stopped after n=1536
+2026-12-26T11:39:35 mpfr512 posv C nrhs=16 cpu stopped after n=1024
+2026-12-26T11:43:39 mpfr512 posv C nrhs=128 gpu stopped after n=1536
+2026-12-26T11:47:05 mpfr512 posv C nrhs=128 cpu stopped after n=1024
+2026-12-26T11:49:30 mpfr512 posv C nrhs=n gpu stopped after n=1024
+2026-12-26T11:54:08 mpfr512 posv C nrhs=n cpu stopped after n=768
+2026-12-26T11:54:08 mpfr512 posv C end
+2026-12-26T11:54:08 done errors=0
+2026-12-26T11:54:51 dd getrs R end
+2026-12-26T11:55:19 dd potrs R end
+2026-12-26T11:56:37 dd gesv R end
+2026-12-26T11:57:53 dd posv R end
+2026-12-26T11:59:50 dd getrs C end
+2026-12-26T12:01:06 dd potrs C end
+2026-12-26T12:03:01 dd gesv C end
+2026-12-26T12:04:55 dd posv C end
+2026-12-26T12:06:27 td getrs R end
+2026-12-26T12:07:31 td potrs R end
+2026-12-26T12:09:04 td gesv R end
+2026-12-26T12:10:16 td posv R end
+2026-12-26T12:14:15 td getrs C nrhs=n default stopped after n=1536
+2026-12-26T12:14:15 td getrs C end
+2026-12-26T12:18:32 td potrs C nrhs=n default stopped after n=1024
+2026-12-26T12:18:32 td potrs C end
+2026-12-26T12:21:30 td gesv C nrhs=n default stopped after n=1536
+2026-12-26T12:21:30 td gesv C end
+2026-12-26T12:28:19 td posv C nrhs=n default stopped after n=1024
+2026-12-26T12:28:19 td posv C end
+2026-12-26T12:30:56 qd getrs R end
+2026-12-26T12:32:48 qd potrs R end
+2026-12-26T12:34:54 qd gesv R end
+2026-12-26T12:37:00 qd posv R end
+2026-12-26T12:45:05 qd getrs C nrhs=n default stopped after n=1536
+2026-12-26T12:45:06 qd getrs C end
+2026-12-26T12:49:20 qd potrs C nrhs=n default stopped after n=1536
+2026-12-26T12:49:20 qd potrs C end
+2026-12-26T12:53:56 qd gesv C nrhs=n default stopped after n=1536
+2026-12-26T12:53:56 qd gesv C end
+2026-12-26T13:01:41 qd posv C nrhs=n default stopped after n=1536
+2026-12-26T13:01:41 qd posv C end
+2026-12-26T13:09:00 mpfr512 getrs R nrhs=n default stopped after n=1024
+2026-12-26T13:09:00 mpfr512 getrs R end
+2026-12-26T13:14:07 mpfr512 potrs R nrhs=n default stopped after n=1024
+2026-12-26T13:14:07 mpfr512 potrs R end
+2026-12-26T13:24:40 mpfr512 gesv R end
+2026-12-26T13:30:23 mpfr512 posv R nrhs=128 default stopped after n=1536
+2026-12-26T13:33:45 mpfr512 posv R nrhs=n default stopped after n=1024
+2026-12-26T13:33:45 mpfr512 posv R end
+2026-12-26T13:36:45 mpfr512 getrs C nrhs=1 default stopped after n=2048
+2026-12-26T13:38:59 mpfr512 getrs C nrhs=16 default stopped after n=1536
+2026-12-26T13:42:18 mpfr512 getrs C nrhs=128 default stopped after n=1024
+2026-12-26T13:44:30 mpfr512 getrs C nrhs=n default stopped after n=512
+2026-12-26T13:44:30 mpfr512 getrs C end
+2026-12-26T13:49:06 mpfr512 potrs C nrhs=128 default stopped after n=1024
+2026-12-26T13:51:11 mpfr512 potrs C nrhs=n default stopped after n=512
+2026-12-26T13:51:11 mpfr512 potrs C end
+2026-12-26T13:54:17 mpfr512 gesv C nrhs=1 default stopped after n=1536
+2026-12-26T13:55:55 mpfr512 gesv C nrhs=16 default stopped after n=768
+2026-12-26T13:58:16 mpfr512 gesv C nrhs=128 default stopped after n=768
+2026-12-26T14:00:05 mpfr512 gesv C nrhs=n default stopped after n=512
+2026-12-26T14:00:05 mpfr512 gesv C end
+2026-12-26T14:02:02 mpfr512 posv C nrhs=1 default stopped after n=1024
+2026-12-26T14:04:08 mpfr512 posv C nrhs=16 default stopped after n=1024
+2026-12-26T14:07:39 mpfr512 posv C nrhs=128 default stopped after n=1024
+2026-12-26T14:12:23 mpfr512 posv C nrhs=n default stopped after n=768
+2026-12-26T14:12:23 mpfr512 posv C end
+2026-12-26T14:12:23 done errors=0

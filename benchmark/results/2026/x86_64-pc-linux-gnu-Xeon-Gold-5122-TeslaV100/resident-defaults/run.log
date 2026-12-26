@@ -1,0 +1,36 @@
+2026-12-25T19:08:06 dd syev R end
+2026-12-25T19:11:59 dd syev C end
+2026-12-25T19:15:38 dd gesvd R end
+2026-12-25T19:16:38 dd syev R end
+2026-12-25T19:16:38 dd syev C end
+2026-12-25T19:16:38 dd gesvd R end
+2026-12-25T19:23:19 dd gesvd C end
+2026-12-25T19:23:56 dd geqrf R end
+2026-12-25T19:24:54 dd geqrf C end
+2026-12-25T19:25:42 dd orgqr R end
+2026-12-25T19:27:12 dd orgqr C end
+2026-12-25T19:34:44 td syev R end
+2026-12-25T19:47:39 td syev C end
+2026-12-25T20:00:02 td gesvd R end
+2026-12-25T20:23:21 td gesvd C off stopped after n=1024
+2026-12-25T20:23:21 td gesvd C end
+2026-12-25T20:24:01 td geqrf R end
+2026-12-25T20:26:10 td geqrf C end
+2026-12-25T20:27:47 td orgqr R end
+2026-12-25T20:33:22 td orgqr C end
+2026-12-25T20:50:16 qd syev R off stopped after n=1024
+2026-12-25T20:50:16 qd syev R end
+2026-12-25T21:19:20 qd syev C off stopped after n=1024
+2026-12-25T21:19:20 qd syev C end
+2026-12-25T21:48:56 qd gesvd R off stopped after n=1024
+2026-12-25T21:48:56 qd gesvd R end
+2026-12-25T22:18:57 qd gesvd C off stopped after n=768
+2026-12-25T22:18:57 qd gesvd C end
+2026-12-25T22:19:47 qd geqrf R end
+2026-12-25T22:21:24 qd geqrf C end
+2026-12-25T22:24:24 qd orgqr R end
+2026-12-25T22:35:28 qd orgqr C end
+2026-12-25T22:35:28 done errors=0
+2026-12-26T00:09:14 mpfr512 syev R end
+2026-12-26T00:23:44 mpfr512 syev C end
+2026-12-26T00:23:44 done errors=0
