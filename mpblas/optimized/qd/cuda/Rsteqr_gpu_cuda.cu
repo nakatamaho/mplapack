@@ -1,3 +1,4 @@
+#define MPLAPACK_BUILD_WITH_QD 1
 #include <qd/qd_complex.h>
 #include "../../common/Rgemm_cuda_ops_common.h"
 #include "../../../../mplapack/optimized/common/resident_rotations.cuh"

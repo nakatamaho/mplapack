@@ -1,6 +1,7 @@
 // Compile with the regular host compiler: the scalar iteration must see
 // exactly the same QD operators and flags as the CPU fallback.
 #include "resident_rotations.h"
+#include "eigen_cuda_policy.h"
 #include <algorithm>
 #include <cfenv>
 #include <cfloat>
@@ -44,7 +45,8 @@ bool STEQR_ENTRY(const char *compz, INTEGER n, REAL *d, REAL *e, SteqrElement *z
     return false;
 #endif
     if (!compz || (*compz != 'V' && *compz != 'v') || n < 2 || ldz < n || !d || !e || !z || !work ||
-        !steqr_flag(STEQR_ENV "STEQR_CUDA") || steqr_flag(STEQR_ENV "LAPACK_CUDA", "0") ||
+        !mplapack_eigen_cuda::eligible(mplapack_eigen_cuda::Routine::steqr, STEQR_ENV "STEQR_CUDA",
+                                       STEQR_ENV "STEQR_CUDA_MIN", STEQR_ENV "CUDA", n) ||
         std::fegetround() != FE_TONEAREST) return false;
 #if (defined(__i386__) || defined(__x86_64__)) && defined(__SSE__)
     // FTZ, DAZ and SSE rounding control are independent of the x87 mode.
@@ -54,25 +56,22 @@ bool STEQR_ENTRY(const char *compz, INTEGER n, REAL *d, REAL *e, SteqrElement *z
     // fegetround alone cannot rule out flushing subnormals.
     return false;
 #endif
-    if (std::getenv(STEQR_ENV "CUDA_NGPUS") && !steqr_flag(STEQR_ENV "CUDA_NGPUS", "1")) return false;
-    if (const char *v = std::getenv(STEQR_ENV "STEQR_CUDA_MIN")) {
-        char *end = nullptr;
-        const long threshold = std::strtol(v, &end, 10);
-        if (end == v || *end || threshold < 0 || n < threshold) return false;
-    }
+    if (!mplapack_eigen_cuda::globals(STEQR_ENV "CUDA_NGPUS", STEQR_ENV "LAPACK_CUDA", true)) return false;
     const size_t m = n;
     if (n > INT_MAX || n > std::numeric_limits<INTEGER>::max() / 30 ||
         n > std::numeric_limits<INTEGER>::max() / ldz ||
         size_t(ldz) > PTRDIFF_MAX / sizeof(SteqrElement) / m) return false;
+    mplapack_eigen_cuda::Attempt attempt;
+    if (!attempt.rotations(m, sizeof(SteqrElement), 0, m, 0)) return false;
     try {
         using Clock = std::chrono::steady_clock;
         const auto start = Clock::now();
+        auto gpu = mplapack_rotations::make_rows<REAL, SteqrElement>(m, m);
         std::vector<REAL> diag(d, d + n), off(e, e + (n - 1)), scratch(2 * (m - 1));
         std::vector<SteqrElement> shadow(m * m);
         for (size_t j = 0; j < m; ++j) std::copy_n(z + j * ldz, m, shadow.data() + j * m);
         if (!std::all_of(diag.begin(), diag.end(), finite_scalar) || !std::all_of(off.begin(), off.end(), finite_scalar) ||
             !std::all_of(shadow.begin(), shadow.end(), finite_element)) return false;
-        auto gpu = mplapack_rotations::make_rows<REAL, SteqrElement>(m, m);
         ResidentSteqr ctx{*gpu, shadow.data(), std::vector<unsigned char>(m - 1), {}};
         gpu->upload(shadow.data());
         const auto uploaded = Clock::now();

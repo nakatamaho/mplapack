@@ -2,6 +2,7 @@
 #include <mpblas.h>
 #include <mplapack.h>
 #include <cfloat>
+#include "../common/eigen_cuda_policy.h"
 #include <cfenv>
 #include <chrono>
 #include <cmath>
@@ -131,23 +132,19 @@ bool one(const char *key, bool fallback=false) {
     auto s=std::getenv(key);
     return s ? !std::strcmp(s,"1") : fallback;
 }
-bool supported(INTEGER n) {
+bool supported() {
 #if !defined(__SSE2__) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__) || __FINITE_MATH_ONLY__ || !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(QD_FMS)
     return false;
 #else
     if (std::fegetround()!=FE_TONEAREST || (_mm_getcsr() & 0xe040) ||
-        !one(TRD_ENV "CUDA_NGPUS",true) || !one(TRD_ENV "LAPACK_CUDA",true)) return false;
+        !mplapack_eigen_cuda::globals(TRD_ENV "CUDA_NGPUS", TRD_ENV "LAPACK_CUDA", false)) return false;
     for (auto key : {"MPLAPACK_MPBLAS_FAST", "MPLAPACK_LAPACK_FAST", TRD_ENV "GEMM_WINOGRAD_CUTOFF",
                      TRD_ENV "GEMM_OZAKI", TRD_ENV "CUDA_WINOGRAD_CUTOFF", TRD_ENV "CUDA_OZAKI",
                      TRD_ENV "CUDA_SLOPPY_ADD", TRD_ENV "CUDA_SLOPPY_MUL"}) {
         auto s=std::getenv(key);
         if (s && *s && std::strcmp(s,"0")) return false;
     }
-    auto s=std::getenv(TRD_ENV "SYTRD_CUDA_MIN");
-    if (!s) return n>=129;
-    char *end;
-    long threshold=std::strtol(s,&end,10);
-    return end!=s && !*end && threshold>=0 && threshold<=n;
+    return true;
 #endif
 }
 bool valid(const REAL &v) {
@@ -169,18 +166,24 @@ template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *
     const char *name=C?"Chetrd_" TRD_TYPE:"Rsytrd_" TRD_TYPE;
     static_assert(sizeof(V)==sizeof(REAL)*(C?2:1) && std::is_trivially_copyable_v<V>);
     static_assert(sizeof(REAL)==TRD_LIMBS*8 && offsetof(REAL,x)==0 && std::is_trivially_copyable<REAL>::value);
-    if (!one(TRD_ENV "SYTRD_CUDA")) return false;
+    if (!mplapack_eigen_cuda::eligible(mplapack_eigen_cuda::Routine::sytrd, TRD_ENV "SYTRD_CUDA",
+                                       TRD_ENV "SYTRD_CUDA_MIN", TRD_ENV "CUDA", n)) return false;
     bool verbose=one(TRD_ENV "SYTRD_CUDA_VERBOSE");
     auto decline=[&](const char *why) {
         if (verbose) std::fprintf(stderr,"%s_decline n=%ld reason=%s\n",name,long(n),why);
         return false;
     };
     constexpr INTEGER b=32;
-    if (sizeof(long)<8 || sizeof(size_t)<8 || n<=b || n>32768 || lda<n || lda>PTRDIFF_MAX/INTEGER(sizeof(V))/n || !supported(n))
+    if (sizeof(long)<8 || sizeof(size_t)<8 || n<=b || n>32768 || lda<n || lda>PTRDIFF_MAX/INTEGER(sizeof(V))/n || !supported())
         return decline("policy");
-    if (!fits<C>(n)) return decline("memory/device");
+    mplapack_eigen_cuda::Attempt attempt;
+    if (!attempt.reserve(sizeof(V)*n*(n+36)) || !fits<C>(n)) return decline("memory/device");
     try {
-        std::vector<V> A(n*n,V(0)), T(n,V(0)), W(n*b,V(0));
+        std::vector<V> A;
+        TRD_NS::times times;
+        std::unique_ptr<device<C>,decltype(&destroy<C>)> gpu(create<C>(n,upper,verbose,times),destroy<C>);
+        A.resize(size_t(n)*n,V(0));
+        std::vector<V> T(n,V(0)), W(n*b,V(0));
         std::vector<REAL> D(n), E(n,REAL(0));
         for (INTEGER j=0;j<n;++j) {
             for (INTEGER i=upper?0:j; i<(upper?j+1:n); ++i) {
@@ -188,9 +191,7 @@ template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *
                 A[i+j*n]=a[i+j*lda];
             }
         }
-        TRD_NS::times times;
-        std::unique_ptr<device<C>,decltype(&destroy<C>)> gpu(
-            create<C>(n,upper,verbose,A.data(),times),destroy<C>);
+        TRD_NS::upload(gpu.get(),A.data());
         const char *u=upper?"U":"L";
         double panels=0;
         INTEGER r=n;

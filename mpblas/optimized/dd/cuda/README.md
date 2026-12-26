@@ -1,10 +1,12 @@
-# Resident blocked QR (real and complex dd, experimental)
+# Resident blocked QR (real and complex dd)
 
-- `MPLAPACK_DD_QR_CUDA=1` opts `Rgeqrf`, `Rorgqr`, `Cgeqrf` and `Cungqr` into a single-device
-  path (off by default). Use the calling thread's current device;
+- `Rgeqrf`, `Rorgqr`, `Cgeqrf` and `Cungqr` automatically use the current
+  device from 192 reflectors (at least 1.05× on the measured V100 sizes).
+  `MPLAPACK_DD_QR_CUDA=1` retains the old minimum of 129; `0` disables QR.
   `MPLAPACK_DD_CUDA_NGPUS` and `MPLAPACK_DD_LAPACK_CUDA` must be unset or `1`.
-- `MPLAPACK_DD_QR_CUDA_MIN=N` sets the minimum reflector count (default
-  129; nonnegative). Only existing blocked plans with full panels and a
+- `MPLAPACK_DD_QR_CUDA_MIN=N` overrides either minimum with a nonnegative
+  reflector count (`min(m,n)` for factorization, `k` for generation).
+  Only existing blocked plans with full panels and a
   nonempty tail qualify. This never changes NB, NX or workspace queries.
 - `MPLAPACK_DD_QR_CUDA_VERBOSE=1` synchronizes phases and prints a commit
   line on stderr with dimensions, block size, panel count and seconds for
@@ -55,13 +57,41 @@ and an update stream are connected by ready/done events: each block row's
 next-panel segment is solved first, then the far segment overlaps the next
 diagonal factorization. Both streams are joined before publishing results.
 
+# Eigenvalue, SVD and QR defaults (dd)
+
+For `MPLAPACK_DD_{STEQR,BDSQR,SYTRD,GEBRD,QR}_CUDA`, unset selects automatic
+thresholds measured on one Tesla V100 with a Xeon Gold 5122. `0` disables
+that path; `1` retains the old opt-in minimum and skips the BDSQR width test.
+Appending `_MIN` overrides either order threshold, not other eligibility checks.
+`MPLAPACK_DD_CUDA=0` or `MPLAPACK_DD_LAPACK_CUDA=0` vetoes all five.
+With `MPLAPACK_DD_CUDA_NGPUS` unset or `1`, only the current device is used,
+even with two visible GPUs. Other settings decline. Below threshold there is
+no CUDA probe by these paths. With no device, the first eligible probe caches
+definitive absence (no device or insufficient driver). Concurrent first probes
+may race harmlessly; other failures retry. The process-lifetime count is not
+a health check: capacity is checked on each attempt. After CUDA initialization,
+exec before using CUDA in a forked child. Resident host staging is limited to
+2 GiB across concurrent attempts per library and half available physical memory
+per attempt where reported.
+
+| Suffix after `MPLAPACK_DD_` | Admission |
+|---|---|
+| Routine `_CUDA` | unset automatic; `1` opt-in; anything else disables |
+| Routine `_CUDA_MIN` | nonnegative decimal `strtol` (leading space or `+` accepted); malformed or overflow declines |
+| `CUDA` | only exact `0` vetoes |
+| `LAPACK_CUDA` | only `0` vetoes rotations; reductions and QR require unset or `1` |
+| `BLAS_CUDA` | independent; does not veto these paths |
+| `CUDA_NGPUS` | unset or `1` only |
+
 # BDSQR singular-vector rotations (dd)
 
-`MPLAPACK_DD_BDSQR_CUDA=1` opts `Rbdsqr` and `Cbdsqr` into resident VT/U/C updates
+`Rbdsqr` and `Cbdsqr` use resident VT/U/C updates
 on the calling thread's current device. Complex vectors use real rotations
 on both components, without conjugation. Controls are read per call:
 
-- `MPLAPACK_DD_BDSQR_CUDA_MIN` sets a nonnegative order threshold (default 2).
+- `MPLAPACK_DD_BDSQR_CUDA_MIN` sets a nonnegative order threshold (automatic 64, opt-in 2).
+  Each nonzero NCVT, NRU and NCC must be at least min(n,64) in automatic mode:
+  a conservative heuristic for separate launches, not a measured width crossover.
 - `MPLAPACK_DD_BDSQR_CUDA_VERBOSE=1` logs sweep, pair and ROT totals summed across VT, U and C,
   and seconds for pack, upload, host QR plus drain, download and replay including commit.
 - `MPLAPACK_DD_LAPACK_CUDA=0` disables offload.
@@ -79,11 +109,11 @@ then runs the CPU reference. Positive numerical INFO commits partial results.
 scalar iteration runs on the host. Neither selects a device or distributes
 work across GPUs. Complex Z uses two independent real lanes per row. Controls are read on each call:
 
-- `MPLAPACK_DD_STEQR_CUDA=1` opts in (disabled by default).
+- Automatic mode counts the n active rows of Z, not LDZ padding.
 - `MPLAPACK_DD_LAPACK_CUDA=0` vetoes offload even when opted in.
 - `MPLAPACK_DD_CUDA_NGPUS` must be unset or exactly `1`.
-- `MPLAPACK_DD_STEQR_CUDA_MIN=N` sets a nonnegative minimum n (effective
-  default and floor 2). Invalid values decline offload.
+- `MPLAPACK_DD_STEQR_CUDA_MIN=N` sets a nonnegative minimum n (automatic
+  64, opt-in and floor 2). Invalid values decline offload.
 - `MPLAPACK_DD_STEQR_CUDA_VERBOSE=1` reports n, sweep and rotation counts
   and wall seconds on stderr. Upload includes host copies, validation,
   allocation, packing and transfer; apply includes host iteration through
@@ -133,12 +163,12 @@ publication, but not allocation/initialization/free.
 
 # Resident symmetric/Hermitian tridiagonalization (dd, experimental)
 
-`MPLAPACK_DD_SYTRD_CUDA=1` opts `Rsytrd` and `Chetrd`
+`Rsytrd` and `Chetrd`
 (including calls from `Rsyev` and `Cheev`)
-into a one-device path for either triangle. Default off. Uses the current
+use a one-device path for either triangle on the current
 CUDA device; `MPLAPACK_DD_CUDA_NGPUS` and `MPLAPACK_DD_LAPACK_CUDA` must
 be unset or `1`. This switch is independent of GEMM and BLAS offload.
-`MPLAPACK_DD_SYTRD_CUDA_MIN` is the minimum n (nonnegative, default 129).
+`MPLAPACK_DD_SYTRD_CUDA_MIN` is the minimum n (nonnegative, automatic 160, opt-in 129).
 Only full-workspace NB=NX=32 plans with 32 < n <= 32768 qualify.
 Validation, queries, INFO and WORK(1) follow the original driver. Other
 workspace contents are scratch, not outputs.
@@ -166,10 +196,9 @@ Both CTest and make check run the device test with and without profiling.
 
 ### Resident real and complex bidiagonalization (experimental)
 
-`MPLAPACK_DD_GEBRD_CUDA=1` opts the dd CUDA library's `Rgebrd` and `Cgebrd` into
-single-device execution on the current device. Default off. Both shapes
+`Rgebrd` and `Cgebrd` use the current device. Both shapes
 are supported, including padded column-major arrays. The nonnegative
-`MPLAPACK_DD_GEBRD_CUDA_MIN` threshold applies to min(m,n) (default 129).
+`MPLAPACK_DD_GEBRD_CUDA_MIN` threshold applies to min(m,n) (automatic 160, opt-in 129).
 Requires NB=32, NX=128, min(m,n)>128, max(m,n)<=32768 and the full
 queried workspace. Queries, short workspaces and unblocked calls retain
 the original driver. Use one GPU, libQD3 BF add/multiply and QD_FMS,

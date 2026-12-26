@@ -15,6 +15,7 @@ miscdir = $(prefix)/misc
 dist_misc_SCRIPTS = \
 misc/cpu_os_detection.sh \
 misc/check_unique_symbols.sh \
+misc/check_cuda_precision_symbols.sh \
 misc/check_source_manifests.sh \
 misc/gen_blas_column_variants.py \
 misc/gen_blas_l2_ranges.py \

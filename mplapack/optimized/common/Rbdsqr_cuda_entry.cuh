@@ -55,10 +55,11 @@ struct Matrix {
     size_t stride, lanes, rows, cols;
     bool left;
     std::vector<BdsqrElement> shadow, stage;
-    std::unique_ptr<mplapack_rotations::Resident<REAL, BdsqrElement>> gpu;
+    using Rows = std::unique_ptr<mplapack_rotations::Resident<REAL, BdsqrElement>>;
+    Rows gpu;
 
-    Matrix(BdsqrElement *a, size_t ld, size_t r, size_t n, bool transpose)
-        : caller(a), stride(ld), lanes(r), rows(transpose ? n : r), cols(transpose ? r : n), left(transpose) {
+    Matrix(BdsqrElement *a, size_t ld, size_t r, size_t n, bool transpose, Rows &reserved)
+        : caller(a), stride(ld), lanes(r), rows(transpose ? n : r), cols(transpose ? r : n), left(transpose), gpu(std::move(reserved)) {
         if (!r) return;
         shadow.resize(rows * cols);
         for (size_t j = 0; j < cols; ++j) std::copy_n(a + j * ld, rows, shadow.data() + j * rows);
@@ -67,7 +68,9 @@ struct Matrix {
             stage.resize(shadow.size());
             transpose_tiles(true);
         }
+#ifdef MPLAPACK_BUILD_WITH_MPFR
         gpu = mplapack_rotations::make_rows<REAL, BdsqrElement>(r, n);
+#endif
     }
     INTEGER ld() const { return lanes ? rows : 1; }
     INTEGER inc() const { return left ? ld() : 1; }
@@ -206,8 +209,9 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
 #if !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(QD_FMS) || !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__)
     return false;
 #endif
-    if (!flag(BDSQR_ENV) || flag(BDSQR_PREFIX "LAPACK_CUDA", "0") ||
-        (std::getenv(BDSQR_PREFIX "CUDA_NGPUS") && !flag(BDSQR_PREFIX "CUDA_NGPUS", "1")) ||
+    if (!mplapack_eigen_cuda::eligible(mplapack_eigen_cuda::Routine::bdsqr, BDSQR_ENV, BDSQR_ENV "_MIN",
+                                       BDSQR_PREFIX "CUDA", n, ncvt, nru, ncc) ||
+        !mplapack_eigen_cuda::globals(BDSQR_PREFIX "CUDA_NGPUS", BDSQR_PREFIX "LAPACK_CUDA", true) ||
         std::fegetround() != FE_TONEAREST) return false;
 #if (defined(__i386__) || defined(__x86_64__)) && defined(__SSE__)
     if (_mm_getcsr() & ((1u << 15) | (1u << 6) | (3u << 13))) return false;
@@ -228,6 +232,10 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
         (nru && (ldu > limit / n || uintmax_t(ldu) > SIZE_MAX)) ||
         (ncc && (ldc > (limit - n) / ncc || uintmax_t(ldc) > SIZE_MAX)) ||
         size_t(n) > PTRDIFF_MAX / sizeof(REAL) / 4) return false;
+#ifndef MPLAPACK_BUILD_WITH_MPFR
+    mplapack_eigen_cuda::Attempt attempt;
+    if (!attempt.rotations(n, sizeof(BdsqrElement), ncvt, nru, ncc)) return false;
+#endif
     try {
         using Clock = std::chrono::steady_clock;
         const auto start = Clock::now();
@@ -237,13 +245,19 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
                            Span(u,nru,n,ldu,sizeof(BdsqrElement)),
                            Span(c,n,ncc,ldc,sizeof(BdsqrElement)),
                            Span(&info,1,1,1,sizeof(info))};
+        Matrix::Rows reserved[3];
+#ifndef MPLAPACK_BUILD_WITH_MPFR
+        const INTEGER lanes[] = {ncvt, nru, ncc};
+        for (int i = 0; i < 3; ++i) if (lanes[i])
+            reserved[i] = mplapack_rotations::make_rows<REAL, BdsqrElement>(lanes[i], n);
+#endif
         for (auto &a : operands) for (auto &b : operands) if (&a < &b && a.overlaps(b)) return false;
         std::vector<REAL> diag(d, d + n), off(e, e + h), scratch(4 * h, REAL(0.));
         check_finite(diag);
         check_finite(off);
-        Matrix t[] = {{vt, size_t(ldvt), size_t(ncvt), size_t(n), true},
-                      {u, size_t(ldu), size_t(nru), size_t(n), false},
-                      {c, size_t(ldc), size_t(ncc), size_t(n), true}};
+        Matrix t[] = {{vt, size_t(ldvt), size_t(ncvt), size_t(n), true, reserved[0]},
+                      {u, size_t(ldu), size_t(nru), size_t(n), false, reserved[1]},
+                      {c, size_t(ldc), size_t(ncc), size_t(n), true, reserved[2]}};
         ResidentBdsqr ctx{t, scratch.data(), h, lower ? size_t(!!nru + !!ncc) : 0};
         const auto packed = Clock::now();
         for (auto &a : t) if (a.gpu) a.gpu->upload(a.packed());

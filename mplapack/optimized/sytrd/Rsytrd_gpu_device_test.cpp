@@ -157,19 +157,21 @@ void coefficients(const char *u,bool verbose) {
     auto expected=a;
     UPDATE(u,"N",m,32,-V(1),v.data()+off,ld,w.data()+off,ld,1,expected.data()+off*(ld+1),ld);
     TRD_NS::times times;
-    auto p=TRD_NS::create<is_complex>(ld,upper,verbose,a.data(),times);
+    auto p=TRD_NS::create<is_complex>(ld,upper,verbose,times);
+    TRD_NS::upload(p,a.data());
     TRD_NS::update(p,m,v.data(),w.data());
     TRD_NS::download(p,0,ld,a.data());
     TRD_NS::destroy(p);
     require(!std::memcmp(a.data(),expected.data(),a.size()*sizeof(V)),"SYR2K coefficients");
 }
 #endif
-void test(const char *u,int n,int pattern,int lw,bool verbose) {
+void test(const char *u,int n,int pattern,int lw,bool verbose,bool automatic=false) {
     int ld=n+1+n%2;
     result r=input(n,ld,*u=='U',pattern), x=r;
     setenv(TRD_ENV "SYTRD_CUDA","0",1);
     r.run(u,n,ld,lw);
-    setenv(TRD_ENV "SYTRD_CUDA","1",1);
+    if (automatic) unsetenv(TRD_ENV "SYTRD_CUDA");
+    else setenv(TRD_ENV "SYTRD_CUDA","1",1);
     std::fprintf(stderr,"test %s n=%d pattern=%d lw=%d\n",u,n,pattern,lw);
     FILE *log=std::tmpfile();
     int saved=dup(2);
@@ -186,8 +188,10 @@ void test(const char *u,int n,int pattern,int lw,bool verbose) {
         hits+=std::strstr(line,LABEL "_resident ")!=nullptr;
     }
     std::fclose(log);
-    require(hits==int(verbose && n>32 && lw==32*n),"dispatch count");
-    if (n>32 && lw==32*n) require(r.used_scratch && !x.used_scratch,"blocked CPU replay");
+    bool blocked=n>32 && lw==32*n;
+    bool decline=automatic && n<160;
+    require(hits==int(verbose && blocked && !decline),"dispatch count");
+    if (blocked) require(r.used_scratch && x.used_scratch==decline,"blocked CPU replay");
     x.compare(r);
     if (n==79) reconstruct(u,n,ld,x);
 }
@@ -218,8 +222,12 @@ int main(int argc,char **argv) {
         else return 2;
     }
     setenv(TRD_ENV "BLAS_CUDA","0",1);
-    setenv(TRD_ENV "SYTRD_CUDA_MIN","1",1);
+    setenv(TRD_ENV "CUDA","1",1);
     setenv(TRD_ENV "SYTRD_CUDA_VERBOSE",verbose?"1":"0",1);
+    unsetenv(TRD_ENV "SYTRD_CUDA_MIN");
+    test("L",159,0,159*32,verbose,true);
+    test("U",160,0,160*32,verbose,true);
+    setenv(TRD_ENV "SYTRD_CUDA_MIN","1",1);
     for (auto u : {"L","U"}) {
 #ifndef SYTRD_CPU_HASH_ONLY
         coefficients(u,verbose);

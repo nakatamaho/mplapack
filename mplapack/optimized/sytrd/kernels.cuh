@@ -144,18 +144,20 @@ template<bool C> bool fits(int n) {
     size_t avail, total;
     return cudaMemGetInfo(&avail,&total)==cudaSuccess && bytes<C>(n)<=avail-avail/8;
 }
-template<bool C> device<C> *create(int n, bool upper, bool verbose, const void *matrix, times &t) {
+template<bool C> device<C> *create(int n, bool upper, bool verbose, times &t) {
     using D=Value<C>;
     auto p = new device<C>{n,upper,verbose,t};
     try {
         check(cudaStreamCreateWithFlags(&p->stream,cudaStreamNonBlocking));
         check(cudaMalloc(&p->a,bytes<C>(n)));
         check(cudaMallocHost(&p->buffer,sizeof(D)*n));
-        auto start = clock_type::now();
-        check(cudaMemcpyAsync(p->a,matrix,sizeof(D)*n*n,cudaMemcpyHostToDevice,p->stream));
-        p->finish(start,t.upload);
         return p;
     } catch (...) { delete p; throw; }
+}
+template<bool C> void upload(device<C> *p, const void *matrix) {
+    auto start = clock_type::now();
+    check(cudaMemcpyAsync(p->a,matrix,sizeof(Value<C>)*p->n*p->n,cudaMemcpyHostToDevice,p->stream));
+    p->finish(start,p->t.upload);
 }
 template<bool C> void download(device<C> *p, int col, int count, void *out) {
     using D=Value<C>;
@@ -206,7 +208,8 @@ template<bool C> void update(device<C> *p, int size, const void *panel, const vo
 }
 #define TRD_INSTANTIATE(C) \
     template bool fits<C>(int); \
-    template device<C> *create<C>(int,bool,bool,const void *,times &); \
+    template device<C> *create<C>(int,bool,bool,times &); \
+    template void upload(device<C> *,const void *); \
     template void destroy(device<C> *); \
     template void download(device<C> *,int,int,void *); \
     template void multiply(device<C> *,int,const void *,void *); \
