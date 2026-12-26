@@ -1,0 +1,39 @@
+2026-12-26T00:23:44 trtri R gpu start
+2026-12-26T00:32:58 trtri R gpu end
+2026-12-26T00:32:58 trtri R cpu start
+2026-12-26T00:35:55 trtri R cpu end
+2026-12-26T00:35:55 lauum R gpu start
+2026-12-26T00:38:47 lauum R gpu end
+2026-12-26T00:38:47 lauum R cpu start
+2026-12-26T00:40:18 lauum R cpu end
+2026-12-26T00:40:18 potri R gpu start
+2026-12-26T00:52:11 potri R gpu end
+2026-12-26T00:52:11 potri R cpu start
+2026-12-26T00:56:38 potri R cpu end
+2026-12-26T00:56:38 getri R gpu start
+2026-12-26T01:06:23 getri R gpu end
+2026-12-26T01:06:23 getri R cpu start
+2026-12-26T01:12:51 getri R cpu end
+2026-12-26T01:12:51 trtri C gpu start
+2026-12-26T01:39:11 trtri C gpu stopped after n=2048
+2026-12-26T01:39:11 trtri C gpu end
+2026-12-26T01:39:11 trtri C cpu start
+2026-12-26T01:55:46 trtri C cpu stopped after n=2048
+2026-12-26T01:55:46 trtri C cpu end
+2026-12-26T01:55:46 lauum C gpu start
+2026-12-26T02:04:28 lauum C gpu end
+2026-12-26T02:04:28 lauum C cpu start
+2026-12-26T02:18:13 lauum C cpu end
+2026-12-26T02:18:13 potri C gpu start
+2026-12-26T02:52:48 potri C gpu stopped after n=2048
+2026-12-26T02:52:48 potri C gpu end
+2026-12-26T02:52:48 potri C cpu start
+2026-12-26T03:18:27 potri C cpu stopped after n=2048
+2026-12-26T03:18:27 potri C cpu end
+2026-12-26T03:18:27 getri C gpu start
+2026-12-26T03:46:53 getri C gpu stopped after n=2048
+2026-12-26T03:46:53 getri C gpu end
+2026-12-26T03:46:53 getri C cpu start
+2026-12-26T04:29:59 getri C cpu stopped after n=2048
+2026-12-26T04:29:59 getri C cpu end
+2026-12-26T04:29:59 done errors=0
