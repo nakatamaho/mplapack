@@ -10,10 +10,9 @@ bool memory_fits(size_t count,size_t bytes,long n,long prec,bool fixed) {
 #ifndef MPLAPACK_MPFR_CUDA_HOST_EMULATION
     size_t free=0,total=0; int device=0; cudaDeviceProp prop{};
     if(cudaGetDevice(&device) || cudaGetDeviceProperties(&prop,device) || cudaMemGetInfo(&free,&total)) return false;
-    size_t stack=inverse_stack_bytes(prec,fixed),inherited=0;
-    if(cudaDeviceGetLimit(&inherited,cudaLimitStackSize)) return false;
-    size_t overhead=size_t(prop.multiProcessorCount)*prop.maxThreadsPerMultiProcessor*std::max(stack,inherited);
-    overhead+=size_t(factor_pool)*(16384*((prec+1023)/1024)+sizeof(size_t));
+    if(!deduct_stack_growth(free,inverse_stack_bytes(prec,fixed),prop.multiProcessorCount,
+                            prop.maxThreadsPerMultiProcessor)) return false;
+    size_t overhead=size_t(factor_pool)*(16384*((prec+1023)/1024)+sizeof(size_t));
     overhead+=1048576+size_t(n)*sizeof(long);
     return free>=overhead && count<=(free-overhead)/bytes;
 #else

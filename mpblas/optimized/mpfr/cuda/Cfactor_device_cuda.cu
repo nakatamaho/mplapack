@@ -6,10 +6,9 @@ bool complex_factor_memory_fits(long m,long n,long prec,bool fixed) {
 #ifndef MPLAPACK_MPFR_CUDA_HOST_EMULATION
     size_t free=0,total=0; int device=0; cudaDeviceProp prop{};
     if(cudaGetDevice(&device) || cudaGetDeviceProperties(&prop,device) || cudaMemGetInfo(&free,&total)) return false;
-    // CUDA reserves the per-thread stack for every potentially resident thread,
-    // not merely our bounded launch pool. Include the full requested reserve.
-    size_t overhead=size_t(prop.multiProcessorCount)*prop.maxThreadsPerMultiProcessor*(fixed?complex_fixed_stack_bytes(prec):complex_runtime_stack_bytes(prec));
-    overhead+=size_t(2*factor_pool)*(16384*((prec+1023)/1024)+sizeof(size_t));
+    const size_t want=fixed?complex_fixed_stack_bytes(prec):complex_runtime_stack_bytes(prec);
+    if(!deduct_stack_growth(free,want,prop.multiProcessorCount,prop.maxThreadsPerMultiProcessor)) return false;
+    size_t overhead=size_t(2*factor_pool)*(16384*((prec+1023)/1024)+sizeof(size_t));
     overhead+=1048576+(size_t(std::min(m,n))+(size_t(m)+127)/128+2)*sizeof(long);
     size_t nl=(prec+63)/64;
     if(!fixed) { size_t tier=2; while(tier<nl) tier*=2; nl=tier; }

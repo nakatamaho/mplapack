@@ -46,9 +46,9 @@ bool factor_memory_fits(long m,long n,long prec,bool fixed) {
     int device=0; cudaDeviceProp properties{};
     if(cudaGetDevice(&device)!=cudaSuccess || cudaGetDeviceProperties(&properties,device)!=cudaSuccess ||
        cudaMemGetInfo(&free,&total)!=cudaSuccess) return false;
-    // Account for the stack reservation before allocating/packing the matrix.
-    size_t overhead=size_t(properties.multiProcessorCount)*properties.maxThreadsPerMultiProcessor*factor_stack_bytes(prec,!fixed);
-    overhead+=1048576+(size_t(std::min(m,n))+(size_t(m)+127)/128+2)*sizeof(long);
+    if(!deduct_stack_growth(free,factor_stack_bytes(prec,!fixed),properties.multiProcessorCount,
+                            properties.maxThreadsPerMultiProcessor)) return false;
+    size_t overhead=1048576+(size_t(std::min(m,n))+(size_t(m)+127)/128+2)*sizeof(long);
     if(!fixed) overhead+=size_t(2*factor_pool)*(16384*((prec+1023)/1024)+sizeof(size_t)+8*((prec+63)/64)*8);
     if(free<overhead) return false;
     size_t bytes=((prec+63)/64)*8+(fixed?16:9);

@@ -200,12 +200,12 @@ struct dynamic_state_guard {
 }
 static bool dynamic_storage_fits(size_t count,long n,long p) {
 #ifndef MPLAPACK_MPFR_CUDA_HOST_EMULATION
-    size_t free=0,total=0,old=0;int device=0;cudaDeviceProp prop{};
-    if(cudaGetDevice(&device) || cudaGetDeviceProperties(&prop,device) || cudaMemGetInfo(&free,&total) ||
-       cudaDeviceGetLimit(&old,cudaLimitStackSize)) return false;
+    size_t free=0,total=0;int device=0;cudaDeviceProp prop{};
+    if(cudaGetDevice(&device) || cudaGetDeviceProperties(&prop,device) || cudaMemGetInfo(&free,&total)) return false;
+    if(!deduct_stack_growth(free,inverse_stack_bytes(p,false),prop.multiProcessorCount,
+                            prop.maxThreadsPerMultiProcessor)) return false;
     size_t nl=(p+63)/64;
-    size_t overhead=size_t(prop.multiProcessorCount)*prop.maxThreadsPerMultiProcessor*std::max(old,inverse_stack_bytes(p,false));
-    overhead+=size_t(factor_pool)*(16384*((p+1023)/1024)+sizeof(size_t)+scalar_slots*nl*sizeof(mplapack_rt_limb));
+    size_t overhead=size_t(factor_pool)*(16384*((p+1023)/1024)+sizeof(size_t)+scalar_slots*nl*sizeof(mplapack_rt_limb));
     overhead+=1048576+size_t(n)*sizeof(long)+nl*sizeof(mplapack_rt_limb);
     return free>=overhead && count<=(free-overhead)/(nl*sizeof(mplapack_rt_limb)+sizeof(dynamic_real)+sizeof(dynamic_cell));
 #else
