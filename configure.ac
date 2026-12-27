@@ -895,6 +895,7 @@ AS_HELP_STRING([--enable-dd], [Enable DD version]),
     *) AC_MSG_ERROR(bad value ${enableval} for --enable-dd) ;;
         esac],[enable_dd=yes])
 AM_CONDITIONAL(ENABLE_DD, test x$enable_dd = xyes)
+AM_CONDITIONAL(ENABLE_DD_CUDA, test x$enable_dd = xyes && test x$enable_cuda = xyes)
 
 dnl enable TD (triple-double, libQD3) version of MPLAPACK.
 AC_ARG_ENABLE(td,
