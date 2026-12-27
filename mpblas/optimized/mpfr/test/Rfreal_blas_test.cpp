@@ -198,6 +198,8 @@ namespace gebrd_ref {
 #define Cgebd2 gebrd_Cgebd2
 #include "../../../../mplapack/reference/Rlarfg.cpp"
 #include "../../../../mplapack/reference/Clarfg.cpp"
+#include "../../../../mplapack/reference/Rlarf.cpp"
+#include "../../../../mplapack/reference/Clarf.cpp"
 #include "../../../../mplapack/reference/Rlarf1f.cpp"
 #include "../../../../mplapack/reference/Clarf1f.cpp"
 #include "../../../../mplapack/reference/Rlabrd.cpp"
@@ -294,33 +296,60 @@ struct bufs {
     C cres;
 };
 
+struct extent {
+    long size, pitch;
+    extent(long size) : size(size), pitch(1) {}
+    extent(long n, long inc) : size(n * std::labs(inc) + 1), pitch(std::labs(inc)) {}
+};
+
 // runs f(b, true) (the library: the kernels where they apply) and f(b, false)
 // (the reference) on copies of the same operands; compares every operand
-void run_case(const std::string &name, const std::string &what, std::initializer_list<long> rsz, std::initializer_list<long> csz, bool tame,
+void run_case(const std::string &name, const std::string &what, std::initializer_list<extent> rsz, std::initializer_list<extent> csz, bool tame,
               const std::function<void(bufs &, bool)> &f, bool expect_used = true, bool require_dispatch = false)
 {
     bufs a;
     int t = 0;
-    for (long s : rsz) {
-        a.r[t].resize((size_t)s);
+    for (extent s : rsz) {
+        a.r[t].resize(s.size);
         for (auto &x : a.r[t])
             x = rv(tame);
         t++;
     }
     t = 0;
-    for (long s : csz) {
-        a.c[t].resize((size_t)s);
+    for (extent s : csz) {
+        a.c[t].resize(s.size);
         for (auto &x : a.c[t])
             x = tame ? C(rv(true), rv(true)) : cv();
         t++;
     }
     bufs g = a, r = a;
+    // Poison only the gaps, after copying: a load would reject the mixed
+    // precision, and same_mpfr checks both precision and signed value.
+    for (auto b : {&g, &r}) {
+        t = 0;
+        for (extent s : rsz) {
+            for (long i = 0; i < s.size; ++i)
+                if (i % s.pitch)
+                    mpfr_prec_round(b->r[t][i].get_mpfr_t(), prec + 7, MPFR_RNDN);
+            ++t;
+        }
+        t = 0;
+        for (extent s : csz) {
+            for (long i = 0; i < s.size; ++i)
+                if (i % s.pitch) {
+                    mpfr_prec_round(mpc_realref(b->c[t][i].mpc_data()), prec + 7, MPFR_RNDN);
+                    mpfr_prec_round(mpc_imagref(b->c[t][i].mpc_data()), prec + 9, MPFR_RNDN);
+                }
+            ++t;
+        }
+    }
     const unsigned long d0 = mplapack_freal_done.load();
     f(g, true);
     const bool u = mplapack_freal_done.load() != d0;
     f(r, false);
     checks++;
-    calls[name]++;
+    if (expect_used)
+        calls[name]++;
     if (u)
         used[name]++;
     bool ok = same(g.rres, r.rres) && same(g.cres, r.cres);
@@ -438,7 +467,7 @@ void level3(long m, long n, long k)
 
 void level2(long m, long n, long kl, long ku)
 {
-    const long incs[] = {1, 2, -3};
+    const long incs[] = {1, 2, m + 1, -3};
     for (int ak = 0; ak < 4; ak++)
         for (int bk = 0; bk < 4; bk++) {
             if ((ak == 1 || ak == 2) && bk == 2)
@@ -447,7 +476,8 @@ void level2(long m, long n, long kl, long ku)
             const C ca = cs(ak), cb = cs(bk);
             for (long ix : incs)
                 for (long iy : incs) {
-                    const long lx = std::labs(ix) * std::max(m, n) + 1, ly = std::labs(iy) * std::max(m, n) + 1, lda = m + 1;
+                    const extent lx(std::max(m, n), ix), ly(std::max(m, n), iy);
+                    const long lda = m + 1;
                     for (const char *t : TR) {
                         const std::string w = tag({t}, {m, n, ix, iy, ak, bk});
                         if (t[0] != 'C') {
@@ -526,15 +556,78 @@ void level2(long m, long n, long kl, long ku)
         }
 }
 
+// Direct hooks distinguish successful staging from a numerically identical
+// fallback. A singleton has no second address, even at a huge valid pitch.
+void stride_edges()
+{
+    const I huge = std::numeric_limits<I>::max() / 4;
+    R x(2.0), y(3.0);
+    C z(2.0, 1.0);
+    if (!Rscal_freal(1, R(2.0), &x, huge) || !same(x, R(4.0)) ||
+        !CRscal_freal(1, R(2.0), &z, huge) || !same(z, C(4.0, 2.0)) ||
+        Raxpy_freal(3, R(2.0), &x, 0, &y, 0) || !same(y, R(3.0))) {
+        std::printf("FAIL %ld singleton or zero stride\n", prec);
+        failures++;
+    }
+    // COPY and SWAP bypass freal. Check the public entry points as well,
+    // including a broadcast source and a repeated destination for COPY.
+    for (long inc : {0L, 1L, 2L, 67L, -67L}) {
+        const extent v(5, inc ? inc : 1);
+        for (bool swap : {false, true}) {
+            if (swap && !inc)
+                continue;
+            run_case(swap ? "swap" : "copy", tag({}, {inc}), {v, v}, {v, v}, false, [&](bufs &b, bool lib) {
+                auto transfer = [&](auto &a, auto copy_fn, auto swap_fn) {
+                    auto src = a[0].data(), dst = a[1].data();
+                    if (lib) {
+                        (swap ? swap_fn : copy_fn)(5, src, inc, dst, -inc);
+                    } else {
+                        for (long i = 0; i < 5; ++i) {
+                            auto &s = src[(inc < 0 ? i - 4 : i) * inc];
+                            auto &d = dst[(inc < 0 ? -i : 4 - i) * inc];
+                            if (swap)
+                                std::swap(s, d);
+                            else
+                                d = s;
+                        }
+                    }
+                };
+                transfer(b.r, Rcopy, Rswap);
+                transfer(b.c, Ccopy, Cswap);
+            }, false, true);
+        }
+    }
+    for (long inc : {1L, 2L, 67L, -67L}) {
+        const extent v(5, inc);
+        run_case("Rlarf", tag({}, {inc}), {v, 67 * 5, 4}, {}, false, [&](bufs &b, bool lib) {
+            (lib ? Rlarf : gebrd_ref::Rlarf)("R", 4, 5, b.r[0].data(), inc, R(0.5), b.r[1].data(), 67, b.r[2].data());
+        }, true, true);
+        run_case("Clarf", tag({}, {inc}), {}, {v, 67 * 5, 4}, false, [&](bufs &b, bool lib) {
+            (lib ? Clarf : gebrd_ref::Clarf)("R", 4, 5, b.c[0].data(), inc, C(0.5, 0.25), b.c[1].data(), 67, b.c[2].data());
+        }, true, true);
+        run_case("Raxpy", "strided alias", {v}, {}, false, [&](bufs &b, bool lib) {
+            auto p = b.r[0].data();
+            if (lib)
+                Raxpy(5, R(2.0), p, inc, p, inc);
+            else
+                Raxpy_ref(5, R(2.0), p, inc, p, inc);
+        }, false, true);
+        run_case("Cdotc", "shared inputs", {}, {v}, false, [&](bufs &b, bool lib) {
+            auto p = b.c[0].data();
+            b.cres = lib ? Cdotc(5, p, inc, p, inc) : Cdotc_reference_cpu(5, p, inc, p, inc);
+        }, true, true);
+    }
+}
+
 void level1(long n)
 {
-    const long incs[] = {1, 2, -3};
+    const long incs[] = {1, 2, 26, -3};
     for (int ak = 0; ak < 4; ak++)
         for (long ix : incs)
             for (long iy : incs) {
                 const R ra = rs(ak), rb = rs((ak + 1) % 4);
                 const C ca = cs(ak);
-                const long lx = std::labs(ix) * n + 1, ly = std::labs(iy) * n + 1;
+                const extent lx(n, ix), ly(n, iy);
                 const std::string w = tag({}, {n, ix, iy, ak});
                 run_case("Raxpy", w, {lx, ly}, {}, false, [&](bufs &b, bool lib) {
                     if (lib)
@@ -1196,6 +1289,8 @@ int main()
             level2(9, 7, 2, 1);
             if (big)
                 level2(40, 33, 3, 5);
+            if (!omp && p <= 512 && !gmpfrxx_mkII::detail::build_options::enable_fma)
+                stride_edges();
             level1(25);
             if (big)
                 level1(301);
