@@ -11,6 +11,45 @@ endif
 
 ACLOCAL_AMFLAGS = -I m4
 
+# Private calibration workers, independent of ENABLE_BENCHMARK.
+calibdir = $(libexecdir)/mplapack
+calib_PROGRAMS =
+calib_flags = -DCALIB_VERSION=\"$(PACKAGE_VERSION)\" -I$(top_builddir)/include -I$(top_srcdir)/include -I$(QD_INCLUDEDIR) $(CUDA_CFLAGS) $(DD_CXXFLAGS) $(OPENMP_CXXFLAGS)
+calib_libs = $(CUDA_LIBS) -lcublas -lcudart $(QD_LIBADD) $(DYLD) $(OPENMP_LIBS)
+calib_ldflags = $(CUDA_LDFLAGS) $(QD_RPATH_LDFLAGS)
+if ENABLE_DD_CUDA
+calib_PROGRAMS += calibrate_dd
+calibrate_dd_SOURCES = benchmark/calibrate.cpp
+calibrate_dd_CXXFLAGS = $(calib_flags) -DMPLAPACK_BUILD_WITH_DD
+calibrate_dd_LDFLAGS = $(calib_ldflags)
+calibrate_dd_LDADD = mpblas/optimized/dd/cuda/libmplapack_dd_opt_cuda.la $(calib_libs)
+endif
+if ENABLE_TD_CUDA
+calib_PROGRAMS += calibrate_td
+calibrate_td_SOURCES = benchmark/calibrate.cpp
+calibrate_td_CXXFLAGS = $(calib_flags) -DMPLAPACK_BUILD_WITH_TD
+calibrate_td_LDFLAGS = $(calib_ldflags)
+calibrate_td_LDADD = mpblas/optimized/td/cuda/libmplapack_td_opt_cuda.la $(calib_libs)
+endif
+if ENABLE_QD_CUDA
+calib_PROGRAMS += calibrate_qd
+calibrate_qd_SOURCES = benchmark/calibrate.cpp
+calibrate_qd_CXXFLAGS = $(calib_flags) -DMPLAPACK_BUILD_WITH_QD
+calibrate_qd_LDFLAGS = $(calib_ldflags)
+calibrate_qd_LDADD = mpblas/optimized/qd/cuda/libmplapack_qd_opt_cuda.la $(calib_libs)
+endif
+if ENABLE_DD_CUDA
+bin_SCRIPTS = benchmark/mplapack_cuda_calibrate
+else
+if ENABLE_TD_CUDA
+bin_SCRIPTS = benchmark/mplapack_cuda_calibrate
+else
+if ENABLE_QD_CUDA
+bin_SCRIPTS = benchmark/mplapack_cuda_calibrate
+endif
+endif
+endif
+
 miscdir = $(prefix)/misc
 dist_misc_SCRIPTS = \
 misc/cpu_os_detection.sh \
@@ -430,7 +469,8 @@ $(MPLAPACK_PKGCONFIG_FILES): cmake/mplapack.pc.cmake.in
 	    $(srcdir)/cmake/mplapack.pc.cmake.in > '$@'
 
 EXTRA_DIST = cmake/MplapackSolverTests.cmake cmake/MplapackInverseTests.cmake cmake/MplapackMpfrStackTests.cmake \
-benchmark/README.Rfactor.md \
+benchmark/README.Rfactor.md benchmark/README.calibrate.md \
+benchmark/factor_input.h benchmark/test_calibrate.py benchmark/mplapack_cuda_calibrate \
 mplapack/optimized/common/test/README.md \
 backends.txt \
 misc/check_shared_load.c \

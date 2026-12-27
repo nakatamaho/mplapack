@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+"""Measure public LAPACK dispatch crossovers with one visible CUDA device."""
+import argparse
+import datetime
+import math
+import os
+from pathlib import Path
+import platform
+import re
+import resource
+from statistics import median
+import subprocess
+import sys
+import tempfile
+import time
+
+
+# Dependency order, and family of the existing success diagnostic.
+FAMILIES = dict.fromkeys('getrf potrf trtri lauum getri potri'.split(), '')
+FAMILIES.update(geqrf='QR_', orgqr='QR_', sytrd='SYTRD_', gebrd='GEBRD_',
+                steqr='STEQR_', bdsqr='BDSQR_')
+COMPLEX = {'sytrd': 'hetrd', 'orgqr': 'ungqr'}
+TARGETS = [(op, name.upper()) for op in FAMILIES
+           for name in ('r'+op, 'c'+COMPLEX.get(op, op))]
+
+
+def options(argv):
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    p.add_argument('--types', default='dd', help='comma-separated dd,td,qd')
+    p.add_argument('--routines', default=','.join(FAMILIES),
+                   help='comma-separated families or public names: '+', '.join(FAMILIES))
+    p.add_argument('--threads', type=int, default=1)
+    p.add_argument('--device', help='one CUDA ordinal or UUID (default: first visible)')
+    p.add_argument('--allow-cpu-load', action='store_true', help='disable CPU contention guard (unsafe)')
+    p.add_argument('--quick', action='store_true', help='double grid spacing; smaller default maximum')
+    p.add_argument('--max-n', type=int, help='default 2048 (quick: 512)')
+    p.add_argument('--budget', type=float, help='seconds per target, default 120 (quick: 30)')
+    p.add_argument('--output', type=Path)
+    p.add_argument('--force', action='store_true', help='allow replacing a complete profile')
+    p.add_argument('--worker-dir', type=Path, default=Path(__file__).resolve().parent.parent/'libexec'/'mplapack',
+                   help='private workers (default: PREFIX/libexec/mplapack)')
+    a = p.parse_args(argv)
+    if a.max_n is None:
+        a.max_n = 512 if a.quick else 2048
+    if a.budget is None:
+        a.budget = 30 if a.quick else 120
+    if not (1 <= a.threads <= 65536 and 32 <= a.max_n <= 32768 and 0 < a.budget < math.inf):
+        p.error('invalid threads, max-n (32..32768) or budget')
+    visible = os.getenv('CUDA_VISIBLE_DEVICES', '0').split(',')
+    if a.device is None:
+        a.device = visible[0]
+    if not re.fullmatch(r'[0-9]+|(?:GPU|MIG)-[a-zA-Z0-9/-]+', a.device):
+        p.error('need one visible CUDA device')
+    if 'CUDA_VISIBLE_DEVICES' in os.environ and a.device not in visible:
+        p.error('device outside CUDA_VISIBLE_DEVICES')
+    a.types = list(dict.fromkeys(a.types.lower().split(',')))
+    if set(a.types) - {'dd', 'td', 'qd'}:
+        p.error('unknown backend')
+    requested = set(a.routines.lower().split(','))
+    if requested - FAMILIES.keys() - {name.lower() for _, name in TARGETS}:
+        p.error('unknown routine')
+    a.targets = [(op, name) for op, name in TARGETS if op in requested or name.lower() in requested]
+    a.worker_dir = a.worker_dir.resolve()
+    return a
+
+
+def classify(samples):
+    m = median(samples)
+    if m >= 1.03 and sum(x <= 1 for x in samples) <= 1:
+        return 'win'
+    if m <= .97 and sum(x >= 1 for x in samples) <= 1:
+        return 'loss'
+    return 'uncertain'
+
+
+def search(limit, probe, quick=False):
+    # A decline below the first feasible point is not evidence of a loss.
+    grid = [32]
+    while grid[-1] < limit:
+        start = grid[-1]
+        if not quick and start*3//2 < limit:
+            grid.append(start*3//2)
+        grid.append(min(limit, start*2))
+    points = {}
+    streak = []
+    for n in grid:
+        result = probe(n)
+        if result == 'skip' and not points:
+            continue
+        if result == 'skip':
+            return None
+        if streak and result != 'win':
+            result = probe(n, True)
+        points[n] = result
+        streak = streak+[n] if result == 'win' else []
+    if limit >= 512 and len(points) >= 5 and set(points.values()) == {'loss'}:
+        # Require losses also halfway between every verified grid pair.
+        for left, right in zip(points, list(points)[1:]):
+            if right-left > 1 and probe((left+right)//2) != 'loss':
+                return None
+        # Nothing is known above the limit, where the GPU may still win: start
+        # at the next grid size instead of switching the routine off.
+        return str(2*limit)
+    if not streak or limit < 1.25*streak[0]:
+        return None
+    hi = streak[0]
+    lo = max((n for n in grid if n < hi), default=hi)
+    while hi-lo > max(8, hi//10):
+        mid = (hi+lo)//2
+        if probe(mid) == 'win':
+            hi = mid
+        else:
+            lo = mid
+    # Bisection can land on an isolated island. Check the gap back to
+    # the winning grid and the first interval above the proposed gate.
+    checks = {(hi+streak[0])//2, hi+max(8, hi//8)}
+    for n in sorted(checks - points.keys() - {hi}):
+        if probe(n) != 'win':
+            return None
+    return str(hi)
+
+
+class Invalid(Exception):
+    pass
+
+
+def ratios(proc, name, count, evidence=None):
+    if proc.returncode == 77:
+        raise Invalid('no single usable CUDA device')
+    if proc.returncode:
+        raise Invalid(f'worker failed ({proc.returncode}): '+proc.stderr[-250:])
+    # Same successful-completion records as dispatch_hash.py. Neither an
+    # unrelated subordinate kernel nor a "declined" line counts as a hit.
+    trace = re.split(r'^(WARM [01]|TIMED|POST [01])$', proc.stderr, flags=re.M)
+    if trace[1::2] != ['WARM 0', 'WARM 1', 'TIMED', 'POST 0', 'POST 1']:
+        raise Invalid('invalid trace markers')
+    blocks = trace[::2]
+    hit = re.compile(r'^'+name+r'(?: MPLAPACK_\w+ CUDA |_[^ \n]*resident |_[^ \n]+ n=\d+ sweeps=)', re.I | re.M)
+    if any(hit.search(blocks[i]) for i in (1, 3, 4)):
+        raise Invalid('unexpected OFF or timed diagnostic')
+    completion = hit.search(blocks[2])
+    if bool(completion) != bool(hit.search(blocks[5])):
+        raise Invalid('inconsistent ON dispatch after timing')
+    pairs = [(float(x), float(y)) for x, y in re.findall(r'^PAIR (\S+) (\S+)$', proc.stdout, re.M)]
+    if len(pairs) != count or not all(0 < x < math.inf and 0 < y < math.inf for x, y in pairs):
+        raise Invalid('invalid timings')
+    if not completion:
+        return []
+    if evidence is not None:
+        evidence('ON only: '+blocks[2][completion.start():].splitlines()[0])
+    return [x/y for x, y in pairs]
+
+
+class Insufficient(Exception):
+    pass
+
+
+def cpu_snapshot(cpus):
+    # Linux USER_HZ; guest is already in user/nice. Exclude idle and iowait.
+    with open('/proc/stat') as f:
+        ticks = {row[0]: sum(map(int, row[1:4])) for row in map(str.split, f)
+                 if row and row[0] in cpus}
+    if ticks.keys() != cpus:
+        raise Invalid('missing affinity CPU in /proc/stat')
+    # Children includes all threads of the reaped worker. Keep nvidia-smi
+    # outside this interval so its CPU time is not charged to the worker.
+    own = 0
+    for who in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN):
+        usage = resource.getrusage(who)
+        own += usage.ru_utime + usage.ru_stime
+    return time.monotonic(), sum(ticks.values()) / os.sysconf('SC_CLK_TCK') - own
+
+
+def cpu_guard(mask, allow, note):
+    if allow or not sys.platform.startswith('linux') or mask == 'unknown':
+        reason = '--allow-cpu-load' if allow else 'requires Linux worker affinity'
+        note('WARNING: foreign CPU load NOT checked: '+reason)
+        return lambda before=None: None
+    cpus = {'cpu'+i for i in mask.rstrip(',').split(',')}
+    slack = 2 / os.sysconf('SC_CLK_TCK')
+    note('Checking foreign CPU load on worker affinity (25% of one CPU plus two ticks)')
+
+    def check(before=None):
+        now, other = cpu_snapshot(cpus)
+        if before is None:
+            return now, other
+        elapsed, used = now-before[0], other-before[1]
+        # The GPU driver's own kernel threads take about 5% of a CPU; another job takes 100%.
+        if used > slack + .25*elapsed:
+            note(f'WARNING: foreign CPU load: {used:.3f} CPU seconds in {elapsed:.3f}s; use idle CPUs')
+            return True
+        return False
+    return check
+
+
+def calibrate(worker, env, name, args, note, busy, cpu):
+    deadline = time.monotonic()+args.budget
+    cache = {}
+
+    def probe(n, repeat=False):
+        samples = cache.setdefault(n, [])
+
+        def collect(count):
+            try:
+                if os.sysconf('SC_AVPHYS_PAGES')*os.sysconf('SC_PAGE_SIZE') < 256*n*n:
+                    raise Invalid('low host memory')
+            except (ValueError, OSError):
+                pass
+            cmd = [str(worker), name, str(n), str(len(samples)), str(count)]
+            for attempt in range(3):
+                if attempt:
+                    if deadline-time.monotonic() <= 1:
+                        raise Insufficient('budget exhausted')
+                    note(f'{name} n={n}: {reason}; retrying')
+                    time.sleep(1)
+                reason = 'foreign GPU process'
+                if busy():
+                    continue
+                before = cpu()
+                left = deadline-time.monotonic()
+                if left <= 0:
+                    raise Insufficient('budget exhausted')
+                proc = subprocess.run(cmd, env=env, timeout=left, capture_output=True, text=True)
+                contaminated = cpu(before)
+                if contaminated:
+                    reason = 'foreign CPU load'
+                elif busy():
+                    contaminated = True
+                batch = ratios(proc, name, count, None if samples or contaminated else note)
+                if not contaminated:
+                    break
+            else:
+                raise Insufficient('persistent '+reason)
+            if samples and not batch:
+                raise Invalid('inconsistent GPU dispatch')
+            samples.extend(batch)
+        collect(4 if repeat else 3)
+        if not samples:
+            note(f'{name} n={n}: no GPU completion')
+            return 'skip'
+        if not repeat and (classify(samples) == 'uncertain' or abs(median(samples)-1.03) < .06):
+            collect(4)
+        result = classify(samples)
+        note(f'{name} n={n} GPU pre/post verified off/on={median(samples):.4g} pairs={len(samples)} {result}')
+        return result
+
+    try:
+        return search(args.max_n, probe, args.quick)
+    except subprocess.TimeoutExpired:
+        note(name+': budget exhausted')
+    except Insufficient as e:
+        note(name+': '+str(e))
+
+
+def load(device, note):
+    def query(field):
+        return subprocess.check_output(['nvidia-smi', '-i', device, '--format=csv,noheader,nounits', '--query-'+field],
+                                       text=True, stderr=subprocess.DEVNULL, timeout=4).strip()
+    try:
+        note('GPU name, UUID, driver: '+query('gpu=name,uuid,driver_version'))
+    except FileNotFoundError:
+        note('WARNING: GPU load unknown (nvidia-smi unavailable)')
+        return lambda: False
+    except subprocess.SubprocessError as e:
+        raise Invalid('GPU load probe failed: '+str(e))
+
+    def busy():
+        # No worker is alive at either snapshot. Utilization history includes us.
+        try:
+            return bool(query('compute-apps=pid'))
+        except (OSError, subprocess.SubprocessError, ValueError) as e:
+            raise Invalid('GPU load check failed: '+str(e))
+    return busy
+
+
+def publish(path, lines, replace=False):
+    text = '\n'.join(lines)+'\n'
+    if not path:
+        sys.stdout.write(text)
+        return
+    with tempfile.NamedTemporaryFile('w', dir=path.parent, delete=False) as f:
+        try:
+            f.write(text)
+            f.close()
+            if replace:
+                os.replace(f.name, path)
+            else:
+                os.link(f.name, path)  # atomic no-clobber, including dangling links
+        finally:
+            if os.path.exists(f.name):
+                os.unlink(f.name)
+
+
+def environment(a, note):
+    env = dict(os.environ, OMP_NUM_THREADS=str(a.threads), OMP_DYNAMIC='FALSE', CUDA_VISIBLE_DEVICES=a.device)
+    for backend in a.types:
+        prefix = 'MPLAPACK_'+backend.upper()+'_'
+        env[prefix+'CUDA_NGPUS'] = '1'
+        for family in set(FAMILIES.values()) | {'LAPACK_'}:
+            key = prefix+family+'CUDA'
+            if env.get(key, '').startswith('0'):
+                raise Invalid('unset disable switch '+key)
+            if key in env and family not in ('', 'LAPACK_'):
+                note('cleared explicit mode '+key)
+                del env[key]
+    # Include family and solver overrides from the library dispatch policy.
+    names = {name for _, name in TARGETS} | {f[:-1] for f in FAMILIES.values() if f}
+    names.update('LAPACK LAPACK_INVERSE LAPACK_DRIVER RGESV CGESV RPOSV CPOSV'.split())
+    solves = 'LAPACK_SOLVE RGETRS CGETRS RPOTRS CPOTRS'.split()
+    minima = {name+'_CUDA_MIN' for name in names.union(solves)}
+    minima.update(name+'_CUDA_MIN_RHS' for name in solves)
+    clear = {f'MPLAPACK_{b}_{m}' for b in ('DD', 'TD', 'QD', 'MPFR') for m in minima}
+    for key in sorted(env):
+        if key in clear or (
+                key.startswith('MPLAPACK_') and key.endswith(('_VERBOSE', '_TRACE', '_DEBUG'))):
+            note('cleared '+key)
+            del env[key]
+        elif key.startswith(('MPLAPACK_', 'OMP_', 'GOMP_', 'KMP_')):
+            note('worker '+key+'='+env[key])
+    return env
+
+
+def inspect(worker, env, threads, note):
+    try:
+        info = subprocess.run([str(worker), '--info'], env=env, capture_output=True, text=True, timeout=20)
+    except subprocess.TimeoutExpired:
+        raise Invalid('worker probe timed out')
+    if info.returncode == 77:
+        raise Invalid('no single usable CUDA device')
+    if info.returncode:
+        raise Invalid('worker probe failed: '+info.stderr)
+    note(worker.name+' '+info.stdout.strip()+' worker mtime='+str(worker.stat().st_mtime))
+    match = re.search(r'OpenMP=\d+ max=(\d+) team=(\d+) limit=(\d+) affinity=(\S+)', info.stdout)
+    if not match:
+        raise Invalid('missing worker thread information')
+    maximum, team, limit = map(int, match.groups()[:3])
+    if maximum != threads or team != threads or limit < threads:
+        raise Invalid('OpenMP team does not match --threads')
+    mask = match[4]
+    if mask == 'unknown':
+        note('WARNING: team affinity unavailable')
+    elif len(set(mask.rstrip(',').split(','))) < threads:
+        raise Invalid('team affinity narrower than --threads')
+    return mask, load(info.stdout.split()[0], note)
+
+
+def main(argv):
+    a = options(argv)
+    if a.output and os.path.lexists(a.output) and not a.force:
+        raise Invalid('output exists; use --force to replace')
+    lines = []
+    def note(message):
+        line = '# '+re.sub('[^ -~]', ' ', message)
+        lines.append(line)
+        print(line, file=sys.stderr)
+
+    note('mplapack_cuda_calibrate '+datetime.datetime.now(datetime.timezone.utc).isoformat())
+    cpu = platform.processor() or platform.machine()
+    if Path('/proc/cpuinfo').exists():
+        with open('/proc/cpuinfo') as f:
+            cpu = next((s.partition(':')[2].strip() for s in f if s.startswith('model name')), cpu)
+    note(f'CPU={cpu} threads={a.threads} OMP_DYNAMIC=FALSE device={a.device} types={a.types}')
+    available = len(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else os.cpu_count()
+    if available and a.threads > available:
+        raise Invalid(f'--threads exceeds available CPUs ({available})')
+    note(f'quick={a.quick} allow_cpu_load={a.allow_cpu_load}')
+    note('Exports are unconditional: use one file per thread count. No thread/device settings exported.')
+    note(f'square, lower; STEQR V; BDSQR U VT only; median margin 3%, two wins; max-n={a.max_n} budget={a.budget}s')
+    note('Not calibrated: GETRS POTRS GESV POSV (RHS dependence), BLAS, MPFR, multi-GPU')
+    env = environment(a, note)
+    done = missing = status = 0
+    try:
+        for backend in a.types:
+            worker = a.worker_dir/('calibrate_'+backend)
+            if not worker.is_file() or not os.access(worker, os.X_OK):
+                raise Invalid('missing worker: '+str(worker))
+            prefix = 'MPLAPACK_'+backend.upper()+'_'
+            mask, busy = inspect(worker, env, a.threads, note)
+            cpu = cpu_guard(mask, a.allow_cpu_load, note)
+            for attempt in range(3):
+                before = cpu()
+                if before is None:
+                    break
+                time.sleep(.25)
+                if not cpu(before):
+                    break
+                if attempt < 2:
+                    note('waiting for idle CPUs; retrying')
+                    time.sleep(1)
+            else:
+                note(backend+': persistent foreign CPU load; skipping backend')
+                missing += len(a.targets)
+                continue
+            for op, name in a.targets:
+                verbose = prefix+FAMILIES[op]+'CUDA_VERBOSE'
+                key = prefix+name+'_CUDA_MIN'
+                note('measuring '+key)
+                batch_env = dict(env, CALIB_VERBOSE_KEY=verbose, **{verbose:'1'})
+                value = calibrate(worker, batch_env, name, a, note, busy, cpu)
+                if value is None:
+                    missing += 1
+                    note(key+': not calibrated (insufficient evidence)')
+                else:
+                    env[key] = value
+                    lines.append(f'export {key}={value}')
+                    done += 1
+    except (Invalid, OSError, ValueError) as e:
+        note('FAILED: '+str(e))
+        status = 1
+    except KeyboardInterrupt:
+        note('interrupted')
+        status = 130
+    if not status and missing and a.output and os.path.lexists(a.output):
+        note('incomplete sweep: refusing to replace existing profile')
+        status = 1
+    note(f'exports={done} insufficient={missing} status={status}')
+    if status:
+        if done:
+            note('partial profile on stdout; destination unchanged')
+            publish(None, lines)
+        return status
+    publish(a.output, lines, replace=a.force and not missing)
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (Invalid, OSError) as error:
+        sys.exit(str(error))

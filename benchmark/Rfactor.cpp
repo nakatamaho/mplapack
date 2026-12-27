@@ -14,7 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <random>
+#include "factor_input.h"
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -45,12 +45,6 @@ bool legacy_path=false;
 #else
 #define SOLVE_CPU(R) R
 #endif
-template<class T> T scalar(std::mt19937 &rng) { return T(double(int(rng()%65536)-32768)/65536.0); }
-template<> COMPLEX scalar<COMPLEX>(std::mt19937 &rng) {
-    REAL r=scalar<REAL>(rng), i=scalar<REAL>(rng); return COMPLEX(r,i);
-}
-REAL adjoint(REAL x) { return x; }
-COMPLEX adjoint(COMPLEX x) { return conj(x); }
 void factor(bool pot, bool upper, INTEGER n, REAL *a, INTEGER *p, INTEGER &info, bool entry) {
     if (entry) {
 #ifdef MPLAPACK_FACTOR_CUDA
@@ -582,10 +576,7 @@ template<class T> void check_getrs(const std::string &name,const char *trans,INT
 template<class T> void run(INTEGER n, bool pot, bool complex, bool upper,INTEGER requested_rhs,bool entry,bool driver,int requested_repeats,int inverse_op,bool samples,int warmups,const char *trans) {
     std::mt19937 rng(20261101);
     std::vector<T> a(size_t(n)*n), g(a.size());
-    for (INTEGER j=0;j<n;++j) for (INTEGER i=0;i<=j;++i) {
-        T x = i==j?T(2*n):scalar<T>(rng);
-        a[i+j*n]=x; a[j+i*n]=adjoint(x);
-    }
+    factor_input(a.data(),n,rng);
     // Synthetic GETRI factors of a well-conditioned matrix: U retains the
     // dominant diagonal, while unit L has small subdiagonal entries. Do not
     // accidentally benchmark an exponentially ill-conditioned random unit L.

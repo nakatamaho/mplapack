@@ -2,6 +2,8 @@
 
 ## CUDA LAPACK dispatch
 
+- Add [`mplapack_cuda_calibrate`](benchmark/README.calibrate.md) for single-GPU DD, TD and QD factor, inverse, QR, reduction and rotation thresholds. Produces an optional shell profile; calibration changes no library defaults.
+
 - Select [resident LAPACK defaults](mplapack/optimized/common/CUDA_DEFAULTS.md) per call for 1–8 versus 9+ OpenMP threads. Eligible 512-bit MPFR STEQR/BDSQR rotations are automatic with few threads. Add per-routine order and standalone RHS overrides, including `never`. BLAS gates are unchanged.
 
 ## BLAS
