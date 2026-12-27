@@ -4,6 +4,8 @@
 
 The blocked CPU kernels for SYRK, SYR2K, HERK, HER2K, HEMM, TRMM and TRSM no longer read the unstored triangle or an implicit unit diagonal.
 
+MPFR CUDA factorization and inverse memory checks now count only stack growth, avoiding unnecessary CPU fallback when the GPU stack is already reserved.
+
 ## Eigenvalue solvers and QR
 
 The dd, td and qd CUDA libraries now automatically use resident real and complex

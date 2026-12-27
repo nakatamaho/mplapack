@@ -31,6 +31,16 @@ int main() {
     setenv("MPLAPACK_MPFR_CUDA_STACK_RESTORE","1",1);limit=1024;
     {mpfr_stack_guard g(4096);check(!g.restore() && !g.restore(),"explicit restore idempotent");}
     check(limit==1024,"restore original");
+    size_t budget=6*(4096-1024);
+    check(!deduct_stack_growth(budget,4097,2,3),"insufficient stack budget");
+    check(deduct_stack_growth(budget,4096,2,3) && budget==0,"exact growth after restore");
+    check(deduct_stack_growth(budget,1024,2,3) && budget==0,"equal limit");
+    check(deduct_stack_growth(budget,512,2,3) && budget==0,"higher limit gives no credit");
+    budget=size_t(-1);
+    check(!deduct_stack_growth(budget,budget,2,3),"stack product overflow");
+    fail_get=true;
+    check(!deduct_stack_growth(budget,4096,2,3),"stack query failure");
+    fail_get=false;
     limit=7777;int before=sets;
     {mpfr_stack_guard g(4096);check(!g.changed,"no raise");}
     check(limit==7777 && sets==before,"no change means no set or restore");

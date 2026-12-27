@@ -31,6 +31,17 @@ __attribute__((visibility("hidden"))) inline size_t complex_runtime_stack_bytes(
     return p<=1024?8192:p<=2048?16384:65536;
 }
 #ifndef MPLAPACK_MPFR_CUDA_HOST_EMULATION
+// cudaMemGetInfo already excludes the current reservation, even before a
+// kernel launch. Read the live limit each time (the guard may restore it).
+__attribute__((visibility("hidden"))) inline bool deduct_stack_growth(size_t &available,size_t want,size_t sms,size_t threads_per_sm) {
+    size_t current=0;
+    if(cudaDeviceGetLimit(&current,cudaLimitStackSize)!=cudaSuccess) return false;
+    if(want<=current) return true;
+    const size_t growth=want-current;
+    if(!sms || !threads_per_sm || growth>available/sms/threads_per_sm) return false;
+    available-=growth*sms*threads_per_sm;
+    return true;
+}
 // The device stack limit is raised to the largest size this process has
 // needed so far and left there by default. cudaDeviceSetLimit
 // synchronizes the device and reconfigures the per-thread stack; under
