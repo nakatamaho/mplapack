@@ -836,7 +836,7 @@ struct operand_base {
 };
 
 // rows x cols of X (leading dimension ld) in a buffer with leading
-// dimension rows; a vector is row 0 of |inc| x n.
+// dimension rows; a vector uses just row 0 (region 4).
 template <class S> struct operand : operand_base {
     typedef typename value_of<S>::type V;
     S *X;
@@ -974,15 +974,18 @@ struct fcall {
         ok = fails == 0;
         return *o;
     }
-    // n elements, increment inc, in a buffer with the same increment (the
-    // reference code takes other loops, other orders of the sums, for inc = 1)
+    // Keep the physical pitch for address ranges, gather and scatter only.
+    // Preserve sign (BLAS starts negative strides at the high end) and
+    // unit/nonunit loop selection, which can change summation order.
     template <class S> operand<S> &vec(S *x, long n, long inc, int mode)
     {
-        if (inc == 0)
-            ok = false;
-        const long a = inc == 0 ? 1 : std::labs(inc);
-        operand<S> &o = mat(x, a, n, a, fregion{4, 0, 0, 0, false}, mode);
-        o.ld = inc;
+        const bool valid = inc != 0 && inc != std::numeric_limits<long>::min();
+        if (!valid)
+            ok = false; // leave repeated addresses to the original routine
+        const long pitch = valid ? std::labs(inc) : 1;
+        const long step = std::min(pitch, 2L);
+        operand<S> &o = mat(x, step, n, pitch, fregion{4, 0, 0, 0, false}, mode);
+        o.ld = inc < 0 ? -step : step;
         return o;
     }
     template <class S> operand<S> &packed(S *ap, long n, int mode) { return vec(ap, n * (n + 1) / 2, 1, mode); }

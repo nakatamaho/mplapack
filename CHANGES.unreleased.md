@@ -10,6 +10,8 @@
 
 ## BLAS
 
+- Bound host fixed-precision vector staging of the optimized MPFR library to at most two slots per element regardless of stride, reducing allocation and first-touch costs for matrix rows in LQ and SVD on CPU and CUDA builds.
+
 The blocked CPU kernels for SYRK, SYR2K, HERK, HER2K, HEMM, TRMM and TRSM no longer read the unstored triangle or an implicit unit diagonal.
 
 MPFR CUDA factorization and inverse memory checks now count only stack growth, avoiding unnecessary CPU fallback when the GPU stack is already reserved.

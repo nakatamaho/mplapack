@@ -109,6 +109,7 @@ template <class T> struct Case {
         REQUIRE(counts.verifies == counts.vectors + 2 * panels);
         REQUIRE(counts.sends == (n + 31) / 32 + counts.vectors + 4 * panels);
         REQUIRE(counts.panels > 0);
+        const auto expected = counts;
         if (!inject)
             return;
         for (int fault = 1; fault <= 4; fault++) {
@@ -122,11 +123,27 @@ template <class T> struct Case {
             counts = {};
             counts.fault = fault;
             enabled.driver();
-            REQUIRE(!enabled.info && counts.verifies >= 66 && counts.injected == bool(fault));
+            REQUIRE(!enabled.info && counts.injected == bool(fault));
+            if (!fault) {
+                REQUIRE(counts.verifies == expected.verifies && counts.vectors == expected.vectors);
+                REQUIRE(counts.sends == expected.sends && counts.panels == expected.panels);
+            }
             enabled.check(ref);
         }
     }
 };
+template <class T> void threshold() {
+    // 161^2 * 173 < 4800000 < 173^3: pass the preliminary gate only.
+    Case<T> a(173, 161), ref = a;
+    setenv(key, "0", 1);
+    ref.driver();
+    setenv(key, "1", 1);
+    counts = {};
+    a.decline();
+    a.driver();
+    REQUIRE(!ref.info && !a.info && !counts.sends);
+    a.check(ref);
+}
 template <class T> void suite() {
     Case<T>(129, 129).test();
     Case<T>(173, 161).test(true);
@@ -203,6 +220,16 @@ int main(int argc, char **argv) {
         return 77;
     mpfrxx::set_default_precision_bits(512);
     mpfrxx::set_default_mpc_precision_bits(512);
+    if (argc > 1 && !std::strcmp(argv[1], "--threshold")) {
+        // The fallback is allowed to offload individual BLAS calls. Disable
+        // those separately so transfer counts identify whole-driver dispatch.
+        setenv("MPLAPACK_MPFR_CUDA_L3", "0", 1);
+        setenv("MPLAPACK_MPFR_CUDA_L12", "0", 1);
+        setenv("MPLAPACK_MPFR_CPU_FREAL_MIN", "4800000", 1);
+        threshold<REAL>();
+        threshold<COMPLEX>();
+        return 0;
+    }
     const bool quiet = argc > 1 && !std::strcmp(argv[1], "--quiet");
     setenv("MPLAPACK_MPFR_GEBRD_CUDA_VERBOSE", quiet ? "0" : "1", 1);
     // Run with both a nonzero and a zero freal work threshold.
