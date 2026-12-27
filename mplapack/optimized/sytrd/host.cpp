@@ -16,6 +16,13 @@
 #include <xmmintrin.h>
 #endif
 #include "dispatch.h"
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+#include "../../../mpblas/optimized/mpfr/cuda/sytrd_transport.h"
+__attribute__((visibility("hidden"))) bool bdsqr_plan(INTEGER);
+#endif
+#ifndef TRD_EVENT
+#define TRD_EVENT(event) ((void)0)
+#endif
 
 #include "../common/Rinverse_cpu_blas.h"
 
@@ -34,6 +41,8 @@ static decltype(Raxpy) trd_axpy;
 #include "../../../mpblas/optimized/dd/Raxpy.cpp"
 #elif defined(MPLAPACK_BUILD_WITH_TD)
 #include "../../../mpblas/optimized/td/Raxpy.cpp"
+#elif defined(MPLAPACK_BUILD_WITH_MPFR)
+#include "../../../mpblas/optimized/mpfr/Raxpy.cpp"
 #else
 #include "../../../mpblas/optimized/qd/Raxpy.cpp"
 #endif
@@ -47,6 +56,10 @@ static decltype(Raxpy) trd_axpy;
 TRD_CPU(Caxpy)
 TRD_CPU(Chemv)
 TRD_CPU(Cher2)
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+TRD_CPU(Rsyr2k)
+TRD_CPU(Cher2k)
+#endif
 #undef TRD_CPU
 extern decltype(Cdotc) Cdotc_reference_cpu;
 extern bool Cdotc_omp(INTEGER, COMPLEX *, INTEGER, COMPLEX *, INTEGER, COMPLEX &);
@@ -118,6 +131,7 @@ template<class V> struct panel {
             a!=matrix+(upper?0:(ld-m)*(ld+1)) || inc!=1 || out_inc!=1 || alpha!=V(1) || beta!=V(0))
             throw "unexpected LATRD call";
         TRD_NS::multiply(gpu,m,v,w);
+        TRD_EVENT(multiply);
         calls+=elapsed(start);
     }
 #define Rsymv exchange
@@ -132,7 +146,20 @@ bool one(const char *key, bool fallback=false) {
     auto s=std::getenv(key);
     return s ? !std::strcmp(s,"1") : fallback;
 }
-bool supported() {
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+bool supported(INTEGER n) {
+    return mplapack_eigen_cuda::globals(TRD_ENV "CUDA_NGPUS", TRD_ENV "LAPACK_CUDA", false) && bdsqr_plan(n);
+}
+bool precise(const REAL &v) { return mpfr_get_prec(v.get_mpfr_t())==512; }
+bool precise(const COMPLEX &v) {
+    return mpfr_get_prec(mpc_realref(v.mpc_data()))==512 && mpfr_get_prec(mpc_imagref(v.mpc_data()))==512;
+}
+bool valid(const REAL &v) { return precise(v) && mpfr_number_p(v.get_mpfr_t()); }
+bool valid(const COMPLEX &v) {
+    return precise(v) && mpfr_number_p(mpc_realref(v.mpc_data())) && mpfr_number_p(mpc_imagref(v.mpc_data()));
+}
+#else
+bool supported(INTEGER) {
 #if !defined(__SSE2__) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__) || __FINITE_MATH_ONLY__ || !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(QD_FMS)
     return false;
 #else
@@ -152,6 +179,7 @@ bool valid(const REAL &v) {
     return true;
 }
 bool valid(const COMPLEX &v) { return valid(v.real()) && valid(v.imag()); }
+#endif
 REAL diagonal(const REAL &v) { return v; }
 REAL diagonal(const COMPLEX &v) { return v.real(); }
 template<class T> bool finite_array(const std::vector<T> &a) {
@@ -164,8 +192,10 @@ namespace TRD_NS {
 template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *d, REAL *e, V *tau) {
     constexpr bool C=std::is_same_v<V,COMPLEX>;
     const char *name=C?"Chetrd_" TRD_TYPE:"Rsytrd_" TRD_TYPE;
+#ifndef MPLAPACK_BUILD_WITH_MPFR
     static_assert(sizeof(V)==sizeof(REAL)*(C?2:1) && std::is_trivially_copyable_v<V>);
     static_assert(sizeof(REAL)==TRD_LIMBS*8 && offsetof(REAL,x)==0 && std::is_trivially_copyable<REAL>::value);
+#endif
     if (!mplapack_eigen_cuda::eligible(mplapack_eigen_cuda::Routine::sytrd, TRD_ENV "SYTRD_CUDA",
                                        TRD_ENV "SYTRD_CUDA_MIN", TRD_ENV "CUDA", n,0,0,0,C)) return false;
     bool verbose=one(TRD_ENV "SYTRD_CUDA_VERBOSE");
@@ -174,14 +204,24 @@ template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *
         return false;
     };
     constexpr INTEGER b=32;
-    if (sizeof(long)<8 || sizeof(size_t)<8 || n<=b || n>32768 || lda<n || lda>PTRDIFF_MAX/INTEGER(sizeof(V))/n || !supported())
+    if (sizeof(long)<8 || sizeof(size_t)<8 || n<=b || n>32768 || lda<n || lda>PTRDIFF_MAX/INTEGER(sizeof(V))/n || !supported(n))
         return decline("policy");
     mplapack_eigen_cuda::Attempt attempt;
-    if (!attempt.reserve(sizeof(V)*n*(n+36)) || !fits<C>(n)) return decline("memory/device");
     try {
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+        std::lock_guard<std::mutex> lock(mplapack_mpfr_cuda_host::gpu_mutex());
+        // Include limb allocations, packed transfer slab and panel BLAS staging.
+        const size_t host=(sizeof(V)+(1+C)*128)*n*(n+36)+sizeof(Packed<C>)*n*128;
+        for (INTEGER i=0;i<n;++i)
+            if (!precise(d[i]) || (i+1<n && (!precise(e[i]) || !precise(tau[i])))) return decline("precision");
+#else
+        const size_t host=sizeof(V)*n*(n+36);
+#endif
+        if (!attempt.reserve(host) || !fits<C>(n)) return decline("memory/device");
         std::vector<V> A;
         TRD_NS::times times;
         std::unique_ptr<device<C>,decltype(&destroy<C>)> gpu(create<C>(n,upper,verbose,times),destroy<C>);
+        TRD_EVENT(allocation);
         A.resize(size_t(n)*n,V(0));
         std::vector<V> T(n,V(0)), W(n*b,V(0));
         std::vector<REAL> D(n), E(n,REAL(0));
@@ -192,6 +232,7 @@ template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *
             }
         }
         TRD_NS::upload(gpu.get(),A.data());
+        TRD_EVENT(upload);
         const char *u=upper?"U":"L";
         double panels=0;
         INTEGER r=n;
@@ -199,6 +240,7 @@ template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *
             INTEGER base=upper?0:n-r, col=upper?r-b:base;
             V *p=A.data()+col*n;
             TRD_NS::download(gpu.get(),col,b,p);
+            TRD_EVENT(download);
             panel<V> step{gpu.get(),A.data(),n,r,upper};
             auto start=Clock::now();
             if constexpr (C) step.Clatrd(u,r,b,A.data()+base*(n+1),n,E.data()+base,T.data()+base,W.data(),n);
@@ -206,6 +248,7 @@ template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *
             panels+=elapsed(start)-step.calls;
             if (step.remaining!=r-b) return decline("panel");
             TRD_NS::update(gpu.get(),r-b,p,W.data());
+            TRD_EVENT(update);
             for (INTEGER j=col;j<col+b;++j) {
                 A[j*(n+1)+(upper?-1:1)]=E[upper?j-1:j];
                 D[j]=diagonal(A[j*(n+1)]);
@@ -213,11 +256,24 @@ template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *
         }
         INTEGER base=upper?0:n-r, info=0;
         TRD_NS::download(gpu.get(),base,r,A.data()+base*n);
+        TRD_EVENT(download);
         auto start=Clock::now();
         trd_tail(u,r,A.data()+base*(n+1),n,D.data()+base,E.data()+base,T.data()+base,info);
         double tail=elapsed(start);
         if (info) return decline("tail");
         if (!finite_array(A) || !finite_array(D) || !finite_array(E) || !finite_array(T)) return decline("arithmetic");
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+        // Swap owning scalars only after all fallible work has completed.
+        auto commit=[](auto &x,auto &y) {
+            if constexpr (std::is_same_v<decltype(x),REAL&>) mpfr_swap(x.get_mpfr_t(),y.get_mpfr_t());
+            else mpc_swap(x.mpc_data(),y.mpc_data());
+        };
+        for (INTEGER j=0;j<n;++j) {
+            for (INTEGER i=upper?0:j;i<(upper?j+1:n);++i) commit(a[i+j*lda],A[i+j*n]);
+            commit(d[j],D[j]);
+            if (j+1<n) { commit(e[j],E[j]); commit(tau[j],T[j]); }
+        }
+#else
         for (INTEGER j=0;j<n;++j) {
             INTEGER row=upper?0:j;
             std::memcpy(a+j*lda+row,A.data()+j*n+row,sizeof(V)*(upper?j+1:n-j));
@@ -225,6 +281,7 @@ template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *
         std::memcpy(d,D.data(),sizeof(REAL)*n);
         std::memcpy(e,E.data(),sizeof(REAL)*(n-1));
         std::memcpy(tau,T.data(),sizeof(V)*(n-1));
+#endif
         if (verbose) std::fprintf(stderr,"%s_resident n=%ld uplo=%s panels=%ld panel=%.6f exchange=%.6f symv=%.6f syr2k=%.6f upload=%.6f download=%.6f tail=%.6f\n",
             name,long(n),u,long((n-r)/b),panels,times.exchange,times.symv,times.syr2k,times.upload,times.download,tail);
         return true;
@@ -232,4 +289,21 @@ template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *
 }
 template bool resident(bool,INTEGER,REAL *,INTEGER,REAL *,REAL *,REAL *);
 template bool resident(bool,INTEGER,COMPLEX *,INTEGER,REAL *,REAL *,COMPLEX *);
+
+#if defined(MPLAPACK_BUILD_WITH_MPFR) && !defined(TRD_TEST_PROXY)
+// On decline use the same CPU bindings, not recursive CUDA BLAS dispatch.
+// In particular legacy complex BLAS can normalize signed zeros.
+#define Rsymv tail_mv
+#define Chemv trd_Chemv
+#define Rsyr2k trd_Rsyr2k
+#define Cher2k trd_Cher2k
+#define Rlatrd cpu_rlatrd
+#define Clatrd cpu_clatrd
+#define Rsytrd cpu
+#define Chetrd cpu
+#include "../../reference/Rlatrd.cpp"
+#include "../../reference/Clatrd.cpp"
+#include "../../reference/Rsytrd.cpp"
+#include "../../reference/Chetrd.cpp"
+#endif
 }

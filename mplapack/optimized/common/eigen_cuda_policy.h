@@ -23,6 +23,8 @@ inline bool eligible(Routine routine, const char *key, const char *minimum, cons
     const bool rotations = routine == Routine::steqr || routine == Routine::bdsqr;
     auto b = lapack_cuda::backend(cuda);
     auto op = static_cast<lapack_cuda::Op>(routine);
+    const bool mpfr_trd = b==lapack_cuda::mpfr && op==lapack_cuda::sytrd;
+    if (mpfr_trd && !mode) return false; // minima alone cannot opt in
     long threshold = lapack_cuda::specific(b,op,complex);
     if (threshold == lapack_cuda::absent) {
         if (const char *s = std::getenv(minimum)) {
@@ -32,7 +34,7 @@ inline bool eligible(Routine routine, const char *key, const char *minimum, cons
             threshold = std::strtol(s, &end, 10);
             if (errno || end == s || *end || threshold < 0) return false;
         } else if (mode) {
-            threshold = b==lapack_cuda::mpfr && op==lapack_cuda::bdsqr ? 512 : rotations ? 2 : 129;
+            threshold = mpfr_trd ? 33 : b==lapack_cuda::mpfr && op==lapack_cuda::bdsqr ? 512 : rotations ? 2 : 129;
         } else threshold = lapack_cuda::minimum(b,op,complex,lapack_cuda::threads());
     }
     if (!lapack_cuda::meets(n,threshold)) return false;

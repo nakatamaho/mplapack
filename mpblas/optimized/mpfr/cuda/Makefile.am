@@ -27,8 +27,8 @@ NVCC_MPFR_CUDA_FLAGS = $(NVCC_GLIBC_FEATURE_FLAGS) -std=c++17 -rdc=true -fmad=fa
 -include $(wildcard *.lo.d)
 
 MPFR_CBLAS_DEVICE_LO = Cblas_mpfr_device_cuda.lo Cblas_mpfr_device_rt_cuda.lo Cblas_mpfr_device_rt64_cuda.lo Cblas_mpfr_device_rt128_cuda.lo Cblas_mpfr_device_rt256_cuda.lo
-Rgemm_dlink_cuda.lo: steqr_device_cuda.lo Rgemm_device_cuda.lo Rgemm_rt_cuda.lo blas3_device_cuda.lo Rfactor_device_cuda.lo Rfactor_rt_cuda.lo Cfactor_device_cuda.lo Cfactor_rt_cuda.lo Rinverse_device_cuda.lo Rinverse_rt_cuda.lo Rinverse_dynamic_cuda.lo $(MPFR_CBLAS_DEVICE_LO)
-	$(top_srcdir)/misc/cudalt.py $@ $(NVCC) $(MPFR_CUDA_GENCODE) -dlink .libs/steqr_device_cuda.o .libs/Rgemm_device_cuda.o .libs/Rgemm_rt_cuda.o .libs/blas3_device_cuda.o .libs/Rfactor_device_cuda.o .libs/Rfactor_rt_cuda.o .libs/Cfactor_device_cuda.o .libs/Cfactor_rt_cuda.o .libs/Rinverse_device_cuda.o .libs/Rinverse_rt_cuda.o .libs/Rinverse_dynamic_cuda.o $(MPFR_CBLAS_DEVICE_LO:%.lo=.libs/%.o) $(MPC_CUDA_LIBRARY)
+Rgemm_dlink_cuda.lo: sytrd_device_cuda.lo steqr_device_cuda.lo Rgemm_device_cuda.lo Rgemm_rt_cuda.lo blas3_device_cuda.lo Rfactor_device_cuda.lo Rfactor_rt_cuda.lo Cfactor_device_cuda.lo Cfactor_rt_cuda.lo Rinverse_device_cuda.lo Rinverse_rt_cuda.lo Rinverse_dynamic_cuda.lo $(MPFR_CBLAS_DEVICE_LO)
+	$(top_srcdir)/misc/cudalt.py $@ $(NVCC) $(MPFR_CUDA_GENCODE) -dlink .libs/sytrd_device_cuda.o .libs/steqr_device_cuda.o .libs/Rgemm_device_cuda.o .libs/Rgemm_rt_cuda.o .libs/blas3_device_cuda.o .libs/Rfactor_device_cuda.o .libs/Rfactor_rt_cuda.o .libs/Cfactor_device_cuda.o .libs/Cfactor_rt_cuda.o .libs/Rinverse_device_cuda.o .libs/Rinverse_rt_cuda.o .libs/Rinverse_dynamic_cuda.o $(MPFR_CBLAS_DEVICE_LO:%.lo=.libs/%.o) $(MPC_CUDA_LIBRARY)
 
 # Must match the architectures libmpc_cuda.a was built for (--with-mpfr-cuda-arch,
 # e.g. 80,90 for A100 and H100).
@@ -122,7 +122,8 @@ Rfreal_blas.cpp ../openmp/Rfreal_blas_128.cpp ../openmp/Rfreal_blas_192.cpp ../o
 ../../common/blas_cuda/iCamax.cpp ../../common/blas/iCamax_omp.cpp \
 ../../common/blas_cuda/iRamax.cpp ../../common/blas/iRamax_omp.cpp \
 ../../../reference/mplapackinit.cpp \
-$(MPLAPACK_ACCEL_WITHOUT_BDSQR) Rbdsqr.cpp Cbdsqr.cpp \
+$(MPLAPACK_ACCEL_WITHOUT_BDSQR_TRD) Rbdsqr.cpp Cbdsqr.cpp \
+Rsytrd.cpp Chetrd.cpp sytrd_device_cuda.cu ../../../../mplapack/optimized/sytrd/host.cpp \
 Rgetri.cpp Cgetri.cpp Rpotri.cpp Cpotri.cpp Rtrtri.cpp Ctrtri.cpp Rlauum.cpp Clauum.cpp \
 Rinverse_bridge_cuda.cpp Rinverse_device_cuda.cu Rinverse_rt_cuda.cu Rinverse_dynamic_cuda.cu \
 Rinverse_types.h Rinverse_kernel_cuda.h Rinverse_device_body.cuh Rinverse_dynamic_cuda.h \
@@ -247,6 +248,12 @@ bdsqr_device_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
 bdsqr_device_test_mpfr_LDADD = $(stack_device_ldadd)
 bdsqr_device_test_mpfr_LDFLAGS = $(stack_device_ldflags)
 TESTS += bdsqr_device_test_mpfr
+check_PROGRAMS += sytrd_device_test_mpfr
+sytrd_device_test_mpfr_SOURCES = test/sytrd_device_test.cpp test/sytrd_proxy.cpp test/sytrd_proxy.h
+sytrd_device_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
+sytrd_device_test_mpfr_LDADD = $(stack_device_ldadd)
+sytrd_device_test_mpfr_LDFLAGS = $(stack_device_ldflags)
+TESTS += sytrd_device_test_mpfr test/sytrd_quiet.sh
 check_PROGRAMS += steqr_device_test_mpfr
 steqr_device_test_mpfr_SOURCES = test/steqr_device_test.cpp
 steqr_device_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
@@ -302,7 +309,8 @@ if IS_MINGW
 libmplapack_mpfr_opt_cuda_la_LDFLAGS += -fopenmp -no-undefined
 endif
 
-EXTRA_DIST = bdsqr_rows.h steqr_fixed.h steqr_transport.h \
+EXTRA_DIST = sytrd_launch.h sytrd_dispatch.h sytrd_transport.h test/sytrd_quiet.sh \
+    bdsqr_rows.h steqr_fixed.h steqr_transport.h \
     test/steqr_disabled.sh test/steqr_minimum.sh \
     test/stack_restore_solver.sh test/stack_restore_Rfactor.sh test/stack_restore_Cfactor.sh \
     test/stack_restore_inverse.sh test/stack_restore_Rgemm.sh test/stack_restore_Cblas.sh test/stack_restore_blas3.sh \

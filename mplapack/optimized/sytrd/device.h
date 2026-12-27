@@ -14,6 +14,10 @@
 #define TRD_ENV "MPLAPACK_QD_"
 #define TRD_TYPE "qd"
 #define TRD_LIMBS 4
+#elif defined(MPLAPACK_BUILD_WITH_MPFR)
+#define TRD_NS mpfr_trd
+#define TRD_ENV "MPLAPACK_MPFR_"
+#define TRD_TYPE "mpfr"
 #endif
 namespace TRD_NS {
 struct times {

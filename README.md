@@ -116,6 +116,11 @@ BSD-style license, supplemental to the original LAPACK license.
   see [binary128_binary80_type_support.md](binary128_binary80_type_support.md))
 * **binary80** (80-bit extended precision; Intel/AMD x86 only)
 
+For the [MPFR CUDA library](mpblas/optimized/mpfr/cuda/README.md), set
+`MPLAPACK_MPFR_SYTRD_CUDA=1` to opt into single-GPU `Rsytrd` and `Chetrd`
+at 512 bits. See the [resident LAPACK policy](mplapack/optimized/common/CUDA_DEFAULTS.md)
+for other operations and overrides.
+
 # Compiler Support
 
 | Compiler | binary128 | binary80 |

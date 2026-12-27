@@ -554,6 +554,9 @@ if(MPLAPACK_ENABLE_MPFR_CUDA)
     list(APPEND _inverse_mpfr_sources "${_mplapack_mpfr_cuda_dir}/${_routine}.cpp")
   endforeach()
   mplapack_add_accelerator_backend(mpfr cuda ${_solver_mpfr_sources} ${_inverse_mpfr_sources}
+    "${_mplapack_mpfr_cuda_dir}/Rsytrd.cpp"
+    "${_mplapack_mpfr_cuda_dir}/Chetrd.cpp"
+    "${_mplapack_mpfr_cuda_dir}/sytrd_device_cuda.cu"
     "${_mplapack_mpfr_cuda_dir}/Rbdsqr.cpp"
     "${_mplapack_mpfr_cuda_dir}/Cbdsqr.cpp"
     "${_mplapack_mpfr_cuda_dir}/Rsteqr.cpp"
@@ -589,6 +592,7 @@ if(MPLAPACK_ENABLE_MPFR_CUDA)
     target_compile_definitions(mplapack_mpfr_opt_cuda PRIVATE MPLAPACK_MPFR_CUDA_RT_LARGE)
   endif()
   target_sources(mplapack_mpfr_opt_cuda PRIVATE
+    mplapack/optimized/sytrd/host.cpp
     "${_mplapack_mpfr_cuda_dir}/Rgemm_kernel_cuda.h"
     "${_mplapack_mpfr_cuda_dir}/Rgemm_rt_cuda.h")
   target_include_directories(mplapack_mpfr_opt_cuda
@@ -1108,6 +1112,14 @@ if(MPLAPACK_BUILD_TESTS)
     add_test(NAME mpfr_cuda_bdsqr_device COMMAND mpfr_cuda_bdsqr_device_test)
     add_test(NAME mpfr_cuda_bdsqr_default COMMAND mpfr_cuda_bdsqr_device_test default)
     set_tests_properties(mpfr_cuda_bdsqr_device mpfr_cuda_bdsqr_default PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300
+      ENVIRONMENT "OMP_NUM_THREADS=1;MPFRXX_DEFAULT_PRECISION_BITS=512")
+    add_executable(mpfr_cuda_sytrd_device_test "${_mplapack_mpfr_cuda_dir}/test/sytrd_device_test.cpp"
+      "${_mplapack_mpfr_cuda_dir}/test/sytrd_proxy.cpp")
+    target_include_directories(mpfr_cuda_sytrd_device_test PRIVATE "${MPLAPACK_MPC_CUDA_INCLUDE_DIR}")
+    target_link_libraries(mpfr_cuda_sytrd_device_test PRIVATE mplapack_mpfr_opt_cuda CUDA::cudart)
+    add_test(NAME mpfr_cuda_sytrd_device COMMAND mpfr_cuda_sytrd_device_test)
+    add_test(NAME mpfr_cuda_sytrd_device_quiet COMMAND mpfr_cuda_sytrd_device_test --quiet)
+    set_tests_properties(mpfr_cuda_sytrd_device mpfr_cuda_sytrd_device_quiet PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300
       ENVIRONMENT "OMP_NUM_THREADS=1;MPFRXX_DEFAULT_PRECISION_BITS=512")
     add_executable(mpfr_cuda_steqr_device_test "${_mplapack_mpfr_cuda_dir}/test/steqr_device_test.cpp")
     target_link_libraries(mpfr_cuda_steqr_device_test PRIVATE mplapack_mpfr_opt_cuda CUDA::cudart)

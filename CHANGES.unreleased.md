@@ -2,6 +2,8 @@
 
 ## CUDA LAPACK dispatch
 
+- Add opt-in single-GPU tridiagonal reduction for 512-bit MPFR `Rsytrd` and `Chetrd`, both triangles. Set `MPLAPACK_MPFR_SYTRD_CUDA=1` with optimal workspace. The default remains CPU.
+
 - Select [resident LAPACK defaults](mplapack/optimized/common/CUDA_DEFAULTS.md) per call for 1–8 versus 9+ OpenMP threads. Eligible 512-bit MPFR STEQR/BDSQR rotations are automatic with few threads. Add per-routine order and standalone RHS overrides, including `never`. BLAS gates are unchanged.
 
 ## BLAS

@@ -3,7 +3,11 @@ MPLAPACK_ACCEL_REFERENCE_SOURCES = $(MPLAPACK_ACCEL_WITHOUT_BDSQR) \
 ../../../../mplapack/reference/Rbdsqr.cpp \
 ../../../../mplapack/reference/Cbdsqr.cpp
 
-MPLAPACK_ACCEL_WITHOUT_BDSQR = \
+MPLAPACK_ACCEL_WITHOUT_BDSQR = $(MPLAPACK_ACCEL_WITHOUT_BDSQR_TRD) \
+../../../../mplapack/reference/Chetrd.cpp \
+../../../../mplapack/reference/Rsytrd.cpp
+
+MPLAPACK_ACCEL_WITHOUT_BDSQR_TRD = \
 ../../../../mplapack/reference/CRrscl.cpp \
 ../../../../mplapack/reference/Cbbcsd.cpp \
 ../../../../mplapack/reference/Cgbbrd.cpp \
@@ -138,7 +142,6 @@ MPLAPACK_ACCEL_WITHOUT_BDSQR = \
 ../../../../mplapack/reference/Chetf2.cpp \
 ../../../../mplapack/reference/Chetf2_rk.cpp \
 ../../../../mplapack/reference/Chetf2_rook.cpp \
-../../../../mplapack/reference/Chetrd.cpp \
 ../../../../mplapack/reference/Chetrd_2stage.cpp \
 ../../../../mplapack/reference/Chetrd_hb2st.cpp \
 ../../../../mplapack/reference/Chetrd_he2hb.cpp \
@@ -866,7 +869,6 @@ MPLAPACK_ACCEL_WITHOUT_BDSQR = \
 ../../../../mplapack/reference/Rsytf2.cpp \
 ../../../../mplapack/reference/Rsytf2_rk.cpp \
 ../../../../mplapack/reference/Rsytf2_rook.cpp \
-../../../../mplapack/reference/Rsytrd.cpp \
 ../../../../mplapack/reference/Rsytrd_2stage.cpp \
 ../../../../mplapack/reference/Rsytrd_sb2st.cpp \
 ../../../../mplapack/reference/Rsytrd_sy2sb.cpp \
