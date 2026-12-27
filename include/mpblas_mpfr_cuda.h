@@ -58,6 +58,8 @@ bool Rbdsqr_mpfr_cuda(const char *uplo, mplapackint const n, mplapackint const n
 bool Cbdsqr_mpfr_cuda(const char *uplo, mplapackint const n, mplapackint const ncvt, mplapackint const nru, mplapackint const ncc, mpfr_class *d, mpfr_class *e, mpc_class *vt, mplapackint const ldvt, mpc_class *u, mplapackint const ldu, mpc_class *c, mplapackint const ldc, mpfr_class *rwork, mplapackint &info);
 bool Rsytrd_mpfr_cuda(const char *uplo, mplapackint const n, mpfr_class *a, mplapackint const lda, mpfr_class *d, mpfr_class *e, mpfr_class *tau, mpfr_class *work, mplapackint const lwork, mplapackint &info);
 bool Chetrd_mpfr_cuda(const char *uplo, mplapackint const n, mpc_class *a, mplapackint const lda, mpfr_class *d, mpfr_class *e, mpc_class *tau, mpc_class *work, mplapackint const lwork, mplapackint &info);
+bool Rgebrd_mpfr_cuda(mplapackint const m, mplapackint const n, mpfr_class *a, mplapackint const lda, mpfr_class *d, mpfr_class *e, mpfr_class *tauq, mpfr_class *taup, mpfr_class *work, mplapackint const lwork, mplapackint &info);
+bool Cgebrd_mpfr_cuda(mplapackint const m, mplapackint const n, mpc_class *a, mplapackint const lda, mpfr_class *d, mpfr_class *e, mpc_class *tauq, mpc_class *taup, mpc_class *work, mplapackint const lwork, mplapackint &info);
 bool Rsteqr_mpfr_cuda(const char *compz, mplapackint const n, mpfr_class *d, mpfr_class *e, mpfr_class *z, mplapackint const ldz, mpfr_class *work, mplapackint &info);
 bool Csteqr_mpfr_cuda(const char *compz, mplapackint const n, mpfr_class *d, mpfr_class *e, mpc_class *z, mplapackint const ldz, mpfr_class *work, mplapackint &info);
 bool Rpotrf_mpfr_cuda(const char *uplo, mplapackint const n, mpfr_class *a, mplapackint const lda, mplapackint &info);

@@ -10,6 +10,7 @@
 #include <vector>
 #include <type_traits>
 #include "sytrd_proxy.h"
+#include "reduction_trace.h"
 
 namespace {
 using namespace trd_test;
@@ -102,6 +103,11 @@ template <class T> struct Case {
         prod.check(ref);
         if (!proxy)
             return;
+        Case enabled = *this;
+        trace::counts = {};
+        enabled.driver();
+        REQUIRE(!enabled.info && trace::counts.verifies == 66);
+        enabled.check(ref);
         for (Event fault : {allocation, upload, multiply, update, download, none}) {
             Case copy = *this;
             stats = {};

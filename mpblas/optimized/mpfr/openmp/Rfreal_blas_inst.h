@@ -692,8 +692,17 @@ inline REAL gebrd_rlamch(const char *what)
 // The driver bounds the exact integer workspace sizes to 53 bits.
 #undef castREAL
 #define castREAL(x) REAL(static_cast<double>(x))
+#ifdef MPLAPACK_MPFR_RESIDENT_BRD
+#define Rgebrd cpu_Rgebrd
+#define Cgebrd cpu_Cgebrd
+#endif
 #include "../../../../mplapack/reference/Rgebrd.cpp"
 #include "../../../../mplapack/reference/Cgebrd.cpp"
+#ifdef MPLAPACK_MPFR_RESIDENT_BRD
+#undef Rgebrd
+#undef Cgebrd
+#include "../cuda/gebrd_fixed.h"
+#endif
 #undef castREAL
 #define castREAL castREAL_mpfr
 } // namespace gebrd_ns

@@ -24,7 +24,7 @@ inline bool eligible(Routine routine, const char *key, const char *minimum, cons
     auto b = lapack_cuda::backend(cuda);
     auto op = static_cast<lapack_cuda::Op>(routine);
     const bool mpfr_trd = b==lapack_cuda::mpfr && op==lapack_cuda::sytrd;
-    if (mpfr_trd && !mode) return false; // minima alone cannot opt in
+    if ((mpfr_trd || (b==lapack_cuda::mpfr && op==lapack_cuda::gebrd)) && !mode) return false; // minima alone cannot opt in
     long threshold = lapack_cuda::specific(b,op,complex);
     if (threshold == lapack_cuda::absent) {
         if (const char *s = std::getenv(minimum)) {

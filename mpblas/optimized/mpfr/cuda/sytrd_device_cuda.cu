@@ -156,4 +156,29 @@ template void mv<F>(bool, int, int, F *, F *, F *, F *, F *, F, int *);
 template void rank2k<F>(bool, int, int, int, F *, F *, F *, F, int *);
 template void mv<Z>(bool, int, int, Z *, Z *, Z *, Z *, Z *, Z, int *);
 template void rank2k<Z>(bool, int, int, int, Z *, Z *, Z *, Z, int *);
+template <class T> void general_mv(bool trans, int m, int n, int ld, T *a, T *x, T *s, T *p, T *y, T one, int *bad) {
+    if (trans) {
+        products<Shape::adjoint><<<(n * m + 63) / 64, 64>>>(false, n, m, ld, a, x, s, p, bad);
+        if (cudaPeekAtLastError() == cudaSuccess)
+            fold<Shape::adjoint><<<(n + 31) / 32, 32>>>(false, n, m, p, y, one, bad);
+    } else {
+        scale<<<(n + 31) / 32, 32>>>(n, x, s, one, bad);
+        if (cudaPeekAtLastError() != cudaSuccess)
+            return;
+        products<Shape::normal><<<(n * m + 63) / 64, 64>>>(false, m, n, ld, a, x, s, p, bad);
+        if (cudaPeekAtLastError() == cudaSuccess)
+            fold<Shape::normal><<<(m + 31) / 32, 32>>>(false, m, n, p, y, one, bad);
+    }
+}
+// Packed panels have no padding. Never combine the two trailing updates.
+template <class T> void general_update(bool trans, int m, int n, int k, T *a, T *b, T *c, int ld, T alpha, int *bad) {
+    if (trans)
+        update<false, true><<<(m * n + 63) / 64, 64>>>(false, m, n, k, a, m, b, n, c, ld, alpha, bad);
+    else
+        update<false, false><<<(m * n + 63) / 64, 64>>>(false, m, n, k, a, m, b, k, c, ld, alpha, bad);
+}
+template void general_mv(bool, int, int, int, F *, F *, F *, F *, F *, F, int *);
+template void general_update(bool, int, int, int, F *, F *, F *, int, F, int *);
+template void general_mv(bool, int, int, int, Z *, Z *, Z *, Z *, Z *, Z, int *);
+template void general_update(bool, int, int, int, Z *, Z *, Z *, int, Z, int *);
 } // namespace mpfr_trd

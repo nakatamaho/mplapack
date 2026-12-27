@@ -30,13 +30,18 @@ and solves share the gates across supported precisions. MPFR rotations require
 | STEQR | 64 → 128 | 64 → 128 | 64 → 128 | 64 → – | V → E |
 | BDSQR | 64 → 128 | 64 → 128 | 64 → 128 | 512 → – | V → E |
 | SYTRD/HETRD | 160 → 512 | 160 → 512 | 160 → 512 | – → – | V → E |
-| GEBRD | 160 → 512 | 160 → 512 | 160 → 512 | NA | V → E |
+| GEBRD | 160 → 512 | 160 → 512 | 160 → 512 | – → – | V → E |
 | GEQRF, ORGQR/UNGQR | 192 → 1024 | 192 → 1024 | 192 → 1024 | NA | V → E |
 
 MPFR SYTRD/HETRD is strictly opt-in: `MPLAPACK_MPFR_SYTRD_CUDA=1` is
 required even with an order override. The forced minimum defaults to 33
 (one full panel and a tail), not 129. Both routines require one GPU,
 optimal workspace and the 512-bit BDSQR arithmetic plan.
+
+MPFR GEBRD likewise requires `MPLAPACK_MPFR_GEBRD_CUDA=1`, one GPU
+and the 512-bit plan. The forced minimum defaults to 129. Neither
+`MPLAPACK_MPFR_GEBRD_CUDA_MIN` nor a real/complex routine override
+can enable dispatch alone or enable an unblocked reduction.
 
 * V: Xeon Gold 5122 (4 threads) + V100, factor-sweep, solve-thresholds,
   inverse-sweep, resident-defaults and resident-qr. V* orders below 512 are

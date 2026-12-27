@@ -42,6 +42,35 @@ range failure or CUDA failure; public STEQR then runs its ordinary CPU path.
 counts and seconds for staging/upload, scalar iteration through stream drain,
 and download/unpacking (excluding final swaps and commit).
 
+## Resident bidiagonal reduction (GEBRD)
+
+Set `MPLAPACK_MPFR_GEBRD_CUDA=1` to enable `Rgebrd_mpfr_cuda` and
+`Cgebrd_mpfr_cuda` on one GPU. The inclusive `MPLAPACK_MPFR_GEBRD_CUDA_MIN`
+defaults to 129 for min(m,n), the first blocked size. Neither this nor
+an individual RGEBRD/CGEBRD minimum enables the path by itself. The
+[shared policy](../../../../mplapack/optimized/common/CUDA_DEFAULTS.md),
+global vetoes and BDSQR 512-bit arithmetic checks apply. Use optimal
+workspace (32 times m+n); smaller blocks selected by the CPU driver are
+also supported down to its minimum block size. Queries, unblocked sizes
+and unsupported configurations retain the normal CPU path.
+
+The whole-driver CPU freal call validates and stages A, D, E, both tau
+vectors and WORK (including finite inputs for the active workspace).
+The same LABRD computes upper and lower panels on the CPU. Only the
+long GEMVs use the resident suffix, with parallel products and an
+ordered fold. Two separate GEMMs update it before the next row and
+column panel is fetched. GEBD2 finishes the tail on the host. The
+original freal commit preserves zero signs and workspace contents.
+On decline the bool entry returns false without modifying outputs;
+the LAPACK wrapper retries the ordinary optimized path.
+
+Device storage is `2mn + 33(m+n)` packed values plus a status word and
+stack growth to 8192 bytes/thread. The shared host staging cap applies.
+`MPLAPACK_MPFR_GEBRD_CUDA_VERBOSE=1` reports successful reductions and
+block sizes. Run `mpfr_cuda_gebrd_device_test` with and without `--quiet`
+for padded, rectangular and reduced-workspace comparisons and injected
+transfer failures.
+
 ## Resident tridiagonal reduction (SYTRD/HETRD)
 
 Set `MPLAPACK_MPFR_SYTRD_CUDA=1` to enable `Rsytrd_mpfr_cuda` and

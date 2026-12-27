@@ -54,6 +54,7 @@ __attribute__((visibility("hidden"))) bool bdsqr_plan(mplapackint n) {
            mpfrxx::default_rounding_mode() == MPFR_RNDN && std::fegetround() == FE_TONEAREST &&
            mpfr_get_emax() == 1073741823L && mpfr_get_emin() == -1073741823L;
 }
+#include "gebrd_dispatch.h"
 bool Rsteqr_mpfr_cuda(const char *c, mplapackint n, mpfr_class *d, mpfr_class *e, mpfr_class *z,
                       mplapackint ld, mpfr_class *w, mplapackint &info) {
     return attempt(c,n,d,e,z,ld,w,info);
