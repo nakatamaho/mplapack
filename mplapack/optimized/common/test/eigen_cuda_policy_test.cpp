@@ -7,6 +7,20 @@
 int main() {
     using namespace mplapack_eigen_cuda;
     const char *key = "TEST_ROUTINE_CUDA", *minimum = "TEST_ROUTINE_CUDA_MIN", *cuda = "TEST_CUDA";
+    const char *mpfr_key="MPLAPACK_MPFR_SYTRD_CUDA";
+    auto trd=[&](long n) {
+        return eligible(Routine::sytrd,mpfr_key,minimum,"MPLAPACK_MPFR_CUDA",n);
+    };
+    unsetenv(mpfr_key);
+    unsetenv("MPLAPACK_MPFR_CUDA");
+    unsetenv(minimum);
+    CHECK(!trd(1024));
+    setenv(minimum,"1",1);
+    CHECK(!trd(1024));
+    unsetenv(minimum);
+    setenv(mpfr_key,"1",1);
+    CHECK(!trd(32) && trd(33));
+    unsetenv(mpfr_key);
     for (auto r : {Routine::steqr, Routine::bdsqr, Routine::sytrd, Routine::gebrd, Routine::qr}) {
         auto on = [&](int n, int vt = 64, int u = 0, int c = 0) {
             return eligible(r, key, minimum, cuda, n, vt, u, c);

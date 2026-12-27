@@ -42,6 +42,32 @@ range failure or CUDA failure; public STEQR then runs its ordinary CPU path.
 counts and seconds for staging/upload, scalar iteration through stream drain,
 and download/unpacking (excluding final swaps and commit).
 
+## Resident tridiagonal reduction (SYTRD/HETRD)
+
+Set `MPLAPACK_MPFR_SYTRD_CUDA=1` to enable `Rsytrd_mpfr_cuda` and
+`Chetrd_mpfr_cuda` on one GPU. Both triangles are supported. The switch
+is required even with a minimum override. `MPLAPACK_MPFR_SYTRD_CUDA_MIN`
+defaults to 33, the first blocked order, not a performance crossover.
+The [shared policy](../../../../mplapack/optimized/common/CUDA_DEFAULTS.md)
+also applies. Use optimal workspace (at least 32n). The BDSQR CPU plan,
+512-bit precision, rounding and exponent checks below apply. The stored
+triangle must be finite; output buffers and workspace need the correct
+precision but need not be initialized to finite numbers.
+
+The matrix stays on the device. Each 32-column panel and the unblocked
+remainder use the optimized CPU routines, including their own freal
+thresholds. SYMV/HEMV computes products in parallel and accumulates them
+in CPU order. SYR2K/HER2K updates the active triangle before the next
+panel. Packing preserves both signs of zero. `MPLAPACK_MPFR_SYTRD_CUDA_VERBOSE=1`
+reports panel counts and times in seconds (including packing in transfer
+times). Device storage is approximately `(2n² + 67n)` packed values plus
+stack growth to 8192 bytes/thread. The shared host staging cap applies.
+
+On refusal or failure the direct bool entry leaves all arguments untouched;
+the public LAPACK routine uses CPU BLAS. On success only WORK[0] is
+specified in workspace. Run `mpfr_cuda_sytrd_device_test` with and without
+`--quiet` to check dispatch, exact results, transfers and rollback.
+
 ## Resident singular vectors (BDSQR)
 
 Automatic from n=512 at 1–8 threads when each active width is at least
