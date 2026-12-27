@@ -5,8 +5,18 @@ set -euo pipefail
 export LC_ALL=C
 nm=$1
 shift
+# One argument per precision: an archive or @manifest (DSO and pre-link
+# objects, one path per line). On the DSO alone even nm without -g cannot
+# distinguish localized hidden definitions from ordinary file-local symbols.
+strong_symbols() {
+    if [[ $1 == @* ]]; then
+        tr '\n' '\0' < "${1#@}" | xargs -0 "$nm" -g --defined-only
+    else
+        "$nm" -g --defined-only "$1"
+    fi
+}
 for lib in "$@"; do
-    "$nm" -g --defined-only "$lib" | awk -v lib="$lib" '
+    strong_symbols "$lib" | awk -v lib="$lib" '
         $2 ~ /^[ABCDGIRST]$/ { print $3, lib }
     '
 done | awk '

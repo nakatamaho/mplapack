@@ -46,7 +46,7 @@ bool STEQR_ENTRY(const char *compz, INTEGER n, REAL *d, REAL *e, SteqrElement *z
 #endif
     if (!compz || (*compz != 'V' && *compz != 'v') || n < 2 || ldz < n || !d || !e || !z || !work ||
         !mplapack_eigen_cuda::eligible(mplapack_eigen_cuda::Routine::steqr, STEQR_ENV "STEQR_CUDA",
-                                       STEQR_ENV "STEQR_CUDA_MIN", STEQR_ENV "CUDA", n) ||
+                                       STEQR_ENV "STEQR_CUDA_MIN", STEQR_ENV "CUDA", n, 0, 0, 0, std::is_same_v<SteqrElement,COMPLEX>) ||
         std::fegetround() != FE_TONEAREST) return false;
 #if (defined(__i386__) || defined(__x86_64__)) && defined(__SSE__)
     // FTZ, DAZ and SSE rounding control are independent of the x87 mode.

@@ -1,4 +1,5 @@
 // Resident solver entries; factor arithmetic is reused, not reimplemented.
+#include "eigen_cuda_policy.h"
 #if defined(__CUDACC__)
 #define MPLAPACK_MINMAX_MPLAPACKINT_DEFINED
 #endif
@@ -31,15 +32,12 @@ using namespace mplapack_lapack_gpu;
 #if defined(MPLAPACK_BUILD_WITH_DD)
 using SolveOps=mplapack_gemm::dd_ops;
 constexpr const char *solve_prefix="MPLAPACK_DD";
-constexpr long solve_lu_min=std::numeric_limits<long>::max(),solve_chol_min=solve_lu_min,solve_cchol_min=solve_lu_min;
 #elif defined(MPLAPACK_BUILD_WITH_TD)
 using SolveOps=mplapack_gemm::td_ops;
 constexpr const char *solve_prefix="MPLAPACK_TD";
-constexpr long solve_lu_min=std::numeric_limits<long>::max(),solve_chol_min=solve_lu_min,solve_cchol_min=solve_lu_min;
 #else
 using SolveOps=mplapack_gemm::qd_ops;
 constexpr const char *solve_prefix="MPLAPACK_QD";
-constexpr long solve_lu_min=std::numeric_limits<long>::max(),solve_chol_min=solve_lu_min,solve_cchol_min=solve_lu_min;
 #endif
 using SR=dreal<SolveOps>; using SC=dcomplex<SR>;
 static SR pack_solve(const REAL &a) {
@@ -97,22 +95,14 @@ template<class Host> static bool solver_call(const char *name,bool factorize,boo
     char f=flag?*flag:0; if(f>='a' && f<='z') f-=32;
     if(n<=0 || rhs<=0 || lda<n || ldb<n || !a || !b || (!chol && !ipiv) ||
        (chol?(f!='U' && f!='L'):(f!='N' && f!='T' && f!='C'))) return false;
-    // The measured BF standalone solves did not beat the existing path:
-    // opt in with a common/solve-specific minimum instead of guessing a
-    // profitable crossover beyond the measured range. Fused drivers are also
-    // opt-in: factor eligibility alone does not establish a CPU-library-speed
-    // crossover for the subsequent GPU solve (especially narrow RHS). Their
-    // default fallback still offloads the public factor where profitable.
-    // See Rsolver_cuda.md and the goal-08b CPU comparisons.
-    long minimum=factorize?(chol?(name[0]=='C'?solve_cchol_min:solve_chol_min):solve_lu_min):std::numeric_limits<long>::max();
-    minimum=solve_setting("_LAPACK_CUDA_MIN",minimum);
-    minimum=solve_setting(factorize?"_LAPACK_DRIVER_CUDA_MIN":"_LAPACK_SOLVE_CUDA_MIN",minimum);
-    if(!solve_setting("_LAPACK_CUDA",1) || n<minimum) return false;
-    if(!factorize && rhs<solve_setting("_LAPACK_SOLVE_CUDA_MIN_RHS",0)) return false;
+    if(!solve_setting("_LAPACK_CUDA",1) ||
+       !lapack_cuda::solver(solve_prefix,factorize,chol,name[0]=='C',f,n,rhs)) return false;
     size_t max=std::numeric_limits<size_t>::max();
     if(size_t(n)>max/size_t(n)/sizeof(E) || size_t(rhs)>max/size_t(n)/sizeof(E)-size_t(n) ||
        size_t(n)>max/size_t(lda)/sizeof(Host) || size_t(rhs)>max/size_t(ldb)/sizeof(Host)) return false;
     if(!factorize && !chol) for(long i=0;i<n;++i) if(ipiv[i]<1 || ipiv[i]>n) return false;
+    mplapack_eigen_cuda::Attempt attempt;
+    if (!attempt.ready()) return false;
     try {
         bool upper=chol && f=='U';
         long nb=iMlaenv(1,name[0]=='C'?(chol?"Cpotrf":"Cgetrf"):(chol?"Rpotrf":"Rgetrf"),chol?flag:" ",n,chol?-1:n,-1,-1);

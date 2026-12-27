@@ -9,7 +9,7 @@ namespace {
 using F512 = mplapack_mpfr_cuda::Limb512;
 // Charge all simultaneously live host buffers before allocating any of them.
 // Reserve 64 bytes of allocator/header slack per 512-bit limb array.
-bool bdsqr_fits(size_t n, size_t v, size_t r, size_t k) {
+bool bdsqr_fits(mplapack_eigen_cuda::Attempt &attempt, size_t n, size_t v, size_t r, size_t k) {
     size_t left = size_t(3) << 30; // allow three full complex operands at n=1024
     const long pages = sysconf(_SC_AVPHYS_PAGES), page = sysconf(_SC_PAGESIZE);
     if (pages > 0 && page > 0 && size_t(pages) <= SIZE_MAX / page)
@@ -20,6 +20,8 @@ bool bdsqr_fits(size_t n, size_t v, size_t r, size_t k) {
         if (*s < '0' || *s > '9' || *end) return false;
         if (cap < left) left = cap;
     }
+    const size_t budget = left;
+    size_t device = 0;
     constexpr size_t parts = 1 + std::is_same_v<BdsqrElement, COMPLEX>;
     constexpr size_t element = sizeof(BdsqrElement) + parts * 128;
     // D/E/WORK and replay vector (at most n scales and n swaps plus growth).
@@ -34,9 +36,10 @@ bool bdsqr_fits(size_t n, size_t v, size_t r, size_t k) {
         const size_t unit = copies * element + parts * sizeof(F512);
         if (lanes > left / unit / n) return false;
         left -= lanes * n * unit;
+        device += lanes*n*parts*sizeof(F512) + n*sizeof(mplapack_mpfr_cuda::Rotation512) + sizeof(int);
         return true;
     };
-    return charge(v,2) && charge(r,1) && charge(k,2);
+    return charge(v,2) && charge(r,1) && charge(k,2) && attempt.reserve(budget-left,device);
 }
 void bdsqr_check(const REAL *a, size_t n, bool input = true) {
     for (size_t i = 0; i < n; ++i) {

@@ -1,4 +1,5 @@
 // Public complex MPFR resident entries. Fallback exists only in dispatchers.
+#include "../../../../mplapack/optimized/common/eigen_cuda_policy.h"
 #include <mpblas_mpfr_cuda.h>
 #include <mplapack_mpfr.h>
 #include <chrono>
@@ -74,19 +75,19 @@ static bool factor_call(bool chol,const char *uplo,long m,long n,mpc_class *a,lo
     if(m<=0 || n<=0 || lda<m || !a || (!chol && !ipiv)) return false;
     bool upper=chol && uplo && (*uplo=='U' || *uplo=='u');
     if(chol && !upper && (!uplo || (*uplo!='L' && *uplo!='l'))) return false;
-    // Three interleaved 512-bit rounds: LU loses to old CUDA at 512,
+    // Many-thread 512-bit rounds: LU loses to old CUDA at 512,
     // wins from 1024. Goal 08b compares directly with the CPU library:
     // Cholesky loses at 2048 and wins at 4096 (both triangles).
-    long default_minimum=chol?4096:1024;
-    long minimum=env_long("MPLAPACK_MPFR_LAPACK_CUDA_MIN",default_minimum);
-    if(minimum<0) minimum=default_minimum;
-    if(!env_long("MPLAPACK_MPFR_CUDA",1) || !env_long("MPLAPACK_MPFR_LAPACK_CUDA",1) || std::min(m,n)<minimum) return false;
+    if(!env_long("MPLAPACK_MPFR_CUDA",1) || !env_long("MPLAPACK_MPFR_LAPACK_CUDA",1) ||
+       !lapack_cuda::enabled("MPLAPACK_MPFR",chol?lapack_cuda::potrf:lapack_cuda::getrf,true,std::min(m,n))) return false;
     if(mpfr_get_default_rounding_mode()!=MPFR_RNDN || mpfrxx::default_mpc_real_rounding_mode()!=MPFR_RNDN ||
        mpfrxx::default_mpc_imag_rounding_mode()!=MPFR_RNDN || mpfr_get_emax()!=RT_DEVICE_EMAX || mpfr_get_emin()!=-RT_DEVICE_EMAX) return false;
     long prec=mpfrxx::default_precision_bits();
     if(prec<MPFR_PREC_MIN || prec>4096 || mpfrxx::default_mpc_real_precision_bits()!=prec || mpfrxx::default_mpc_imag_precision_bits()!=prec) return false;
     if(size_t(n)>std::numeric_limits<size_t>::max()/size_t(m)/(2*((prec+63)/64*8+16)) ||
        size_t(n)>std::numeric_limits<size_t>::max()/size_t(lda)/sizeof(mpc_class)) return false;
+    mplapack_eigen_cuda::Attempt attempt;
+    if (!attempt.ready()) return false;
     try {
         std::lock_guard<std::mutex> lock(gpu_mutex());
         bool fixed=false;

@@ -1,4 +1,5 @@
 // Included by each dd/td/qd CUDA TU (or the host-emulation test).
+#include "eigen_cuda_policy.h"
 #if defined(__CUDACC__)
 #define MPLAPACK_MINMAX_MPLAPACKINT_DEFINED
 #endif
@@ -28,20 +29,14 @@ namespace {
 using PotrfOps=mplapack_gemm::dd_ops;
 #define POTRF_ENTRY(R) R##_dd_cuda
 static constexpr const char *potrf_prefix="MPLAPACK_DD";
-static constexpr long potrf_min=4096;
-static constexpr long potrf_complex_min=std::numeric_limits<long>::max(); // Upper loses through 4096; shared U/L gate stays opt-in.
 #elif defined(MPLAPACK_BUILD_WITH_TD)
 using PotrfOps=mplapack_gemm::td_ops;
 #define POTRF_ENTRY(R) R##_td_cuda
 static constexpr const char *potrf_prefix="MPLAPACK_TD";
-static constexpr long potrf_min=512; // Warm CPU-library comparison, both UPLOs.
-static constexpr long potrf_complex_min=std::numeric_limits<long>::max(); // Upper loses through 4096.
 #elif defined(MPLAPACK_BUILD_WITH_QD)
 using PotrfOps=mplapack_gemm::qd_ops;
 #define POTRF_ENTRY(R) R##_qd_cuda
 static constexpr const char *potrf_prefix="MPLAPACK_QD";
-static constexpr long potrf_min=512; // Both UPLOs win; lower is only parity at 256.
-static constexpr long potrf_complex_min=std::numeric_limits<long>::max(); // Upper loses through 4096.
 #else
 #error dd/td/qd only
 #endif
@@ -73,14 +68,9 @@ template<class Context,class Host> static bool potrf_call(const char *name,const
     if(!uplo || (!upper && *uplo!='L' && *uplo!='l') || n<=0 || lda<n || !a) return false;
     const char *enable=potrf_env("_LAPACK_CUDA");
     if(enable && std::strcmp(enable,"0")==0) return false;
-    const char *threshold=potrf_env("_LAPACK_CUDA_MIN");
-    long minimum=name[0]=='C'?potrf_complex_min:potrf_min;
-    if(threshold) {
-        char *end=nullptr;
-        long v=std::strtol(threshold,&end,10);
-        if(end!=threshold && !*end && v>=0) minimum=v;
-    }
-    if(n<minimum || (size_t)n>std::numeric_limits<size_t>::max()/(size_t)n/sizeof(E)) return false;
+    if(!lapack_cuda::enabled(potrf_prefix,lapack_cuda::potrf,name[0]=='C',n) || (size_t)n>std::numeric_limits<size_t>::max()/(size_t)n/sizeof(E)) return false;
+    mplapack_eigen_cuda::Attempt attempt;
+    if (!attempt.ready()) return false;
     try {
         const long nb=iMlaenv(1,name,uplo,n,-1,-1,-1);
         const long workspace=std::max(1L,std::min((long)n,nb));

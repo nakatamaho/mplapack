@@ -1,4 +1,5 @@
 // dd/td/qd LU public entries. No CPU fallback; publish only after all downloads.
+#include "eigen_cuda_policy.h"
 #if defined(__CUDACC__)
 #define MPLAPACK_MINMAX_MPLAPACKINT_DEFINED
 #endif
@@ -27,17 +28,14 @@ namespace {
 using LuOps=mplapack_gemm::dd_ops;
 #define LU_ENTRY(R) R##_dd_cuda
 static constexpr const char *lu_prefix="MPLAPACK_DD";
-static constexpr long lu_min=2048; // Measured real/complex resident LU crossover.
 #elif defined(MPLAPACK_BUILD_WITH_TD)
 using LuOps=mplapack_gemm::td_ops;
 #define LU_ENTRY(R) R##_td_cuda
 static constexpr const char *lu_prefix="MPLAPACK_TD";
-static constexpr long lu_min=1024; // Measured for both Rgetrf and Cgetrf.
 #else
 using LuOps=mplapack_gemm::qd_ops;
 #define LU_ENTRY(R) R##_qd_cuda
 static constexpr const char *lu_prefix="MPLAPACK_QD";
-static constexpr long lu_min=512; // Warm CPU-library speedups >=1.47x for both R/C.
 #endif
 using LuReal=mplapack_blas_dev::dreal<LuOps>;
 using LuComplex=mplapack_blas_dev::dcomplex<LuReal>;
@@ -65,14 +63,11 @@ template<class Blas,class Host> static bool lu_call(const char *name,INTEGER m,I
     if(m<=0 || n<=0 || lda<m || !a || !ipiv) return false;
     const char *enable=lu_env("_LAPACK_CUDA");
     if(enable && !std::strcmp(enable,"0")) return false;
-    long minimum=lu_min;
-    if(const char *threshold=lu_env("_LAPACK_CUDA_MIN")) {
-        char *end=nullptr; long v=std::strtol(threshold,&end,10);
-        if(end!=threshold && !*end && v>=0) minimum=v;
-    }
-    if(std::min(m,n)<minimum || (size_t)n>std::numeric_limits<size_t>::max()/(size_t)m/sizeof(E)) return false;
+    if(!lapack_cuda::enabled(lu_prefix,lapack_cuda::getrf,name[0]=='C',std::min(m,n)) || (size_t)n>std::numeric_limits<size_t>::max()/(size_t)m/sizeof(E)) return false;
     // Also reject an unrepresentable host address span before accessing A.
     if((size_t)n>std::numeric_limits<size_t>::max()/(size_t)lda/sizeof(Host)) return false;
+    mplapack_eigen_cuda::Attempt attempt;
+    if (!attempt.ready()) return false;
     try {
         long nb=iMlaenv(1,name," ",m,n,-1,-1);
         long workspace=std::max(1L,std::min((long)std::min(m,n),nb));

@@ -1,16 +1,11 @@
 # Resident CUDA solvers (factorization goal 08)
 
-Resident dd/td/qd TRTRI/LAUUM/POTRI/GETRI (real/complex), added by goal 09,
-default to [per-routine minima](Rinverse_cuda.md#eligibility-read-at-every-call)
-measured on one Tesla V100 vs four Xeon Gold 5122 cores. With batched LAUUM,
-LAUUM and POTRI default to n=128 except for dd and td Rpotri (n=192).
-TRTRI and GETRI retain their previous minima. On other machines set `<P>_LAPACK_INVERSE_CUDA_MIN` to override all eight. MPFR stays opt-in; its shared inverse leaves get the same arithmetic corrections.
-
-Current factor and solver gates use the [CPU-library warm-call retune](../../../benchmark/results/2026/x86_64-pc-linux-gnu-Ryzen-Threadripper-3970X-TeslaA100/gate-retune/README.md),
+See [current thread-dependent minima, RHS and per-routine overrides](CUDA_DEFAULTS.md).
+The following factor and solver gates for **9+ threads** use the [CPU-library warm-call retune](../../../benchmark/results/2026/x86_64-pc-linux-gnu-Ryzen-Threadripper-3970X-TeslaA100/gate-retune/README.md),
 not the historical timings later in this document. Only existing constants
 changed; arithmetic and overrides are unchanged.
 
-Current factor minima (real / complex): dd LU 2048/2048, Cholesky
+Many-thread factor minima (real / complex): dd LU 2048/2048, Cholesky
 4096/opt-in; td LU 1024/1024, Cholesky 512/opt-in; qd LU 512/512,
 Cholesky 512/opt-in; MPFR LU 1024/1024, Cholesky 2048/4096.
 BF complex Cholesky's shared U/L constant remains conservative: Upper loses
@@ -97,7 +92,10 @@ Environment controls are read on every call.
 | `<P>_LAPACK_FAST=1` | opt-in fast policy; currently the same solver arithmetic |
 | `<P>_CUDA_VERBOSE=1` | successful entry's upload / factor_solve / download intervals |
 
-Negative/invalid minimum overrides retain the applicable default. Defaults:
+Negative/invalid minimum overrides retain the applicable default. See
+[CUDA_DEFAULTS.md](CUDA_DEFAULTS.md) for the full policy, including `never`.
+
+### Historical goal 08b rationale (still applies to 9+ threads)
 
 | Backend | gesv real/complex n | posv real/complex n | standalone n / nrhs |
 |---|---:|---:|---|

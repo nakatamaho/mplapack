@@ -39,7 +39,7 @@ MPLAPACK_MPFR_CUDA_CPPFLAGS = $(GMPFRXX_MKII_CPPFLAGS) -I. -I$(srcdir) -I$(top_s
 AM_CPPFLAGS = $(MPLAPACK_MPFR_CUDA_CPPFLAGS)
 
 lib_LTLIBRARIES = libmplapack_mpfr_opt_cuda.la
-libmplapack_mpfr_opt_cuda_la_CPPFLAGS = $(MPLAPACK_MPFR_CUDA_CPPFLAGS)
+libmplapack_mpfr_opt_cuda_la_CPPFLAGS = $(MPLAPACK_MPFR_CUDA_CPPFLAGS) -DMPLAPACK_CUDA_THREAD_HELPER
 libmplapack_mpfr_opt_cuda_la_SOURCES = \
 ../../common/blas_cuda/Rcopy.cpp ../Rcopy_ref.cpp ../openmp/Rcopy_omp.cpp \
 ../../common/blas_cuda/Rdot.cpp ../Rdot_ref.cpp  ../openmp/Rdot_omp.cpp \
@@ -136,7 +136,7 @@ Rsteqr.cpp steqr_device_cuda.cu \
 Csteqr.cpp \
 ../../../../mplapack/optimized/common/Rlasr.cpp \
 ../../../../mplapack/optimized/common/Clasr.cpp \
-Rgetrs.cpp Rpotrs.cpp Rgesv.cpp Rposv.cpp Cgetrs.cpp Cpotrs.cpp Cgesv.cpp Cposv.cpp \
+../../../../mplapack/optimized/common/cuda_attempt.cpp ../../../../mplapack/optimized/common/cuda_threads.cpp Rgetrs.cpp Rpotrs.cpp Rgesv.cpp Rposv.cpp Cgetrs.cpp Cpotrs.cpp Cgesv.cpp Cposv.cpp \
 Rsolver_device_body.cuh Rsolver_bridge_body.h \
 Rgetrf.cpp \
 Cgetrf.cpp \

@@ -1,4 +1,5 @@
 // BF inverse entry points. See Rinverse_cuda.md for crossover measurements.
+#include "eigen_cuda_policy.h"
 #if defined(__CUDACC__)
 #define MPLAPACK_MINMAX_MPLAPACKINT_DEFINED
 #endif
@@ -45,17 +46,7 @@ static long inverse_setting(const char *suffix,long fallback) {
     return fallback;
 }
 static bool inverse_enabled(int kind,bool complex,INTEGER n) {
-    // V100 vs four Xeon Gold 5122 cores. Rows: R/C; columns: TRTRI, LAUUM, POTRI, GETRI.
-#if defined(MPLAPACK_BUILD_WITH_DD)
-    constexpr long defaults[2][4]={{640,128,192,192},{320,128,128,256}};
-#elif defined(MPLAPACK_BUILD_WITH_TD)
-    constexpr long defaults[2][4]={{384,128,192,128},{128,128,128,128}};
-#else
-    constexpr long defaults[2][4]={{320,128,128,128},{128,128,128,128}};
-#endif
-    long minimum=inverse_setting("_LAPACK_CUDA_MIN",defaults[complex][kind]);
-    minimum=inverse_setting("_LAPACK_INVERSE_CUDA_MIN",minimum);
-    return inverse_setting("_LAPACK_CUDA",1) && n>=minimum;
+    return inverse_setting("_LAPACK_CUDA",1) && lapack_cuda::inverse_enabled(INVERSE_PREFIX,kind,complex,n);
 }
 static char inverse_flag(const char *s) {char c=s?*s:0;return c>='a' && c<='z'?c-32:c;}
 // kind: 0 TRTRI, 1 LAUUM, 2 POTRI, 3 GETRI. No CPU arithmetic/fallback here.
@@ -70,6 +61,8 @@ template<class H> static bool inverse_call(const char *name,int kind,const char 
     size_t max=std::numeric_limits<size_t>::max();
     if(size_t(n)>max/size_t(n)/sizeof(E) || size_t(n)>max/size_t(lda)/sizeof(H))return false;
     if(kind==3)for(long i=0;i<n;++i)if(ipiv[i]<1 || ipiv[i]>n)return false;
+    mplapack_eigen_cuda::Attempt attempt;
+    if (!attempt.ready()) return false;
     try {
         const bool upper=kind==3 || u=='U',unit=kind==0 && d=='U';
         const char *tri_name=complex?"Ctrtri":"Rtrtri",*lau_name=complex?"Clauum":"Rlauum";

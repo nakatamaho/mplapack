@@ -34,7 +34,7 @@ Rgebrd_gpu_cuda.lo Rgebrd_gpu_cuda.o Rsytrd_gpu_cuda.lo Rsytrd_gpu_cuda.o: NVCC_
 AM_CPPFLAGS = $(MPLAPACK_TD_CUDA_CPPFLAGS)
 
 lib_LTLIBRARIES = libmplapack_td_opt_cuda.la
-libmplapack_td_opt_cuda_la_CPPFLAGS = $(MPLAPACK_TD_CUDA_CPPFLAGS) -DMPLAPACK_QR_BACKEND=1
+libmplapack_td_opt_cuda_la_CPPFLAGS = $(CUDA_CFLAGS) -DMPLAPACK_CUDA_THREAD_HELPER $(MPLAPACK_TD_CUDA_CPPFLAGS) -DMPLAPACK_QR_BACKEND=1
 Rqr_gpu_cuda.lo Rqr_gpu_cuda.o: NVCC_TD_CUDA_FLAGS += -Xcompiler=-ffp-contract=off
 libmplapack_td_opt_cuda_la_CXXFLAGS = $(DD_CXXFLAGS)
 libmplapack_td_opt_cuda_la_SOURCES = \
@@ -130,7 +130,7 @@ Rsteqr.cpp Rsteqr_gpu_cuda.cu \
 Csteqr.cpp \
 ../../../../mplapack/optimized/common/Rlasr.cpp \
 ../../../../mplapack/optimized/common/Clasr.cpp \
-Rgetrs.cpp Rpotrs.cpp Rgesv.cpp Rposv.cpp Cgetrs.cpp Cpotrs.cpp Cgesv.cpp Cposv.cpp Rsolver_gpu_cuda.cu \
+../../../../mplapack/optimized/common/cuda_attempt.cpp ../../../../mplapack/optimized/common/cuda_threads.cpp Rgetrs.cpp Rpotrs.cpp Rgesv.cpp Rposv.cpp Cgetrs.cpp Cpotrs.cpp Cgesv.cpp Cposv.cpp Rsolver_gpu_cuda.cu \
 Rgetrf.cpp Cgetrf.cpp Rgetrf_gpu_cuda.cu \
 ../../../../mplapack/optimized/common/Rgetrf2.cpp \
 ../../../../mplapack/optimized/common/Cgetrf2.cpp \
