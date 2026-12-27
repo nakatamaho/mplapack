@@ -251,9 +251,16 @@ TESTS += bdsqr_device_test_mpfr
 check_PROGRAMS += sytrd_device_test_mpfr
 sytrd_device_test_mpfr_SOURCES = test/sytrd_device_test.cpp test/sytrd_proxy.cpp test/sytrd_proxy.h
 sytrd_device_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
-sytrd_device_test_mpfr_LDADD = $(stack_device_ldadd)
-sytrd_device_test_mpfr_LDFLAGS = $(stack_device_ldflags)
+sytrd_device_test_mpfr_LDADD = $(stack_device_ldadd) -ldl
+sytrd_device_test_mpfr_LDFLAGS = $(stack_device_ldflags) -Wl,--export-dynamic-symbol=cudaMemcpy -Wl,--export-dynamic-symbol=cudaMemcpy2D
 TESTS += sytrd_device_test_mpfr test/sytrd_quiet.sh
+check_PROGRAMS += gebrd_device_test_mpfr
+gebrd_device_test_mpfr_SOURCES = test/gebrd_device_test.cpp
+gebrd_device_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
+gebrd_device_test_mpfr_LDADD = $(stack_device_ldadd) -ldl
+gebrd_device_test_mpfr_LDFLAGS = $(stack_device_ldflags) -Wl,--export-dynamic-symbol=cudaMemcpy -Wl,--export-dynamic-symbol=cudaMemcpy2D
+TESTS += gebrd_device_test_mpfr test/gebrd_quiet.sh
+TESTS += test/reduction_omp.sh
 check_PROGRAMS += steqr_device_test_mpfr
 steqr_device_test_mpfr_SOURCES = test/steqr_device_test.cpp
 steqr_device_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
@@ -309,7 +316,8 @@ if IS_MINGW
 libmplapack_mpfr_opt_cuda_la_LDFLAGS += -fopenmp -no-undefined
 endif
 
-EXTRA_DIST = sytrd_launch.h sytrd_dispatch.h sytrd_transport.h test/sytrd_quiet.sh \
+EXTRA_DIST = gebrd_dispatch.h gebrd_fixed.h test/reduction_trace.h test/gebrd_quiet.sh test/reduction_omp.sh \
+    sytrd_launch.h sytrd_dispatch.h sytrd_transport.h test/sytrd_quiet.sh \
     bdsqr_rows.h steqr_fixed.h steqr_transport.h \
     test/steqr_disabled.sh test/steqr_minimum.sh \
     test/stack_restore_solver.sh test/stack_restore_Rfactor.sh test/stack_restore_Cfactor.sh \

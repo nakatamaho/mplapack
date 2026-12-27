@@ -8,7 +8,15 @@
 #include <chrono>
 #include <cstdio>
 #include <type_traits>
+#include "mpfr_cuda_stack.h"
+#include "sytrd_launch.h"
+#define MPLAPACK_MPFR_RESIDENT_BRD
 #include "../openmp/Rfreal_blas_512.cpp"
+#undef MPLAPACK_MPFR_RESIDENT_BRD
+
+namespace frb512 {
+__attribute__((visibility("hidden"))) void request_brd(bool enabled) { gebrd_ns::resident_requested=enabled; }
+}
 
 namespace frb512 {
 namespace {

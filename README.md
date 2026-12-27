@@ -118,7 +118,8 @@ BSD-style license, supplemental to the original LAPACK license.
 
 For the [MPFR CUDA library](mpblas/optimized/mpfr/cuda/README.md), set
 `MPLAPACK_MPFR_SYTRD_CUDA=1` to opt into single-GPU `Rsytrd` and `Chetrd`
-at 512 bits. See the [resident LAPACK policy](mplapack/optimized/common/CUDA_DEFAULTS.md)
+or `MPLAPACK_MPFR_GEBRD_CUDA=1` for `Rgebrd` and `Cgebrd` (including
+rectangular matrices) at 512 bits. See the [resident LAPACK policy](mplapack/optimized/common/CUDA_DEFAULTS.md)
 for other operations and overrides.
 
 # Compiler Support

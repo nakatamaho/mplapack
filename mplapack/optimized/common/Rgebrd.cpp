@@ -32,6 +32,9 @@
 #include <mplapack.h>
 #if defined(MPLAPACK_BUILD_WITH_MPFR) && !defined(MPLAPACK_FREAL_INSTANCE)
 #include "../../../mpblas/optimized/mpfr/openmp/Rfreal_blas.h"
+#if defined(MPLAPACK_ACCELERATOR_LIBRARY) && defined(MPLAPACK_CUDA_THREAD_HELPER)
+#include <mpblas_mpfr_cuda.h>
+#endif
 #endif
 
 #define Rgebrd Rgebrd_reference_cpu
@@ -40,6 +43,10 @@
 
 void Rgebrd(INTEGER const m, INTEGER const n, REAL *a, INTEGER const lda, REAL *d, REAL *e, REAL *tauq, REAL *taup, REAL *work, INTEGER const lwork, INTEGER &info) {
 #if defined(MPLAPACK_BUILD_WITH_MPFR) && !defined(MPLAPACK_FREAL_INSTANCE)
+#if defined(MPLAPACK_ACCELERATOR_LIBRARY) && defined(MPLAPACK_CUDA_THREAD_HELPER)
+    if (Rgebrd_mpfr_cuda(m, n, a, lda, d, e, tauq, taup, work, lwork, info))
+        return;
+#endif
     if (lwork != -1 && Rgebrd_freal(m, n, a, lda, d, e, tauq, taup, work, lwork, info))
         return;
 #endif
