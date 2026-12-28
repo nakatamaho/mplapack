@@ -14,6 +14,7 @@ backend_link_libs =
 backend_testdir = $(prefix)/lib/$(target)/mplapack/test/compare/%%b%%
 mplibs = %%compare_mplibs%%
 
+bisection_test = Bisection.test_%%b%%
 hgeqz_test = Hgeqz.test_%%b%%
 compare_tests = \
     Cgelq2.test_%%b%% \
@@ -66,6 +67,7 @@ compare_tests = \
     Cungtr.test_%%b%% \
     Cunmqr.test_%%b%% \
     Mlsamen.test_%%b%% \
+    $(bisection_test) \
     $(hgeqz_test) \
     Mutils.test_%%b%% \
     RCsum1.test_%%b%% \
@@ -226,6 +228,8 @@ Cunmqr_test_%%b%%_SOURCES = ../common/Cunmqr.test.cpp $(test_srcdepends)
 Cunmqr_test_%%b%%_CXXFLAGS = $(test_cxxflags)
 Mlsamen_test_%%b%%_SOURCES = ../common/Mlsamen.test.cpp $(test_srcdepends)
 Mlsamen_test_%%b%%_CXXFLAGS = $(test_cxxflags)
+Bisection_test_%%b%%_SOURCES = ../common/Bisection.test.cpp $(test_srcdepends)
+Bisection_test_%%b%%_CXXFLAGS = $(test_cxxflags)
 Hgeqz_test_%%b%%_SOURCES = ../common/Hgeqz.test.cpp $(test_srcdepends)
 Hgeqz_test_%%b%%_CXXFLAGS = $(test_cxxflags)
 Mutils_test_%%b%%_SOURCES = ../common/Mutils.test.cpp $(test_srcdepends) ../common/ilaenv.cpp

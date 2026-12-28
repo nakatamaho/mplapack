@@ -32,6 +32,7 @@ backend_link_libs =
 backend_testdir = $(prefix)/lib/$(target)/mplapack/test/compare/binary128
 mplibs = -L$(MPC_LIBDIR) -L$(MPFR_LIBDIR) -lmpc -lmpfr -lgmp
 
+bisection_test = Bisection.test_binary128
 hgeqz_test = Hgeqz.test_binary128
 compare_tests = \
     Cgelq2.test_binary128 \
@@ -84,6 +85,7 @@ compare_tests = \
     Cungtr.test_binary128 \
     Cunmqr.test_binary128 \
     Mlsamen.test_binary128 \
+    $(bisection_test) \
     $(hgeqz_test) \
     Mutils.test_binary128 \
     RCsum1.test_binary128 \
@@ -244,6 +246,8 @@ Cunmqr_test_binary128_SOURCES = ../common/Cunmqr.test.cpp $(test_srcdepends)
 Cunmqr_test_binary128_CXXFLAGS = $(test_cxxflags)
 Mlsamen_test_binary128_SOURCES = ../common/Mlsamen.test.cpp $(test_srcdepends)
 Mlsamen_test_binary128_CXXFLAGS = $(test_cxxflags)
+Bisection_test_binary128_SOURCES = ../common/Bisection.test.cpp $(test_srcdepends)
+Bisection_test_binary128_CXXFLAGS = $(test_cxxflags)
 Hgeqz_test_binary128_SOURCES = ../common/Hgeqz.test.cpp $(test_srcdepends)
 Hgeqz_test_binary128_CXXFLAGS = $(test_cxxflags)
 Mutils_test_binary128_SOURCES = ../common/Mutils.test.cpp $(test_srcdepends) ../common/ilaenv.cpp
