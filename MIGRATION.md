@@ -93,53 +93,33 @@ export FC=gfortran-mp-14
 
 ---
 
-## 2. MPFR Exponent Range Now Auto-Adjusted with Precision
+## 2. MPFR Precision and Exponent Range
 
-**Impact:** Users who set `MPLAPACK_MPFR_PRECISION` via environment variable, or who rely
-on specific MPFR exponent range (emin/emax) values at runtime.
+**Impact:** Users of the MPFR backend who set the precision or the exponent range
+(emin/emax) through environment variables, or who rely on specific values at runtime.
 
-### What changed
+### Current behavior (3.0.0 and later)
 
-When `MPLAPACK_MPFR_PRECISION` is set, MPLAPACK now automatically adjusts `emin`/`emax`
-proportionally to the requested precision:
-
-```
-emax =  prec * 64   (clamped to mpfr_get_emax_max())
-emin = -prec * 64   (clamped to mpfr_get_emin_min())
-```
-
-This adjustment is applied only when no explicit exponent range is given via environment
-variables. If `MPLAPACK_MPFR_EMIN` / `MPLAPACK_MPFR_EMAX` are set explicitly, they take
-precedence and no automatic adjustment is made.
-
-In 2.0.x, the exponent range was not adjusted when precision changed, which could cause
-underflow or overflow in high-precision computations where the default MPFR exponent range
-was too narrow for the requested precision.
-
-### Who needs to act
-
-- Users who set `MPLAPACK_MPFR_PRECISION` and relied on the old (fixed) emin/emax.
-- Users whose code assumes specific emin/emax values after initialization.
-
-### Migration
-
-If you need to preserve the old fixed exponent range regardless of precision, set
-`MPLAPACK_MPFR_EMIN` and `MPLAPACK_MPFR_EMAX` explicitly to prevent auto-adjustment:
+MPLAPACK does not change the exponent range. Unless you set it, MPFR's default is used
+(about 2^-1073741823 to 2^1073741823 on most platforms), whatever the precision. These
+variables are read by gmpfrxx_mkII when a thread first uses it, unless the program has
+already changed one of MPFR's defaults:
 
 ```sh
-# Disable auto-adjustment by pinning the exponent range explicitly
-export MPLAPACK_MPFR_PRECISION=256
-export MPLAPACK_MPFR_EMIN=-1073741823    # mpfr_get_emin_min() on most platforms
-export MPLAPACK_MPFR_EMAX=1073741823     # mpfr_get_emax_max() on most platforms
+export MPFRXX_DEFAULT_PRECISION_BITS=512
+export MPFRXX_DEFAULT_EMIN=-32765
+export MPFRXX_DEFAULT_EMAX=32768
 ```
 
-If you want the new auto-adjusted range (recommended), simply set precision and let
-MPLAPACK compute emin/emax automatically:
+The former names `MPLAPACK_MPFR_PRECISION`, `MPLAPACK_MPFR_EMIN` and
+`MPLAPACK_MPFR_EMAX` have no effect any more.
 
-```sh
-export MPLAPACK_MPFR_PRECISION=256
-# emin/emax will be set to ±16384 (= ±256*64) automatically
-```
+The range above is the one used by MPLAPACK's own tests. It is also a good choice for the
+eigenvalue routines: bisection lowers the exponent by only one per step, so with the full
+range an eigenvalue at or very near zero can take too many steps to converge.
+
+At present most MPFR routines of the CUDA library use the GPU only with MPFR's default
+range; with any other range they run on the CPU, with the same results.
 
 To inspect the effective exponent range at runtime:
 
@@ -148,6 +128,17 @@ To inspect the effective exponent range at runtime:
 mpfr_exp_t emin = mpfr_get_emin();
 mpfr_exp_t emax = mpfr_get_emax();
 ```
+
+### History
+
+| Version | Exponent range if not set explicitly |
+|---|---|
+| 2.0.x | fixed, independent of the precision |
+| 2.1.0 to 2.3.0 | adjusted to `±64 * precision` when `MPLAPACK_MPFR_PRECISION` is set |
+| 2.4.0 | MPFR default; `MPLAPACK_MPFR_EMIN` / `MPLAPACK_MPFR_EMAX` still set it |
+| 3.0.0 and later | MPFR default; use the `MPFRXX_DEFAULT_*` variables |
+
+If you relied on the automatic adjustment, set the bounds explicitly.
 
 ---
 
@@ -606,7 +597,7 @@ python3 misc/summarize_mplapack_tests.py
 | User type | Actions required |
 |---|---|
 | All users building from source | Upgrade to GCC 7+ (C++17 required) (§1) |
-| User setting `MPLAPACK_MPFR_PRECISION` | Verify emin/emax behavior; pin explicitly if needed (§2) |
+| User setting `MPLAPACK_MPFR_PRECISION`, `_EMIN` or `_EMAX` | Use `MPFRXX_DEFAULT_PRECISION_BITS`, `_EMIN`, `_EMAX` since 3.0.0 (§2) |
 | User of binary128/binary80 backends | Update configure flags, library names, headers, types (§3) |
 | User with DD/QD golden-value tests | Regenerate reference files (§4) |
 | Intel oneAPI user | Switch to GCC; binary128 and binary80 both broken (§5) |
