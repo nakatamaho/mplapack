@@ -4,7 +4,7 @@
 #include "../bdsqr_rows.h"
 #include "bdsqr_proxy.h"
 namespace mplapack_rotations {
-template<> std::unique_ptr<Resident<REAL,BdsqrElement>> make_rows<REAL,BdsqrElement>(size_t,size_t);
+template<> std::unique_ptr<Resident<REAL,BdsqrElement>> make_rows<REAL,BdsqrElement>(size_t,size_t,EigenRange);
 namespace {
 using namespace bdsqr_test;
 using Base = Resident<REAL,BdsqrElement>;
@@ -16,7 +16,7 @@ void inject(Fault f) {
 }
 struct Proxy final : Base {
     std::unique_ptr<Base> rows;
-    Proxy(size_t m,size_t n) : rows(make_rows<REAL,BdsqrElement>(m,n)) {}
+    Proxy(size_t m,size_t n,EigenRange range) : rows(make_rows<REAL,BdsqrElement>(m,n,range)) {}
     void upload(const BdsqrElement *a) override {
         rows->upload(a);
         if (++stats.uploads == 2) inject(bdsqr_test::upload);
@@ -36,9 +36,9 @@ struct Proxy final : Base {
         if (++stats.downloads == 2) inject(bdsqr_test::download);
     }
 };
-template<class S,class T> std::unique_ptr<Base> test_rows(size_t m,size_t n) {
+template<class S,class T> std::unique_ptr<Base> test_rows(size_t m,size_t n,EigenRange range) {
     if (++stats.allocations == 2) inject(allocation);
-    return std::make_unique<Proxy>(m,n);
+    return std::make_unique<Proxy>(m,n,range);
 }
 }
 }

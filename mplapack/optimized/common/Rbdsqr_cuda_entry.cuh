@@ -64,12 +64,19 @@ struct Matrix {
     using Rows = std::unique_ptr<mplapack_rotations::Resident<REAL, BdsqrElement>>;
     Rows gpu;
 
-    Matrix(BdsqrElement *a, size_t ld, size_t r, size_t n, bool transpose, Rows &reserved)
-        : caller(a), stride(ld), lanes(r), rows(transpose ? n : r), cols(transpose ? r : n), left(transpose), gpu(std::move(reserved)) {
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+    using Reservation = EigenRange;
+#else
+    using Reservation = Rows;
+#endif
+    Matrix(BdsqrElement *a, size_t ld, size_t r, size_t n, bool transpose, Reservation &reserved)
+        : caller(a), stride(ld), lanes(r), rows(transpose ? n : r), cols(transpose ? r : n), left(transpose) {
         if (!r) return;
 #ifdef MPLAPACK_BUILD_WITH_MPFR
         // Assignment into a uniform shadow could hide mixed precision.
-        for (size_t j = 0; j < cols; ++j) bdsqr_check(a + j * ld, rows);
+        for (size_t j = 0; j < cols; ++j) bdsqr_check(a + j * ld, rows, true, &reserved);
+#else
+        gpu = std::move(reserved);
 #endif
         shadow.resize(rows * cols);
         for (size_t j = 0; j < cols; ++j) std::copy_n(a + j * ld, rows, shadow.data() + j * rows);
@@ -79,7 +86,7 @@ struct Matrix {
             transpose_tiles(true);
         }
 #ifdef MPLAPACK_BUILD_WITH_MPFR
-        gpu = mplapack_rotations::make_rows<REAL, BdsqrElement>(r, n);
+        gpu = mplapack_rotations::make_rows<REAL, BdsqrElement>(r, n, reserved);
 #endif
     }
     INTEGER ld() const { return lanes ? rows : 1; }
@@ -220,7 +227,8 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
                                        BDSQR_PREFIX "CUDA", n, ncvt, nru, ncc, std::is_same_v<BdsqrElement,COMPLEX>) ||
         !mplapack_eigen_cuda::globals(BDSQR_PREFIX "CUDA_NGPUS", BDSQR_PREFIX "LAPACK_CUDA", true)) return false;
 #ifdef MPLAPACK_BUILD_WITH_MPFR
-    if (!bdsqr_plan(n)) return false;
+    EigenRange range;
+    if (!bdsqr_plan(n) || !mplapack_mpfr_cuda_host::eigen_limits(range)) return false;
 #else
 #if !defined(QD_BF_ADD) || !defined(QD_BF_MUL) || !defined(QD_FMS) || !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0 || defined(__FAST_MATH__)
     return false;
@@ -254,8 +262,10 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
                            Span(u,nru,n,ldu,sizeof(BdsqrElement)),
                            Span(c,n,ncc,ldc,sizeof(BdsqrElement)),
                            Span(&info,1,1,1,sizeof(info))};
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+        EigenRange reserved[3] = {range, range, range};
+#else
         Matrix::Rows reserved[3];
-#ifndef MPLAPACK_BUILD_WITH_MPFR
         const INTEGER lanes[] = {ncvt, nru, ncc};
         for (int i = 0; i < 3; ++i) if (lanes[i])
             reserved[i] = mplapack_rotations::make_rows<REAL, BdsqrElement>(lanes[i], n);
@@ -264,8 +274,8 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
 #ifdef MPLAPACK_BUILD_WITH_MPFR
         std::lock_guard<std::mutex> lock(mplapack_mpfr_cuda_host::gpu_mutex());
         if (!bdsqr_fits(attempt,n,ncvt,nru,ncc)) return false;
-        bdsqr_check(d, n);
-        bdsqr_check(e, h);
+        bdsqr_check(d, n, true, &range);
+        bdsqr_check(e, h, true, &range);
         bdsqr_check(work, 4*h, false); // output only
 #endif
         std::vector<REAL> diag(d, d + n), off(e, e + h), scratch(4 * h, REAL(0.));

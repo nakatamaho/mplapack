@@ -1,7 +1,7 @@
 #include "blas3_kernel_cuda.h"
 #include "sytrd_launch.h"
 namespace mpfr_trd {
-using E = mplapack_mpfr_cuda::l3_fixed_engine<512, true>;
+using E = mplapack_mpfr_cuda::l3_fixed_engine<512, true, mplapack_mpfr_cuda::eigen_range>;
 
 #define DEV __device__ __forceinline__
 DEV void zero(F &a) {
@@ -42,14 +42,14 @@ DEV void diag(E &e, Z &o, const Z &a, const Z &b) {
     mul(e, o.re, a.re, b.re);
     mul(e, o.im, a.im, b.re);
 }
-DEV void check(E &e, int *bad) {
+DEV void check(E &e, Status status) {
     if (!e.ok)
-        atomicExch(bad, 1);
+        atomicExch(status.bad, 1);
 }
-template <class T> __global__ void scale(int n, T *x, T *y, T alpha, int *bad) {
+template <class T> __global__ void scale(int n, T *x, T *y, T alpha, Status bad) {
     int i = blockIdx.x * 32 + threadIdx.x;
     if (i < n) {
-        E e;
+        E e{bad.range};
         mul(e, y[i], alpha, x[i]);
         check(e, bad);
     }
@@ -58,12 +58,12 @@ template <class T> __global__ void scale(int n, T *x, T *y, T alpha, int *bad) {
 // rectangular dimensions and independent pitches for general panel BLAS.
 enum class Shape { symmetric, normal, adjoint };
 template <Shape op, class T>
-__global__ void products(bool upper, int m, int n, int ld, T *A, T *x, T *s, T *P, int *bad) {
+__global__ void products(bool upper, int m, int n, int ld, T *A, T *x, T *s, T *P, Status bad) {
     int h = blockIdx.x * 64 + threadIdx.x;
     if (h >= m * n)
         return;
     int i = h % m, j = h / m;
-    E e;
+    E e{bad.range};
     if (op == Shape::symmetric && i == j)
         diag(e, P[h], s[j], A[i + j * ld]);
     else if (op == Shape::adjoint || (op == Shape::symmetric && (upper ? i > j : i < j))) {
@@ -76,11 +76,11 @@ __global__ void products(bool upper, int m, int n, int ld, T *A, T *x, T *s, T *
 }
 // Upper accumulates the reflected dot before the diagonal; lower
 // finishes the direct sum first and adds the reflected dot last.
-template <Shape op, class T> __global__ void fold(bool upper, int m, int n, T *P, T *y, T alpha, int *bad) {
+template <Shape op, class T> __global__ void fold(bool upper, int m, int n, T *P, T *y, T alpha, Status bad) {
     int i = blockIdx.x * 32 + threadIdx.x;
     if (i >= m)
         return;
-    E e;
+    E e{bad.range};
     T acc, save;
     zero(acc);
     zero(save);
@@ -110,11 +110,11 @@ template <Shape op, class T> __global__ void fold(bool upper, int m, int n, T *P
 // With paired=false each element follows a single GEMM update, without
 // triangle masking or zero skipping. Paired terms round before adding C.
 template <bool paired, bool transB, class T>
-__global__ void update(bool upper, int m, int n, int k, T *A, int lda, T *B, int ldb, T *C, int ld, T alpha, int *bad) {
+__global__ void update(bool upper, int m, int n, int k, T *A, int lda, T *B, int ldb, T *C, int ld, T alpha, Status bad) {
     int h = blockIdx.x * 64 + threadIdx.x, i = h % m, j = h / m;
     if (j >= n || (paired && (upper ? i > j : i < j)))
         return;
-    E e;
+    E e{bad.range};
     T c = C[i + j * ld];
     if (paired && i == j)
         realonly(c);
@@ -140,7 +140,7 @@ __global__ void update(bool upper, int m, int n, int k, T *A, int lda, T *B, int
     C[i + j * ld] = c;
     check(e, bad);
 }
-template <class T> void mv(bool upper, int n, int ld, T *a, T *x, T *s, T *p, T *y, T one, int *bad) {
+template <class T> void mv(bool upper, int n, int ld, T *a, T *x, T *s, T *p, T *y, T one, Status bad) {
     scale<<<(n + 31) / 32, 32>>>(n, x, s, one, bad);
     if (cudaPeekAtLastError() != cudaSuccess)
         return;
@@ -149,14 +149,14 @@ template <class T> void mv(bool upper, int n, int ld, T *a, T *x, T *s, T *p, T 
         return;
     fold<Shape::symmetric><<<(n + 31) / 32, 32>>>(upper, n, n, p, y, one, bad);
 }
-template <class T> void rank2k(bool upper, int n, int k, int ld, T *a, T *b, T *c, T alpha, int *bad) {
+template <class T> void rank2k(bool upper, int n, int k, int ld, T *a, T *b, T *c, T alpha, Status bad) {
     update<true, true><<<(n * n + 63) / 64, 64>>>(upper, n, n, k, a, ld, b, ld, c, ld, alpha, bad);
 }
-template void mv<F>(bool, int, int, F *, F *, F *, F *, F *, F, int *);
-template void rank2k<F>(bool, int, int, int, F *, F *, F *, F, int *);
-template void mv<Z>(bool, int, int, Z *, Z *, Z *, Z *, Z *, Z, int *);
-template void rank2k<Z>(bool, int, int, int, Z *, Z *, Z *, Z, int *);
-template <class T> void general_mv(bool trans, int m, int n, int ld, T *a, T *x, T *s, T *p, T *y, T one, int *bad) {
+template void mv<F>(bool, int, int, F *, F *, F *, F *, F *, F, Status);
+template void rank2k<F>(bool, int, int, int, F *, F *, F *, F, Status);
+template void mv<Z>(bool, int, int, Z *, Z *, Z *, Z *, Z *, Z, Status);
+template void rank2k<Z>(bool, int, int, int, Z *, Z *, Z *, Z, Status);
+template <class T> void general_mv(bool trans, int m, int n, int ld, T *a, T *x, T *s, T *p, T *y, T one, Status bad) {
     if (trans) {
         products<Shape::adjoint><<<(n * m + 63) / 64, 64>>>(false, n, m, ld, a, x, s, p, bad);
         if (cudaPeekAtLastError() == cudaSuccess)
@@ -171,14 +171,14 @@ template <class T> void general_mv(bool trans, int m, int n, int ld, T *a, T *x,
     }
 }
 // Packed panels have no padding. Never combine the two trailing updates.
-template <class T> void general_update(bool trans, int m, int n, int k, T *a, T *b, T *c, int ld, T alpha, int *bad) {
+template <class T> void general_update(bool trans, int m, int n, int k, T *a, T *b, T *c, int ld, T alpha, Status bad) {
     if (trans)
         update<false, true><<<(m * n + 63) / 64, 64>>>(false, m, n, k, a, m, b, n, c, ld, alpha, bad);
     else
         update<false, false><<<(m * n + 63) / 64, 64>>>(false, m, n, k, a, m, b, k, c, ld, alpha, bad);
 }
-template void general_mv(bool, int, int, int, F *, F *, F *, F *, F *, F, int *);
-template void general_update(bool, int, int, int, F *, F *, F *, int, F, int *);
-template void general_mv(bool, int, int, int, Z *, Z *, Z *, Z *, Z *, Z, int *);
-template void general_update(bool, int, int, int, Z *, Z *, Z *, int, Z, int *);
+template void general_mv(bool, int, int, int, F *, F *, F *, F *, F *, F, Status);
+template void general_update(bool, int, int, int, F *, F *, F *, int, F, Status);
+template void general_mv(bool, int, int, int, Z *, Z *, Z *, Z *, Z *, Z, Status);
+template void general_update(bool, int, int, int, Z *, Z *, Z *, int, Z, Status);
 } // namespace mpfr_trd

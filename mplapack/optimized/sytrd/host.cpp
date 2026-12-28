@@ -227,7 +227,11 @@ template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *
         std::vector<REAL> D(n), E(n,REAL(0));
         for (INTEGER j=0;j<n;++j) {
             for (INTEGER i=upper?0:j; i<(upper?j+1:n); ++i) {
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+                if (!precise(a[i+j*lda]) || !in_range(a[i+j*lda],gpu->range)) return decline("input");
+#else
                 if (!valid(a[i+j*lda])) return decline("input");
+#endif
                 A[i+j*n]=a[i+j*lda];
             }
         }

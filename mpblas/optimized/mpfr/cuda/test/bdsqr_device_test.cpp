@@ -56,8 +56,8 @@ template<class T> struct Case {
     template<class Fn> auto call(Fn f) {
         return f(side,n,v,r,k,d.data(),e.data(),vt.data(),lv,u.data(),lu,c.data(),lc,w.data(),info);
     }
-    void test(bool expected, const char *label, bool proxy=false) {
-        Case ref=*this;
+    void test(bool expected, const char *label, bool proxy=false) { test(expected,label,proxy,*this); }
+    void test(bool expected, const char *label, bool proxy, Case ref) {
 #ifdef BDSQR_INSTRUMENTED
         using namespace bdsqr_test;
         if (!proxy && expected && std::string(std::getenv("MPLAPACK_MPFR_BDSQR_CUDA_VERBOSE"))=="0") {
@@ -144,6 +144,26 @@ template<class T> void suite(bool small, bool gated) {
     mpfr_set_nan(part(inactive.u[0]));
     mpfr_set_nan(part(inactive.vt[9])); // padding
     inactive.test(true,"inactive storage");
+    auto emin=mpfr_get_emin(), emax=mpfr_get_emax();
+    if (mpfr_set_emin(-32765) || mpfr_set_emax(32768)) std::abort();
+    A("L",9,7).test(true,"LAPACK range");
+    A stale("U",2,7);
+    mpfr_set_ui_2exp(part(stale.c[0]),1,1200,MPFR_RNDN);
+    A before=stale; // MPC copies can round in the narrower range.
+    if (mpfr_set_emin(-1536) || mpfr_set_emax(1200)) std::abort();
+    stale.test(false,"C above current emax",false,std::move(before));
+    A edge("U",2,7);
+    mpfr_set_ui_2exp(part(edge.c[0]),1,1199,MPFR_RNDN);
+    edge.test(true,"upper endpoint");
+    A tiny("U",2,7);
+    mpfr_set_ui_2exp(part(tiny.c[0]),1,-1537,MPFR_RNDN);
+    tiny.c[1]=T(1.);
+    tiny.test(false,"hidden product in last download");
+    if (mpfr_set_emin(-512) || mpfr_set_emax(128)) std::abort();
+    A("U",2,7).test(true,"tight scalar range");
+    if (mpfr_set_emin(-511)) std::abort();
+    A("U",2,7).test(false,"epsilon guard");
+    if (mpfr_set_emin(emin) || mpfr_set_emax(emax)) std::abort();
     A late("U",2,7);
     mpfr_set_ui_2exp(part(late.c[0]),1,mpfr_get_emin()-1,MPFR_RNDN);
     late.test(false,"device intermediate underflow");

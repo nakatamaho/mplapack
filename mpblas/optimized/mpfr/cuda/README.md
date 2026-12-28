@@ -30,9 +30,21 @@ device; `MPLAPACK_MPFR_CUDA_NGPUS` must be unset or exactly `1`.
 order 2; negative or malformed settings decline). The CPU freal gates also
 apply, including `MPLAPACK_MPFR_CPU_FREAL_MIN` (default 512 units of n³
 work, set to 0 to exercise tiny cases). Only uniform 512-bit MPFR/MPC,
-nearest-even, default MPFR exponent range ±1073741823 and finite operands
+nearest-even, a supported MPFR exponent range and finite operands
 (including the freal driver's in/out WORK) are supported. Build for the
 actual GPU, e.g. `--with-mpfr-cuda-arch=70` and matching libmpc_cuda for V100.
+
+The 512-bit real and complex STEQR, BDSQR, SYTRD/HETRD and GEBRD paths
+accept host exponent intervals contained in `[-1073741823,1073741823]`,
+including the LAPACK test range `[-32765,32768]`. The CPU freal guards
+still apply: STEQR requires `emin <= -1024, emax >= 4` and GEBRD requires
+`emin <= -1024, emax >= 54`. BDSQR and SYTRD/HETRD require `emin <= -512,
+emax >= 54` for the host scalar code. These are necessary, not sufficient.
+Inputs must be in range. Each rounded device intermediate, including both
+components of complex results, is checked against the calling thread's
+limits. A failure discards all staged work, even after earlier rotations or
+panels, and the public routine retries on CPU. The contract is CPU-library
+values, precisions and zero signs in that range, not MPFR sticky flags.
 
 The CPU generates rotations. One upload and download of Z surround ordered
 GPU sweeps; sorting swaps run on host shadows. The bool entry returns false

@@ -47,6 +47,17 @@ static_assert(GMP_NUMB_BITS == 64 && sizeof(mp_limb_t) == sizeof(cu_fp::cu_limb)
 static_assert(MPFR_ZERO_KIND == mplapack_mpfr_cuda::RT_ZERO_KIND && MPFR_REGULAR_KIND == mplapack_mpfr_cuda::RT_REGULAR_KIND, "MPFR custom kinds differ");
 
 namespace mplapack_mpfr_cuda_host {
+inline bool eigen_limits(mplapack_mpfr_cuda::eigen_range &range) {
+    const auto lo = mpfr_get_emin(), hi = mpfr_get_emax();
+    // Leave room for epsilon and the host scalar constants.
+    if (lo < -1073741823L || hi > 1073741823L || lo > -512 || hi < 54) return false;
+    range = {int(lo), int(hi)};
+    return true;
+}
+inline bool eigen_operand(mpfr_srcptr x, mplapack_mpfr_cuda::eigen_range range) {
+    return mpfr_number_p(x) && (mpfr_zero_p(x) ||
+           (mpfr_get_exp(x) >= range.emin && mpfr_get_exp(x) <= range.emax));
+}
 
 using mplapack_mpfr_cuda::gemm_shape;
 using mplapack_mpfr_cuda::real_t;
