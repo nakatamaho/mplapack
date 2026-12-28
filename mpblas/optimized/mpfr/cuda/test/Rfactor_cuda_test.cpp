@@ -24,6 +24,12 @@
 #include "../../../../../mplapack/reference/Rpotrf.cpp"
 #undef Rpotrf
 #undef Rpotrf2
+#define Rgetrs factor_oracle_getrs
+#include "../../../../../mplapack/reference/Rgetrs.cpp"
+#undef Rgetrs
+#define Rpotrs factor_oracle_potrs
+#include "../../../../../mplapack/reference/Rpotrs.cpp"
+#undef Rpotrs
 namespace {
 long checks=0,errors=0,elements=0,zero_differences=0;
 long routine_cases[2]{},routine_errors[2]{},routine_elements[2]{},routine_zeros[2]{};
@@ -144,6 +150,147 @@ void stack_policies(long prec) {
     });
 }
 #endif
+void range_trials(long prec) {
+    const auto low=mpfr_get_emin(),high=mpfr_get_emax();
+    auto limits=[](long lo,long hi) {
+        check(!mpfr_set_emin(lo) && !mpfr_set_emax(hi) && mpfr_get_emin()==lo && mpfr_get_emax()==hi,"set limits");
+    };
+    const char *forced=std::getenv("MPLAPACK_MPFR_CUDA_FORCE_RUNTIME");
+    bool fixed=(!forced || !std::atol(forced)) && (prec==256 || prec==512 || prec==768 || prec==1024 || prec==2048);
+    limits(-32765,32768);
+    if(!fixed) {
+        REAL a=1; INTEGER info=-9;
+        check(!Rpotrf_mpfr_cuda("L",1,&a,1,info) && info==-9 && a==1,"runtime range gate");
+        limits(low,high); return;
+    }
+    setenv("MPLAPACK_MPFR_LAPACK_SOLVE_CUDA_MIN_RHS","0",1);
+    using Values=std::vector<REAL>;
+    auto equal=[](const Values &a,const Values &b) { return std::equal(a.begin(),a.end(),b.begin(),same); };
+    if(prec==512) {
+        constexpr long n=131;
+        trial(false,false,n,n,0);
+        for(bool upper:{false,true}) trial(true,upper,n,n,0);
+        // Only the last diagonal update underflows. At full range its
+        // contribution rounds away too, so even an exact output scan misses it.
+        auto hidden=[&](long n,char op) {
+            Values a(n*n,REAL(0));
+            for(long i=0;i<n;++i) a[i*(n+1)]=1;
+            mpfr_set_ui_2exp(a[op=='L'?n-1:n*(n-1)].get_mpfr_t(),1,-32766,MPFR_RNDN);
+            if(op=='G') a[n-1]=0.5;
+            auto original=a;
+            std::vector<INTEGER> p(n,-1),saved=p;
+            INTEGER info=-9;
+            bool ran=op=='G'?Rgetrf_mpfr_cuda(n,n,a.data(),n,p.data(),info):Rpotrf_mpfr_cuda(op=='L'?"L":"U",n,a.data(),n,info);
+            check(!ran && info==-9 && p==saved && equal(a,original),"hidden block update",n,n,op);
+        };
+        for(char op:{'G','L','U'}) hidden(n,op);
+#ifndef MPLAPACK_MPFR_CUDA_HOST_EMULATION
+        using mpfr_stack_test::require;
+        int count=0;
+        require(cudaGetDeviceCount(&count)==cudaSuccess,"range device count");
+        if(count<2) std::puts("SKIP block-1 range failure: fewer than two GPUs visible");
+        else {
+            struct Setting {
+                const char *key;
+                bool had;
+                std::string old;
+                Setting(const char *k,const char *v):key(k),had(std::getenv(k)!=nullptr),old(had?std::getenv(k):"") {
+                    require(!setenv(k,v,1),"set multi-GPU fixture");
+                }
+                ~Setting() { if(had) setenv(key,old.c_str(),1); else unsetenv(key); }
+            } gpus("MPLAPACK_MPFR_CUDA_NGPUS","2"),threshold("MPLAPACK_MPFR_LAPACK_CUDA_MULTI_MIN","0"),
+              stack("MPLAPACK_MPFR_CUDA_STACK_RESTORE","0");
+            int current=0;
+            require(!cudaGetDevice(&current) && !cudaSetDevice(0),"select GPU 0");
+            for(char op:{'G','L','U'}) {
+                const long nb=iMlaenv(1,op=='G'?"Rgetrf":"Rpotrf",op=='G'?" ":op=='L'?"L":"U",67,op=='G'?67:-1,-1,-1);
+                require(nb==64,"last diagonal belongs to block 1");
+                trial(op!='G',op=='U',67,67,0); // same-shape success control
+                // A single-device decline on GPU 0 cannot raise GPU 1's stack.
+                size_t saved=0,small=0,after=0;
+                const size_t need=mpfr_stack_test::factor_bytes(prec,false);
+                require(!cudaSetDevice(1) && !cudaDeviceGetLimit(&saved,cudaLimitStackSize) &&
+                        !cudaDeviceSetLimit(cudaLimitStackSize,1024) && !cudaDeviceGetLimit(&small,cudaLimitStackSize) &&
+                        small<need && !cudaSetDevice(0),"prime GPU 1 stack");
+                hidden(67,op);
+                require(!cudaSetDevice(1) && !cudaDeviceGetLimit(&after,cudaLimitStackSize) && after>=need,
+                        "multi-device failure raised GPU 1 stack");
+                require(!cudaDeviceSetLimit(cudaLimitStackSize,saved) && !cudaSetDevice(0),"restore GPU 1 stack");
+            }
+            require(!cudaSetDevice(current),"restore current device");
+        }
+#endif
+    }
+    for(long lo:{-32765,-19,-3}) {
+        long hi=lo==-32765?32768:lo==-19?7:3;
+        limits(lo,hi);
+        Values rhs(5);
+        int k=0;
+        for(long e:{lo,lo+1,hi-1,hi}) mpfr_set_ui_2exp(rhs[k++].get_mpfr_t(),1,e-1,MPFR_RNDN);
+        mpfr_set_zero(rhs[4].get_mpfr_t(),-1);
+        for(bool driver:{false,true}) for(auto flag:{"N","L","U"}) {
+            bool chol=*flag!='N';
+            Values a(4,REAL(0)); a[0]=a[3]=1;
+            Values b=rhs; b.insert(b.end(),rhs.begin(),rhs.end());
+            Values x=a,y=b;
+            INTEGER p[]={1,2},q[]={1,2},info=-9,ref=-8;
+            if(driver) {
+                if(chol) factor_oracle_potrf(flag,2,x.data(),2,ref);
+                else factor_oracle_getrf(2,2,x.data(),2,q,ref);
+            }
+            if(chol) factor_oracle_potrs(flag,2,5,x.data(),2,y.data(),2,ref);
+            else factor_oracle_getrs(flag,2,5,x.data(),2,q,y.data(),2,ref);
+            bool ran=chol ? (driver ? Rposv_mpfr_cuda(flag,2,5,a.data(),2,b.data(),2,info)
+                                    : Rpotrs_mpfr_cuda(flag,2,5,a.data(),2,b.data(),2,info))
+                          : (driver ? Rgesv_mpfr_cuda(2,5,a.data(),2,p,b.data(),2,info)
+                                    : Rgetrs_mpfr_cuda(flag,2,5,a.data(),2,p,b.data(),2,info));
+            check(ran && info==ref && equal(a,x) && equal(b,y) && p[0]==q[0] && p[1]==q[1],"range solve",lo,hi,*flag);
+        }
+    }
+    // U^T solve: 7-4*2=-1 or 1-min*0.5. Only the product escapes
+    // the range in the wide evaluation; checking final values would miss it.
+    for(bool over:{false,true}) {
+        Values a={1,0,over?4.0:0.0625,1},b={over?2.0:0.5,over?7:1},x=a,y=b;
+        INTEGER p[]={1,2},info=-9;
+        check(!Rgetrs_mpfr_cuda("T",2,1,a.data(),2,p,b.data(),2,info) && info==-9 && equal(a,x) && equal(b,y),"hidden product",over);
+        factor_oracle_getrs("T",2,1,a.data(),2,p,b.data(),2,info);
+        check(!info && (over?mpfr_inf_p(b[1].get_mpfr_t()):b[1]==1),"CPU replay",over);
+    }
+    // At p bits, (1+d)(1-d)=1-d^2 rounds up to 1 for d=2^(1-p).
+    // Scale the factors to straddle 2^emax or 2^(emin-1) in [-3,3]. An
+    // unchecked overflow would give 7-8=-1, which is in range again.
+    for(bool over:{false,true}) {
+        Values a={1,0,over?4.0:0.25,1},b={over?2.0:0.25,over?7:0};
+        mpfr_nextabove(a[2].get_mpfr_t());
+        mpfr_nextbelow(b[0].get_mpfr_t());
+        mpfr_nextbelow(b[0].get_mpfr_t());
+        Values x=a,y=b,original=b;
+        INTEGER p[]={1,2},info=-9,ref=-8;
+        factor_oracle_getrs("T",2,1,x.data(),2,p,y.data(),2,ref);
+        check(!ref && (over?mpfr_inf_p(y[1].get_mpfr_t()):y[1]==-0.0625),"CPU carry product",over);
+        bool ran=Rgetrs_mpfr_cuda("T",2,1,a.data(),2,p,b.data(),2,info);
+        check(ran==!over && info==(over?-9:ref) && equal(a,x) && equal(b,over?original:y),"carry product",over);
+    }
+    // Positive factorization and first solve succeed; the second solve overflows.
+    Values a={1,0,0,0.25},b={1,2},x=a,y=b;
+    INTEGER info=-9;
+    check(!Rposv_mpfr_cuda("L",2,1,a.data(),2,b.data(),2,info) && info==-9 && equal(a,x) && equal(b,y),"late driver failure");
+    // The pivot reciprocal underflows, although scaling zero still gives zero.
+    limits(-1,7);
+    Values column={64,0},original=column;
+    INTEGER pivot=-1;
+    check(!Rgetrf_mpfr_cuda(2,1,column.data(),2,&pivot,info) && info==-9 && pivot==-1 && equal(column,original),"hidden reciprocal");
+    factor_oracle_getrf(2,1,column.data(),2,&pivot,info);
+    check(info==0 && pivot==1 && equal(column,original),"CPU reciprocal replay");
+    info=-9;
+    limits(low,high);
+    b[1]=4; y=b;
+    limits(-2,2);
+    check(!Rpotrs_mpfr_cuda("U",2,1,a.data(),2,b.data(),2,info) && info==-9 && equal(b,y),"stale RHS");
+    check(!Rpotrf_mpfr_cuda("L",1,&b[1],1,info) && info==-9 && equal(b,y),"stale A");
+    limits(low,high);
+    unsetenv("MPLAPACK_MPFR_LAPACK_SOLVE_CUDA_MIN_RHS");
+}
 void rejected() {
     std::vector<REAL> a(12,REAL(3)),b=a; INTEGER p[2]={-7,-8},info=-9;
     auto untouched=[&] { bool result=info==-9 && p[0]==-7 && p[1]==-8; for(size_t i=0;i<a.size();++i) result=same(a[i],b[i])&&result; return result; };
@@ -166,9 +313,9 @@ void rejected() {
     mpfr_set_default_rounding_mode(MPFR_RNDZ);
     check(!Rgetrf_mpfr_cuda(2,2,a.data(),3,p,info)&&untouched(),"rounding");
     mpfr_set_default_rounding_mode(MPFR_RNDN);
-    auto emin=mpfr_get_emin(); mpfr_set_emin(emin+1);
-    check(!Rpotrf_mpfr_cuda("L",2,a.data(),3,info)&&untouched(),"exponent range");
-    mpfr_set_emin(emin);
+    auto emin=mpfr_get_emin(); check(!mpfr_set_emin(emin-1),"widen");
+    check(!Rpotrf_mpfr_cuda("L",2,a.data(),3,info)&&untouched(),"wider than device");
+    check(!mpfr_set_emin(emin),"restore");
     mpfr_set_prec(a[0].get_mpfr_t(),mpfr_get_prec(a[0].get_mpfr_t())+1);
     mpfr_set_ui(a[0].get_mpfr_t(),3,MPFR_RNDN);
     mpfr_set_prec(b[0].get_mpfr_t(),mpfr_get_prec(a[0].get_mpfr_t()));
@@ -211,7 +358,9 @@ void natural_defaults() {
 }
 int main(int argc,char **argv) {
 #ifndef MPLAPACK_MPFR_CUDA_HOST_EMULATION
-    int devices=0; if(cudaGetDeviceCount(&devices)!=cudaSuccess || !devices) return 77;
+    int devices=0; if(cudaGetDeviceCount(&devices)!=cudaSuccess || !devices) {
+        std::puts("SKIP Rfactor: no CUDA device available"); return 77;
+    }
 #endif
     if(argc>1 && !std::strcmp(argv[1],"--defaults")) { natural_defaults(); return errors?1:0; }
     bool quick=argc>2 && !std::strcmp(argv[2],"--quick");
@@ -224,6 +373,11 @@ int main(int argc,char **argv) {
         if(argc==1 && (prec==64 || prec==333 || prec==4096)) continue;
         selected=true;
         mpfrxx::set_default_precision_bits(prec);
+        if(argc>2 && !std::strcmp(argv[2],"--range")) {
+            range_trials(prec);
+            std::printf("Rfactor range p=%ld checks=%ld errors=%ld\n",prec,checks,errors);
+            continue;
+        }
 #ifndef MPLAPACK_MPFR_CUDA_HOST_EMULATION
         if(stack_errors) {
             trial(false,false,7,7,1);trial(false,false,10,7,1);memory_refusal(prec);
@@ -268,6 +422,7 @@ int main(int argc,char **argv) {
         trial(false,false,35,33,0); trial(true,false,33,33,0); trial(true,true,33,33,0);
         unsetenv("MPLAPACK_MPFR_LAPACK_FAST");
         rejected();
+        range_trials(prec);
         for(int r=0;r<2;++r) std::printf("p=%ld routine=%s cases=%ld elements=%ld errors=%ld signed_zero_diffs=%ld\n",
             prec,r?"Rpotrf":"Rgetrf",routine_cases[r]-cases_before[r],routine_elements[r]-elements_before[r],
             routine_errors[r]-errors_before[r],routine_zeros[r]-zeros_before[r]);

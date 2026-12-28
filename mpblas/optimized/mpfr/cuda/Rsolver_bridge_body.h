@@ -35,7 +35,12 @@ __attribute__((flatten)) static bool solver_call(const char *name,bool factorize
     // not with CPU-only factorization. See CUDA_DEFAULTS.md for RHS gates.
     if(!env_long("MPLAPACK_MPFR_CUDA",1) || !env_long("MPLAPACK_MPFR_LAPACK_CUDA",1) ||
        !lapack_cuda::solver("MPLAPACK_MPFR",factorize,chol,name[0]=='C',f,n,rhs)) return false;
+#ifdef MPLAPACK_SOLVER_REAL_ONLY
+    factor_range range;
+    if(mpfr_get_default_rounding_mode()!=MPFR_RNDN || !factor_limits(range)) return false;
+#else
     if(mpfr_get_default_rounding_mode()!=MPFR_RNDN || mpfr_get_emax()!=RT_DEVICE_EMAX || mpfr_get_emin()!=-RT_DEVICE_EMAX) return false;
+#endif
     long prec=mpfrxx::default_precision_bits();
     if(prec<MPFR_PREC_MIN || prec>std::numeric_limits<int>::max()-1024L) return false;
 #ifndef MPLAPACK_SOLVER_REAL_ONLY
@@ -60,8 +65,15 @@ __attribute__((flatten)) static bool solver_call(const char *name,bool factorize
         }
         if(!fixed && !env_long("MPLAPACK_MPFR_CUDA_RUNTIME",1)) return false;
 #ifdef MPLAPACK_SOLVER_REAL_ONLY
+        if(!fixed && !default_limits(range)) return false;
         if(!factor_memory_fits(n,n+rhs,prec,fixed)) return false;
+        auto valid=[&](const SolveHost &v) {
+            auto x=v.get_mpfr_t();
+            return solve_value_ok(v,prec) && (mpfr_zero_p(x) ||
+                (mpfr_get_exp(x)>=range.emin && mpfr_get_exp(x)<=range.emax));
+        };
 #else
+        auto valid=[&](const SolveHost &v) { return solve_value_ok(v,prec); };
         if(!complex_factor_memory_fits(n,n+rhs,prec,fixed)) return false;
 #endif
         // Staging also guarantees transactional publication after range/runtime errors.
@@ -70,12 +82,12 @@ __attribute__((flatten)) static bool solver_call(const char *name,bool factorize
         for(long j=0;j<n;++j) for(long i=0;i<n;++i) {
             // Match Rfactor/Cfactor eligibility for the whole input matrix,
             // including an unused Cholesky triangle, but never publish it.
-            if(!solve_value_ok(a[i+j*lda],prec)) return false;
+            if(!valid(a[i+j*lda])) return false;
             if(chol && (f=='U'?i>j:i<j)) continue;
             stage[i+j*n]=a[i+j*lda];
         }
         for(long j=0;j<rhs;++j) for(long i=0;i<n;++i) {
-            if(!solve_value_ok(b[i+j*ldb],prec)) return false;
+            if(!valid(b[i+j*ldb])) return false;
             stage[i+(j+n)*n]=b[i+j*ldb];
         }
         std::unique_ptr<long[],solver_host_delete> piv(new long[n]);
@@ -86,7 +98,7 @@ __attribute__((flatten)) static bool solver_call(const char *name,bool factorize
         double staging_seconds=std::chrono::duration<double>(Clock::now()-conversion_start).count();
         if(fixed) switch(prec) {
 #ifdef MPLAPACK_SOLVER_REAL_ONLY
-#define DISPATCH(PB) case PB: success=fixed_call<PB>(s,stage.get(),n,piv.get(),result,t); break;
+#define DISPATCH(PB) case PB: success=fixed_call<PB>(range,s,stage.get(),n,piv.get(),result,t); break;
 #else
 #define DISPATCH(PB) case PB: success=call<factor_fixed_tag<PB>>(s,prec,stage.get(),n,piv.get(),result,t); break;
 #endif

@@ -58,7 +58,10 @@ typedef blas_shape l3_shape;
 // Division is RNDN via the bundled mpc_cuda cu_fround patch. Reject a
 // domain/range error before the bridge commits any result to the caller.
 
-template <int PB, bool TRSM = false> struct l3_fixed_engine {
+struct l3_device_range {
+    static constexpr long emin = -1073741823L, emax = 1073741823L;
+};
+template <int PB, bool TRSM = false, class Range = l3_device_range> struct l3_fixed_engine : Range {
     typedef real_t<PB> V;
     struct M {
         V *p;
@@ -81,7 +84,7 @@ template <int PB, bool TRSM = false> struct l3_fixed_engine {
     L3_HD void checked(V &r) const {
         // Same default range as device MPFR. An intermediate overflow or
         // underflow cannot be repaired just by checking the final result.
-        if (check_range && !r.is_zero() && (r.exp < -1073741823L || r.exp > 1073741823L)) {
+        if (check_range && !r.is_zero() && (r.exp < this->emin || r.exp > this->emax)) {
             ok = false;
             r.set_zero();
         }
