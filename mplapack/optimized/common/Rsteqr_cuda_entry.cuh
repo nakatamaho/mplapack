@@ -62,7 +62,8 @@ bool STEQR_ENTRY(const char *compz, INTEGER n, REAL *d, REAL *e, SteqrElement *z
         n > std::numeric_limits<INTEGER>::max() / ldz ||
         size_t(ldz) > PTRDIFF_MAX / sizeof(SteqrElement) / m) return false;
     mplapack_eigen_cuda::Attempt attempt;
-    if (!attempt.rotations(m, sizeof(SteqrElement), 0, m, 0)) return false;
+    const bool verbose = steqr_flag(STEQR_ENV "STEQR_CUDA_VERBOSE");
+    if (!attempt.rotations(m, sizeof(SteqrElement), 0, m, 0, verbose ? STEQR_STRING(STEQR_PUBLIC_ENTRY) : nullptr)) return false;
     try {
         using Clock = std::chrono::steady_clock;
         const auto start = Clock::now();
@@ -100,7 +101,7 @@ bool STEQR_ENTRY(const char *compz, INTEGER n, REAL *d, REAL *e, SteqrElement *z
             work[m - 1 + j] = scratch[m - 1 + j];
         }
         info = result;
-        if (steqr_flag(STEQR_ENV "STEQR_CUDA_VERBOSE")) {
+        if (verbose) {
             using Seconds = std::chrono::duration<double>;
             std::fprintf(stderr, STEQR_STRING(STEQR_PUBLIC_ENTRY) " n=%zu sweeps=%zu rotations=%zu upload=%.6f apply=%.6f download=%.6f s\n",
                          m, ctx.sweeps, ctx.rotations, Seconds(uploaded-start).count(),
@@ -108,7 +109,7 @@ bool STEQR_ENTRY(const char *compz, INTEGER n, REAL *d, REAL *e, SteqrElement *z
         }
         return true;
     } catch (const std::exception &ex) {
-        if (steqr_flag(STEQR_ENV "STEQR_CUDA_VERBOSE"))
+        if (verbose)
             std::fprintf(stderr, STEQR_STRING(STEQR_PUBLIC_ENTRY) " declined: %s\n", ex.what());
         return false;
     } catch (...) {

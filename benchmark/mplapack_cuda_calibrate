@@ -193,6 +193,29 @@ def cpu_guard(mask, allow, note):
     return check
 
 
+def available_host_bytes():
+    # Match the library's staging check: free pages exclude reclaimable cache.
+    if sys.platform == 'linux':
+        try:
+            with open('/proc/meminfo', 'rb') as f:
+                for line in f:
+                    match = re.fullmatch(rb'MemAvailable:[ \t]*([0-9]+)[ \t]+kB[ \t]*\n?', line)
+                    if match:
+                        size = int(match[1]) * 1024
+                        if size <= 2 * sys.maxsize + 1:
+                            return size
+                        break
+        except (ValueError, OSError):
+            pass
+    try:
+        pages, page = os.sysconf('SC_AVPHYS_PAGES'), os.sysconf('SC_PAGE_SIZE')
+        if pages > 0 and page > 0:
+            return pages * page
+    except (ValueError, OSError, AttributeError):
+        pass
+    return None
+
+
 def calibrate(worker, env, name, args, note, busy, cpu):
     deadline = time.monotonic()+args.budget
     cache = {}
@@ -201,11 +224,9 @@ def calibrate(worker, env, name, args, note, busy, cpu):
         samples = cache.setdefault(n, [])
 
         def collect(count):
-            try:
-                if os.sysconf('SC_AVPHYS_PAGES')*os.sysconf('SC_PAGE_SIZE') < 256*n*n:
-                    raise Invalid('low host memory')
-            except (ValueError, OSError):
-                pass
+            available = available_host_bytes()
+            if available is not None and available < 256*n*n:
+                raise Invalid('low host memory')
             cmd = [str(worker), name, str(n), str(len(samples)), str(count)]
             for attempt in range(3):
                 if attempt:

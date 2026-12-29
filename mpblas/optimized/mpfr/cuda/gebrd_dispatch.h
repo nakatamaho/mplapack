@@ -40,7 +40,8 @@ bool try_brd(mplapackint m, mplapackint n, V *a, mplapackint ld, mpfr_class *d, 
         int id;
         // Charge fcall's matrix, workspace (32), packing buffer (at most
         // 32) and room for D/E/tau and range descriptors before staging.
-        if (!attempt.reserve(bytes * (size_t(m) * n + 80 * (m + n))) || cudaGetDevice(&id) != cudaSuccess ||
+        const bool verbose = flag("MPLAPACK_MPFR_GEBRD_CUDA_VERBOSE");
+        if (!attempt.reserve(bytes * (size_t(m) * n + 80 * (m + n)), 0, verbose ? name : nullptr) || cudaGetDevice(&id) != cudaSuccess ||
             cudaGetDeviceProperties(&prop, id) != cudaSuccess || cudaMemGetInfo(&free, &total) != cudaSuccess ||
             !mplapack_mpfr_cuda::deduct_stack_growth(free, 8192, prop.multiProcessorCount,
                                                      prop.maxThreadsPerMultiProcessor) ||
@@ -57,7 +58,7 @@ bool try_brd(mplapackint m, mplapackint n, V *a, mplapackint ld, mpfr_class *d, 
             ok = Cgebrd_freal(m, n, a, ld, d, e, q, p, w, lw, info);
         else
             ok = Rgebrd_freal(m, n, a, ld, d, e, q, p, w, lw, info);
-        if (ok && flag("MPLAPACK_MPFR_GEBRD_CUDA_VERBOSE"))
+        if (ok && verbose)
             std::fprintf(stderr, "%s_resident m=%ld n=%ld nb=%ld\n", name, long(m), long(n),
                          long(std::min(lw / (m + n), mplapackint(32))));
         return ok;

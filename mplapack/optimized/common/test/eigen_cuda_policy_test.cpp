@@ -1,4 +1,6 @@
 #include "../eigen_cuda_policy.h"
+#include "../cuda_host_memory.h"
+#include <string>
 #include <cstdio>
 #include <initializer_list>
 
@@ -6,6 +8,23 @@
 
 int main() {
     using namespace mplapack_eigen_cuda;
+    const auto available = parse_memavailable("MemFree: 2 kB\nMemAvailable:\t 147 kB\nCached: 90 kB\n");
+    CHECK(available == 147 * 1024);
+    CHECK(parse_memavailable("MemAvailable: 0 kB") == 0);
+    for (auto bad : {"", "MemFree: 99 kB\nNotMemAvailable: 45 kB", "MemAvailable: kB",
+                     "MemAvailable: -1 kB", "MemAvailable: 1.2 kB", "MemAvailable: 1 MB",
+                     "MemAvailable: 1", "MemAvailable: 1kB", "MemAvailable: 1,024 kB",
+                     "MemAvailable: 1 kB junk", "MemAvailable: 184467440737095516160 kB"})
+        CHECK(!parse_memavailable(bad));
+    CHECK(!parse_memavailable("MemAvailable: " + std::to_string(SIZE_MAX / 1024 + 1) + " kB"));
+    CHECK(host_fits(147 * 512, 100000, available));
+    CHECK(!host_fits(147 * 512 + 1, 100000, available));
+    CHECK(!host_fits(100, 100, 199));
+    CHECK(!host_fits(1, 100, 0));
+    CHECK(!host_fits(101, 100, 1000));
+    CHECK(host_fits(100, 100, std::nullopt));
+    CHECK(!host_fits(101, 100, std::nullopt));
+
     const char *key = "TEST_ROUTINE_CUDA", *minimum = "TEST_ROUTINE_CUDA_MIN", *cuda = "TEST_CUDA";
     const char *mpfr_key="MPLAPACK_MPFR_SYTRD_CUDA";
     auto trd=[&](long n) {

@@ -75,8 +75,9 @@ definitive absence (no device or insufficient driver). Concurrent first probes
 may race harmlessly; other failures retry. The process-lifetime count is not
 a health check: capacity is checked on each attempt. After CUDA initialization,
 exec before using CUDA in a forked child. Resident host staging is limited to
-2 GiB across concurrent attempts per library and half available physical memory
-per attempt where reported.
+2 GiB across concurrent attempts per library and half the available host memory
+per attempt where reported (Linux `MemAvailable`, otherwise free pages).
+The routine's `VERBOSE` switch reports the need and limit in bytes on refusal.
 
 | Suffix after `MPLAPACK_QD_` | Admission |
 |---|---|

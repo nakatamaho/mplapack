@@ -120,7 +120,7 @@ bool solve(const char *c, INTEGER n, mpfr_class *d, mpfr_class *e, Z *z, INTEGER
     const size_t linear = 4*sizeof(REAL) + 128 + (capacity == 1 ? 8 : 2*capacity)*packet;
     if (m > (SIZE_MAX/m-linear)/(sizeof(T)+packed)) return false;
     mplapack_eigen_cuda::Attempt attempt;
-    if (!attempt.reserve(m*(m*(sizeof(T)+packed)+linear), m*(m*packed+capacity*packet)+sizeof(int))) return false;
+    if (!attempt.reserve(m*(m*(sizeof(T)+packed)+linear), m*(m*packed+capacity*packet)+sizeof(int), verbose ? name : nullptr)) return false;
     const auto start = Clock::now();
     // Match the CPU driver's F_INOUT (including untouched WORK entries).
     // fcall owns all shadows, the sticky scalar error and the sole commit.

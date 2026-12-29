@@ -217,7 +217,7 @@ template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *
 #else
         const size_t host=sizeof(V)*n*(n+36);
 #endif
-        if (!attempt.reserve(host) || !fits<C>(n)) return decline("memory/device");
+        if (!attempt.reserve(host, 0, verbose ? name : nullptr) || !fits<C>(n)) return decline("memory/device");
         std::vector<V> A;
         TRD_NS::times times;
         std::unique_ptr<device<C>,decltype(&destroy<C>)> gpu(create<C>(n,upper,verbose,times),destroy<C>);

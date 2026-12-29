@@ -250,8 +250,9 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
         (ncc && (ldc > (limit - n) / ncc || uintmax_t(ldc) > SIZE_MAX)) ||
         size_t(n) > PTRDIFF_MAX / sizeof(REAL) / 4) return false;
     mplapack_eigen_cuda::Attempt attempt;
+    const char *verbose_name = flag(BDSQR_ENV "_VERBOSE") ? BDSQR_STRING(BDSQR_PUBLIC_ENTRY) : nullptr;
 #ifndef MPLAPACK_BUILD_WITH_MPFR
-    if (!attempt.rotations(n, sizeof(BdsqrElement), ncvt, nru, ncc)) return false;
+    if (!attempt.rotations(n, sizeof(BdsqrElement), ncvt, nru, ncc, verbose_name)) return false;
 #endif
     try {
         using Clock = std::chrono::steady_clock;
@@ -273,7 +274,7 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
         for (auto &a : operands) for (auto &b : operands) if (&a < &b && a.overlaps(b)) return false;
 #ifdef MPLAPACK_BUILD_WITH_MPFR
         std::lock_guard<std::mutex> lock(mplapack_mpfr_cuda_host::gpu_mutex());
-        if (!bdsqr_fits(attempt,n,ncvt,nru,ncc)) return false;
+        if (!bdsqr_fits(attempt,n,ncvt,nru,ncc,verbose_name)) return false;
         bdsqr_check(d, n, true, &range);
         bdsqr_check(e, h, true, &range);
         bdsqr_check(work, 4*h, false); // output only
@@ -330,7 +331,7 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
         for (size_t k = 0; k < 4; ++k)
             std::copy_n(scratch.data() + k*h, lower && k < 2 ? h : ctx.written, work + k*h);
         info = result;
-        if (flag(BDSQR_ENV "_VERBOSE")) {
+        if (verbose_name) {
             using Seconds = std::chrono::duration<double>;
             std::fprintf(stderr, BDSQR_STRING(BDSQR_PUBLIC_ENTRY) " n=%lld sweeps=%zu pairs=%zu rot=%zu pack=%.6f upload=%.6f apply=%.6f download=%.6f replay=%.6f s\n",
                          (long long)n, ctx.sweeps, ctx.pairs, ctx.rots, Seconds(packed-start).count(),
@@ -339,7 +340,7 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
         }
         return true;
     } catch (const std::exception &ex) {
-        if (flag(BDSQR_ENV "_VERBOSE")) std::fprintf(stderr, BDSQR_STRING(BDSQR_PUBLIC_ENTRY) " declined: %s\n", ex.what());
+        if (verbose_name) std::fprintf(stderr, BDSQR_STRING(BDSQR_PUBLIC_ENTRY) " declined: %s\n", ex.what());
         return false;
     } catch (...) { return false; }
 }
