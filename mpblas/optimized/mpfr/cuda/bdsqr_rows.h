@@ -2,7 +2,6 @@
 #include "../../../../mplapack/optimized/common/bdsqr_cuda_config.h"
 #include "steqr_transport.h"
 #include "mpfr_pack_cuda.h"
-#include <unistd.h>
 
 __attribute__((visibility("hidden"))) bool bdsqr_plan(mplapackint);
 namespace mplapack_rotations {
@@ -19,18 +18,16 @@ unsigned bdsqr_capacity(size_t lanes) {
 }
 // Charge all simultaneously live host buffers before allocating any of them.
 // Reserve 64 bytes of allocator/header slack per 512-bit limb array.
-bool bdsqr_fits(mplapack_eigen_cuda::Attempt &attempt, size_t n, size_t v, size_t r, size_t k) {
-    size_t left = size_t(3) << 30; // allow three full complex operands at n=1024
-    const long pages = sysconf(_SC_AVPHYS_PAGES), page = sysconf(_SC_PAGESIZE);
-    if (pages > 0 && page > 0 && size_t(pages) <= SIZE_MAX / page)
-        left = std::min(left, size_t(pages) * page / 2);
+bool bdsqr_fits(mplapack_eigen_cuda::Attempt &attempt, size_t n, size_t v, size_t r, size_t k, const char *verbose_name) {
+    size_t limit = SIZE_MAX;
     if (const char *s = std::getenv(BDSQR_ENV "_HOST_BYTES")) {
         char *end;
         auto cap = std::strtoull(s, &end, 10);
         if (*s < '0' || *s > '9' || *end) return false;
-        if (cap < left) left = cap;
+        if (cap < limit) limit = cap;
     }
-    const size_t budget = left;
+    // Compute the full need for diagnostics. Attempt applies all caps once.
+    size_t left = SIZE_MAX;
     size_t device = 0;
     constexpr size_t parts = 1 + std::is_same_v<BdsqrElement, COMPLEX>;
     constexpr size_t element = sizeof(BdsqrElement) + parts * 128;
@@ -50,7 +47,7 @@ bool bdsqr_fits(mplapack_eigen_cuda::Attempt &attempt, size_t n, size_t v, size_
         device += lanes*n*parts*sizeof(F512) + n*capacity*sizeof(mplapack_mpfr_cuda::Rotation512) + sizeof(int);
         return true;
     };
-    return charge(v,2) && charge(r,1) && charge(k,2) && attempt.reserve(budget-left,device);
+    return charge(v,2) && charge(r,1) && charge(k,2) && attempt.reserve(SIZE_MAX-left,device,verbose_name,limit);
 }
 void bdsqr_check(const REAL *a, size_t n, bool input = true, const EigenRange *range = nullptr) {
     for (size_t i = 0; i < n; ++i) {

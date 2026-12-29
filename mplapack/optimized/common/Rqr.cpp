@@ -171,7 +171,8 @@ template<class T> bool run(bool form, INTEGER m, INTEGER n, INTEGER k,
     const size_t host = (size_t(m)*n + k + n + b*b + m*b)*sizeof(T);
     const size_t device = (size_t(m)*n + 2*n*b + b*b)*sizeof(T);
     mplapack_eigen_cuda::Attempt attempt;
-    if (!attempt.reserve(host,device)) return false;
+    const bool verbose = enabled(QR_ENV "QR_CUDA_VERBOSE");
+    if (!attempt.reserve(host,device,verbose ? QR_ENV "QR_CUDA" : nullptr)) return false;
     mplapack_qr::storage mem;
     if (!mem.allocate(device)) return false;
     long split = ((k-nx-1)/b+1)*b;
@@ -189,7 +190,7 @@ template<class T> bool run(bool form, INTEGER m, INTEGER n, INTEGER k,
         }
     }
     scratch<T> tmp{taus.data(),work.data()};
-    job q{m,n,b,split,form,enabled(QR_ENV "QR_CUDA_VERBOSE"),complex,simd_min(),matrix.data(),t.data(),&tmp,panel<T>,{}};
+    job q{m,n,b,split,form,verbose,complex,simd_min(),matrix.data(),t.data(),&tmp,panel<T>,{}};
     INTEGER info=0;
     auto tail = [&] {
         auto start=Clock::now();

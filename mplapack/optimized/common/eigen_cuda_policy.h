@@ -65,8 +65,8 @@ public:
 #endif
     Attempt(const Attempt &) = delete;
     bool ready() const { return clean; }
-    bool reserve(size_t host, size_t device = 0);
-    bool rotations(size_t n, size_t element, size_t vt, size_t u, size_t c);
+    bool reserve(size_t host, size_t device = 0, const char *verbose_name = nullptr, size_t limit = size_t(-1));
+    bool rotations(size_t n, size_t element, size_t vt, size_t u, size_t c, const char *verbose_name);
 };
 }
 #endif

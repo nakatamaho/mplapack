@@ -164,8 +164,8 @@ template<class V> bool resident(INTEGER m,INTEGER n,V *a,INTEGER lda,REAL *d,REA
         k<=128 || max(m,n)>32768 || lda<m || lda>PTRDIFF_MAX/INTEGER(sizeof(V))/n ||
         !supported(C)) return false;
     mplapack_eigen_cuda::Attempt attempt;
-    if (!attempt.reserve(sizeof(V)*(size_t(m)*n + 36*(m+n)))) return false;
     bool verbose=one(BRD "_VERBOSE");
+    if (!attempt.reserve(sizeof(V)*(size_t(m)*n + 36*(m+n)), 0, verbose ? BRD : nullptr)) return false;
     try {
         auto start=std::chrono::steady_clock::now();
         // Reserve device capacity before touching the private host matrix.

@@ -7,6 +7,7 @@
 - Allow narrower MPFR exponent ranges for fixed-precision CUDA `Rgetrf`, `Rpotrf`, `Rgetrs`, `Rpotrs`, `Rgesv` and `Rposv`, and for 512-bit `Rsteqr`, `Csteqr`, `Rbdsqr`, `Cbdsqr`, `Rsytrd`, `Chetrd`, `Rgebrd` and `Cgebrd`. Retry on CPU if any rounded intermediate leaves the host range.
 
 - Add [`mplapack_cuda_calibrate`](benchmark/README.calibrate.md) for single-GPU DD, TD and QD factor, inverse, QR, reduction and rotation thresholds. Produces an optional shell profile; calibration changes no library defaults.
+- Fix unnecessary CPU fallback for DD, TD, QD and MPFR CUDA users on Linux hosts with little free RAM but a large reclaimable page cache. Rotation and reduction routines (including MPFR `Cbdsqr`) and DD/TD/QD QR now budget staging against `MemAvailable`. Routine `VERBOSE` output reports the bytes needed and the limit on host-memory refusal.
 - Add opt-in single-GPU bidiagonal reduction for 512-bit MPFR `Rgebrd` and `Cgebrd`. Set `MPLAPACK_MPFR_GEBRD_CUDA=1` for blocked reductions with min(m,n) > 128. The default remains CPU.
 
 - Select [resident LAPACK defaults](mplapack/optimized/common/CUDA_DEFAULTS.md) per call for 1–8 versus 9+ OpenMP threads. Eligible 512-bit MPFR STEQR/BDSQR rotations are automatic with few threads. Add per-routine order and standalone RHS overrides, including `never`. BLAS gates are unchanged.

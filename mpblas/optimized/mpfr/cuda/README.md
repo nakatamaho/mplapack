@@ -141,8 +141,11 @@ its precision is checked but its initial values are not read.
 
 The MPFR GPU mutex covers staging through transport destruction. Before
 building shadows, the estimated aggregate host staging (including limb
-storage, packed planes and pinned rings) must fit 3 GiB and half of free
-physical memory when reported. `MPLAPACK_MPFR_BDSQR_CUDA_HOST_BYTES`
+storage, packed planes and pinned rings) must fit 3 GiB and half of
+available host memory when reported. On Linux this uses `MemAvailable` from
+`/proc/meminfo` (including reclaimable cache), falling back to free pages.
+The routine's `VERBOSE` switch reports the need and limit in bytes on refusal.
+`MPLAPACK_MPFR_BDSQR_CUDA_HOST_BYTES`
 can lower this cap. This is a preflight estimate, not a reservation; it
 cannot guarantee recovery from GMP allocation failure.
 

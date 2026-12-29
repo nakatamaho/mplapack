@@ -3,7 +3,7 @@
 #include "eigen_cuda_policy.h"
 #include <atomic>
 
-#include <unistd.h>
+#include "cuda_host_memory.h"
 namespace mplapack_eigen_cuda {
 static std::atomic<size_t> staged{0};
 #ifdef MPLAPACK_BUILD_WITH_MPFR
@@ -33,37 +33,37 @@ static bool device_available() {
     return count > 0;
 }
 
-bool Attempt::reserve(size_t host, size_t device) {
-    if (!clean || host > cap || !device_available()) return false;
+bool Attempt::reserve(size_t host, size_t device, const char *verbose_name, size_t limit) {
+    if (!clean) return false;
+    if (limit > cap) limit = cap;
+    if (!host_fits(host, limit, std::nullopt, verbose_name)) return false;
+    if (!device_available()) return false;
     size_t avail, total;
     if (device && (cudaMemGetInfo(&avail, &total) != cudaSuccess || device > avail - avail/8)) return false;
-#ifdef _SC_AVPHYS_PAGES
-    const long pages = sysconf(_SC_AVPHYS_PAGES), page = sysconf(_SC_PAGESIZE);
-    if (pages > 0 && page > 0 && size_t(pages) <= SIZE_MAX / page && host > size_t(pages)*page/2) return false;
-#endif
+    if (!host_fits(host, limit, available_host_bytes(), verbose_name)) return false;
     size_t used = staged.load();
     do {
-        if (used > cap - host) return false;
+        if (!host_fits(host, cap - used, std::nullopt, verbose_name)) return false;
     } while (!staged.compare_exchange_weak(used, used + host));
     held = host;
     return true;
 }
 
-bool Attempt::rotations(size_t n, size_t element, size_t vt, size_t u, size_t c) {
+bool Attempt::rotations(size_t n, size_t element, size_t vt, size_t u, size_t c, const char *verbose_name) {
     // As for MPFR BDSQR, charge all live operands before staging. Bound
     // D/E/work and replay growth; largest packet is two qd4 and a flag.
     constexpr size_t linear = 512, packet = 72;
-    if (!n || n > cap / linear) return false;
+    if (!n || n > SIZE_MAX / linear) return false;
     size_t host = n * linear, device = 0;
     auto charge = [&](size_t lanes, size_t copies) {
         if (!lanes) return true;
-        if (n > (cap-host) / (8*packet)) return false;
+        if (n > (SIZE_MAX-host) / (8*packet)) return false;
         host += n*8*packet;
-        if (lanes > (cap-host) / copies / element / n) return false;
+        if (lanes > (SIZE_MAX-host) / copies / element / n) return false;
         host += lanes*n*element*copies;
         device += lanes*n*element + n*packet; // bounded by host
         return true;
     };
-    return charge(vt,3) && charge(u,2) && charge(c,3) && reserve(host,device);
+    return charge(vt,3) && charge(u,2) && charge(c,3) && reserve(host,device,verbose_name);
 }
 }

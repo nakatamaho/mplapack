@@ -87,6 +87,15 @@ class Search(unittest.TestCase):
                 options(bad.split())
 
 
+    def test_host_memory(self):
+        with patch.object(sys, 'platform', 'linux'), patch('os.sysconf', return_value=4):
+            with patch('builtins.open', return_value=io.BytesIO(b'MemFree: 1 kB\nMemAvailable: 123 kB\n')):
+                self.assertEqual(api['available_host_bytes'](), 123 * 1024)
+            with patch('builtins.open', return_value=io.BytesIO(b'MemAvailable: garbage\n')):
+                self.assertEqual(api['available_host_bytes'](), 16)
+            with patch('builtins.open', side_effect=OSError), patch('os.sysconf', return_value=-1):
+                self.assertIsNone(api['available_host_bytes']())
+
     def test_cpu_accounting(self):
         stat = 'cpu0 10 2 3 900 100\ncpu1 900 0 0\ncpu2 5 0 10\n'
         usage = SimpleNamespace(ru_utime=.02, ru_stime=.01)
