@@ -118,8 +118,10 @@ The range above is the one used by MPLAPACK's own tests. It is also a good choic
 eigenvalue routines: bisection lowers the exponent by only one per step, so with the full
 range an eigenvalue at or very near zero can take too many steps to converge.
 
-At present most MPFR routines of the CUDA library use the GPU only with MPFR's default
-range; with any other range they run on the CPU, with the same results.
+In the CUDA library, the real LU and Cholesky factorizations and solves and, at 512 bits,
+the GPU parts of the eigenvalue and singular value routines work with such a narrower range
+too. The complex factorizations and solves, the matrix inverses and some BLAS routines use the
+GPU only with MPFR's default range; otherwise they run on the CPU, with the same results.
 
 To inspect the effective exponent range at runtime:
 
