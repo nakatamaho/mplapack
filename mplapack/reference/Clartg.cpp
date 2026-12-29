@@ -35,7 +35,7 @@
 
 #include <mpblas.h>
 #include <mplapack.h>
-#include <mplapack_arithmetic_params.h>
+#include <mplapack_lartg.h>
 
 inline REAL abssq(COMPLEX ff) {
     REAL temp;
@@ -45,9 +45,15 @@ inline REAL abssq(COMPLEX ff) {
 
 void Clartg(COMPLEX const f, COMPLEX const g, REAL &c, COMPLEX &s, COMPLEX &r) {
     COMPLEX t = 0.0;
+#if defined(MPLAPACK_BUILD_WITH_MPFR) || defined(MPLAPACK_BUILD_WITH_GMP)
     const auto &ap = mplapack::get_arithmetic_params<REAL>();
     const REAL safmin = ap.safmin;
     REAL rtmin = sqrt(safmin);
+#else
+    const auto &ap = mplapack::detail::lartg_limits<REAL>();
+    const REAL &safmin = ap.safmin;
+    const REAL &rtmin = ap.rtmin;
+#endif
     //
     const COMPLEX czero = COMPLEX(0.0, 0.0);
     const REAL one = 1.0;
@@ -79,7 +85,11 @@ void Clartg(COMPLEX const f, COMPLEX const g, REAL &c, COMPLEX &s, COMPLEX &r) {
             s = conj(g) / r;
         } else {
             g1 = max(abs(g.real()), abs(g.imag()));
+#if defined(MPLAPACK_BUILD_WITH_MPFR) || defined(MPLAPACK_BUILD_WITH_GMP)
             rtmax = sqrt(safmax / 2);
+#else
+            rtmax = ap.rtmax2;
+#endif
             if (g1 > rtmin && g1 < rtmax) {
                 //
                 // Use unscaled algorithm
@@ -107,10 +117,18 @@ void Clartg(COMPLEX const f, COMPLEX const g, REAL &c, COMPLEX &s, COMPLEX &r) {
     } else {
         f1 = max(abs(f.real()), abs(f.imag()));
         g1 = max(abs(g.real()), abs(g.imag()));
+#if defined(MPLAPACK_BUILD_WITH_MPFR) || defined(MPLAPACK_BUILD_WITH_GMP)
         rtmax = sqrt(safmax / 4);
+#else
+        rtmax = ap.rtmax4;
+#endif
         REAL fsmall = min(abs(f.real()), abs(f.imag()));
         REAL gsmall = min(abs(g.real()), abs(g.imag()));
+#if defined(MPLAPACK_BUILD_WITH_MPFR) || defined(MPLAPACK_BUILD_WITH_GMP)
         REAL split_tol = sqrt(ap.eps);
+#else
+        const REAL &split_tol = ap.split_tol;
+#endif
         bool use_unscaled = f1 > rtmin && f1 < rtmax && g1 > rtmin && g1 < rtmax;
         if (use_unscaled && (f1 < one || g1 < one)) {
             bool f_has_split = fsmall != zero && fsmall / f1 > split_tol;

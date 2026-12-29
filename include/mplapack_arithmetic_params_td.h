@@ -73,8 +73,8 @@ namespace detail {
 // sfmin still follows DLAMCH('S'):
 //   sfmin = max(rmin, (1/rmax)*(1+eps))
 // ---------------------------------------------------------------------------
-template <> inline ArithmeticParams<td_real> get_arithmetic_params<td_real>() {
-    ArithmeticParams<td_real> p;
+namespace detail {
+inline void init_scaling_params(ArithmeticParams<td_real> &p) {
 
     const td_real one(1.0);
     const td_real two(2.0);
@@ -94,6 +94,15 @@ template <> inline ArithmeticParams<td_real> get_arithmetic_params<td_real>() {
     p.emax = static_cast<arithmetic_int>(std::numeric_limits<double>::max_exponent);
 
     p.rmin = td_real::_min_normalized;
+    p.safmin = detail::compute_safmin<td_real>(p.emin, p.emax);
+    p.safmax = detail::compute_safmax<td_real>(p.emin, p.emax);
+}
+} // namespace detail
+
+template <> inline ArithmeticParams<td_real> get_arithmetic_params<td_real>() {
+    ArithmeticParams<td_real> p;
+    detail::init_scaling_params(p);
+    const td_real one(1.0);
     p.rmax = td_real::_max;
 
     // Rlamch("S"): safe minimum following netlib DLAMCH('S')
@@ -101,9 +110,6 @@ template <> inline ArithmeticParams<td_real> get_arithmetic_params<td_real>() {
     const td_real small = one / p.rmax;
     if (small >= p.sfmin)
         p.sfmin = small * (one + p.eps);
-
-    p.safmin = detail::compute_safmin<td_real>(p.emin, p.emax);
-    p.safmax = detail::compute_safmax<td_real>(p.emin, p.emax);
 
     return p;
 }

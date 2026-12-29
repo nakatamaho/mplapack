@@ -370,3 +370,8 @@ iMparmq_test_binary80_CXXFLAGS = $(test_cxxflags)
 
 include $(top_srcdir)/mplapack/test/compare/Makefile.backend.am
 include $(top_srcdir)/mplapack/test/compare/Makefile.tests.am
+
+compare_tests += LartgLimits.test_binary80
+TESTS += LartgLimits.test_binary80
+LartgLimits_test_binary80_SOURCES = ../common/LartgLimits.cpp
+LartgLimits_test_binary80_CXXFLAGS = $(test_cxxflags) -pthread
