@@ -28,8 +28,21 @@ __device__ __noinline__ void combine(Engine &e, F &out, const F &c, const F &y, 
     e.add(out, a, b);
 }
 
-// Component planes, column-major. Save the companion signs before
-// overwriting either plane; all adjacent pairs of a row stay in order.
+// Save the companion signs before overwriting either plane.
+__device__ __forceinline__ void rotate_pair(Engine &e, F *x, F *y, const Rotation512 &p, size_t plane) {
+    const int xr = x->sign, yr = y->sign;
+#pragma unroll 1
+    for (int q = 0; q <= int(plane != 0); ++q) {
+        const int cx = q ? xr : (plane ? -x[plane].sign : 0);
+        const int cy = q ? yr : (plane ? -y[plane].sign : 0);
+        F right, left;
+        combine(e, right, p.c, y[q*plane], cy, p.s, x[q*plane], cx, true);
+        combine(e, left, p.s, y[q*plane], cy, p.c, x[q*plane], cx, false);
+        x[q*plane] = left;
+        y[q*plane] = right;
+    }
+}
+
 __device__ __forceinline__ void rotate_rows(F *z, size_t n, size_t count, bool forward, bool complex_z,
                                             const Rotation512 *pairs, int *bad, size_t plane, eigen_range range) {
     size_t i = size_t(blockIdx.x)*blockDim.x + threadIdx.x;
@@ -40,17 +53,7 @@ __device__ __forceinline__ void rotate_rows(F *z, size_t n, size_t count, bool f
         const auto &p = pairs[j];
         if (!p.active) continue;
         F *x = z + j*n + i, *y = x + n;
-        const int xr = x->sign, yr = y->sign;
-#pragma unroll 1
-        for (int q = 0; q <= int(complex_z); ++q) {
-            const int cx = q ? xr : (complex_z ? -x[plane].sign : 0);
-            const int cy = q ? yr : (complex_z ? -y[plane].sign : 0);
-            F right, left;
-            combine(e, right, p.c, y[q*plane], cy, p.s, x[q*plane], cx, true);
-            combine(e, left, p.s, y[q*plane], cy, p.c, x[q*plane], cx, false);
-            x[q*plane] = left;
-            y[q*plane] = right;
-        }
+        rotate_pair(e, x, y, p, complex_z ? plane : 0);
     }
     if (!e.ok) atomicExch(bad, 1);
 }
@@ -74,7 +77,7 @@ struct Batch { Span spans[32]; };
 // Mirror absolute j, not the local offset, for a backward batch.
 template<unsigned K>
 __global__ void wave(F *z, size_t n, const Rotation512 *pairs, int *bad, eigen_range range,
-                     Batch batch, unsigned used, bool forward, long long begin, long long end) {
+                     size_t plane, Batch batch, unsigned used, bool forward, long long begin, long long end) {
     const unsigned s = threadIdx.x % K;
     const size_t row = size_t(blockIdx.x)*(128/K) + threadIdx.x/K;
     const Span span = batch.spans[s];
@@ -86,11 +89,7 @@ __global__ void wave(F *z, size_t n, const Rotation512 *pairs, int *bad, eigen_r
             const auto &p = pairs[span.offset + index];
             if (p.active) {
                 F *x = z + size_t(j)*n + row, *y = x+n;
-                F right, left;
-                combine(e, right, p.c, *y, 0, p.s, *x, 0, true);
-                combine(e, left, p.s, *y, 0, p.c, *x, 0, false);
-                *x = left;
-                *y = right;
+                rotate_pair(e, x, y, p, plane);
             }
         }
         __syncthreads(); // includes masked stages and the partial last CTA
@@ -116,7 +115,9 @@ template<bool rectangular> struct Rows final : SteqrTransport {
     long long begin = 0, end = 0;
     Rotation512 *slot = nullptr;
     Rows(size_t m, size_t k, bool c, eigen_range r, unsigned cap = 1)
-        : n(m), cols(k), bytes(n*cols*sizeof(F)*(1+c)), complex_z(c), range(r), capacity(cap) {}
+        : n(m), cols(k), bytes(n*cols*sizeof(F)*(1+c)), complex_z(c), range(r), capacity(cap) {
+        if (cap != 1 && cap != 16 && cap != 32) throw std::invalid_argument("Invalid rotation capacity");
+    }
     ~Rows() override {
         if (stream) cudaStreamSynchronize(stream);
         if (bad) cudaFree(bad);
@@ -134,7 +135,6 @@ template<bool rectangular> struct Rows final : SteqrTransport {
         check(cudaStreamSynchronize(stream));
     }
     Rotation512 *acquire(size_t first, size_t count, bool forward) override {
-        if constexpr (rectangular) return packets.acquire();
         if (used) {
             const auto &last = batch.spans[used-1];
             // Separate distant splits or abrupt changes in sweep length.
@@ -158,10 +158,6 @@ template<bool rectangular> struct Rows final : SteqrTransport {
         check(cudaGetLastError());
     }
     void apply(size_t first, size_t count, bool forward) override {
-        if constexpr (rectangular) {
-            single(first, count, forward, packets.submit(count, stream));
-            return;
-        }
         direction = forward;
         batch.spans[used] = {first, count, total};
         const long long j = first, length = count;
@@ -171,7 +167,7 @@ template<bool rectangular> struct Rows final : SteqrTransport {
         total += count;
         if (++used == capacity) flush();
     }
-    void flush() {
+    void flush() override {
         if (!used) return;
         auto *p = packets.submit(total, stream);
         ++stats.batches;
@@ -182,10 +178,11 @@ template<bool rectangular> struct Rows final : SteqrTransport {
             }
         } else {
             ++stats.waves;
+            const size_t plane = complex_z ? n*cols : 0;
             if (capacity == 32)
-                wave<32><<<(n+3)/4,128,0,stream>>>(matrix,n,p,bad,range,batch,used,direction,begin,end);
+                wave<32><<<(n+3)/4,128,0,stream>>>(matrix,n,p,bad,range,plane,batch,used,direction,begin,end);
             else
-                wave<16><<<(n+7)/8,128,0,stream>>>(matrix,n,p,bad,range,batch,used,direction,begin,end);
+                wave<16><<<(n+7)/8,128,0,stream>>>(matrix,n,p,bad,range,plane,batch,used,direction,begin,end);
             check(cudaGetLastError());
         }
         used = 0;
@@ -208,11 +205,9 @@ template<bool rectangular> struct Rows final : SteqrTransport {
 };
 }
 std::unique_ptr<SteqrTransport> steqr_transport(size_t n, bool complex_z, eigen_range range, unsigned capacity) {
-    if (capacity != 1 && (complex_z || (capacity != 16 && capacity != 32)))
-        throw std::invalid_argument("Invalid STEQR transport capacity");
     return std::make_unique<Rows<false>>(n, n, complex_z, range, capacity);
 }
-std::unique_ptr<SteqrTransport> bdsqr_transport(size_t rows, size_t cols, bool complex_z, eigen_range range) {
-    return std::make_unique<Rows<true>>(rows, cols, complex_z, range);
+std::unique_ptr<SteqrTransport> bdsqr_transport(size_t rows, size_t cols, bool complex_z, eigen_range range, unsigned capacity) {
+    return std::make_unique<Rows<true>>(rows, cols, complex_z, range, capacity);
 }
 }

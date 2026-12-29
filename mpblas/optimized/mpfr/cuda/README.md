@@ -59,8 +59,10 @@ are seconds in acquisition and final synchronization. `host` is apply wall
 time less these two intervals, including packing, submissions and scheduling,
 not an additive GPU time.
 
-For real 512-bit STEQR only, `MPLAPACK_MPFR_STEQR_CUDA_WAVE=1` (default) streams
-same-direction sweeps in batches of up to 32 through order 704, 16 above.
+For 512-bit STEQR, `MPLAPACK_MPFR_STEQR_CUDA_WAVE=1` streams same-direction
+sweeps in batches of up to 32 through order 704, 16 above. The default is
+on for both real and complex. Complex rotations save the original signs
+of both components before updating either plane.
 Set `0` for one launch per sweep. Direction changes, large span changes and
 the final drain flush pending packets. Groups below three sweeps or 16 edges
 use the original kernel. Two pinned slots feed one stream-ordered device
@@ -153,7 +155,14 @@ INFO. The public routine falls back on a false return, including values-only
 calls, order below two, overlapping active storage or no rotations.
 `MPLAPACK_MPFR_BDSQR_CUDA_VERBOSE=1` reports successful sweep, pair and ROT
 counts and wall seconds for pack, upload, iteration through drain, download
-and replay through commit. The direct device test checks the bool result
+and replay through commit, plus per-target batches, waves and wait times.
+`MPLAPACK_MPFR_BDSQR_CUDA_WAVE=1` opts both real and complex LASR into the
+STEQR wave schedule, choosing the batch limit independently by NCVT, NRU
+or NCC. Each target reserves two pinned batches and one device batch. ROT
+flushes that target first and always executes separately, even for identity.
+Set `0` for the original one-launch-per-sweep path. Waves default to on for
+`Cbdsqr` and off for `Rbdsqr` (limited by the host MPFR iteration).
+The direct device test checks the bool result
 also in quiet mode.
 
 ## GPU arithmetic

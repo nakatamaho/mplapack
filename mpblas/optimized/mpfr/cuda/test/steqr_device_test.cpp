@@ -11,6 +11,7 @@
 
 #ifdef STEQR_TEST_INTERNAL_TRANSPORT
 #include "../steqr_transport.h"
+#include <cstring>
 #endif
 
 namespace {
@@ -110,7 +111,7 @@ template<class T> struct Case {
         setenv("MPLAPACK_MPFR_STEQR_CUDA","0",1);
         cpu.driver();
         setenv("MPLAPACK_MPFR_STEQR_CUDA","1",1);
-        if constexpr (std::is_same_v<T,REAL>) {
+        {
             setenv("MPLAPACK_MPFR_STEQR_CUDA_WAVE","0",1);
             Case old=*this;
             if (old.entry()!=accept) fail("old acceptance "+id,n);
@@ -123,7 +124,7 @@ template<class T> struct Case {
             std::fprintf(stderr,"unexpected %s\n",accepted ? "acceptance" : "decline");
         }
         gpu.check_outputs(accepted ? cpu : *this,"direct "+id);
-        if constexpr (std::is_same_v<T,REAL>) unsetenv("MPLAPACK_MPFR_STEQR_CUDA_WAVE");
+        unsetenv("MPLAPACK_MPFR_STEQR_CUDA_WAVE");
         pub.driver();
         pub.check_outputs(cpu,"dispatch "+id);
         if (cpu.info!=0) {
@@ -141,10 +142,10 @@ void identities() {
     Limb512 one{},zero{};
     one.sign=1; one.exp=1; one.m[7]=1ULL<<63;
     zero.set_zero(); zero.sign=1;
-    for (unsigned k:{1,16,32}) {
-        std::vector<Limb512> z(n*n,zero);
+    for (bool both:{false,true}) for (unsigned k:{1,16,32}) {
+        std::vector<Limb512> z(n*n*(1+both),zero);
         for (size_t i=0;i<z.size();i+=2) z[i].sign=-1;
-        auto rows=steqr_transport(n,false,{-4096,3072},k);
+        auto rows=steqr_transport(n,both,{-4096,3072},k);
         rows->upload(z.data());
         for (bool forward:{true,false}) for (unsigned i=0;i<7;++i) {
             auto p=rows->acquire(0,n-1,forward);
@@ -155,6 +156,35 @@ void identities() {
         if (rows->stats.waves!=(k==1 ? 0u : 2u)) fail("identity waves",n);
         for (size_t i=0;i<z.size();++i)
             if (!z[i].is_zero() || z[i].sign!=(i%2 ? 1 : -1)) fail("identity wire",n);
+    }
+    // Move the holes between overlapping sweeps so the next sweep must
+    // consume results from both sides of an inactive edge.
+    for (bool forward:{true,false}) {
+        std::vector<Limb512> serial;
+        for (unsigned k:{1,16,32}) {
+            std::vector<Limb512> z(2*n*n,one);
+            for (size_t i=0;i<z.size();++i) {
+                z[i].m[7] |= (i+1)<<48;
+                z[i].sign = i%3 ? 1 : -1;
+            }
+            auto rows=steqr_transport(n,true,{-4096,3072},k);
+            rows->upload(z.data());
+            for (size_t s=0;s<7;++s) {
+                const size_t first=s/2, count=n-1-s;
+                auto p=rows->acquire(first,count,forward);
+                for (size_t j=0;j<count;++j)
+                    p[j] = (first+j+s)%4 == 2 ? Rotation512{one,zero,0} : Rotation512{zero,one,1};
+                rows->apply(first,count,forward);
+            }
+            rows->download(z.data());
+            if (k==1) serial=z;
+            else {
+                if (rows->stats.waves!=1) fail("mixed waves",n);
+                for (size_t i=0;i<z.size();++i)
+                    if (z[i].sign!=serial[i].sign || z[i].exp!=serial[i].exp ||
+                        std::memcmp(z[i].m,serial[i].m,sizeof(z[i].m))) fail("mixed wire",n);
+            }
+        }
     }
 }
 #endif
@@ -203,8 +233,9 @@ template<class T> void run() {
     packets.compare("two packets control");
     mpfr_set_ui_2exp(component,1,-4097,MPFR_RNDN);
     packets.compare("second packet underflow",false);
-    if constexpr (std::is_same_v<T,REAL>) {
+    {
         Case<T> reversal(81);
+        reversal.e[40]=0;
         for (int i=41;i<81;++i) reversal.d[i]=81-i;
         reversal.compare("QL then QR after split");
         // Identical isolated 2x2 blocks give exactly one same-direction
@@ -216,7 +247,12 @@ template<class T> void run() {
                 if (i<n-1) b.e[i]=(i%2==0 && i<2*count) ? -0.125 : 0.;
                 for (int j=0;j<n;++j)
                     if (i==j) b.z[i+j*b.ld]=1;
-                    else mpfr_set_zero(part(b.z[i+j*b.ld]),(i+j)%2 ? -1 : 1);
+                    else {
+                        auto &x=b.z[i+j*b.ld];
+                        mpfr_set_zero(part(x),(i+j)%2 ? -1 : 1);
+                        if constexpr (std::is_same_v<T,COMPLEX>)
+                            mpfr_set_zero(mpc_imagref(x.mpc_data()),j%2 ? -1 : 1);
+                    }
             }
             return b;
         };

@@ -2,7 +2,7 @@
 
 ## CUDA LAPACK dispatch
 
-- Add streaming rotation waves for real MPFR-512 CUDA `Rsteqr` (`COMPZ=V`), enabled by default. Set `MPLAPACK_MPFR_STEQR_CUDA_WAVE=0` for the previous kernel. Report packet waits and host iteration time separately.
+- Add streaming rotation waves for MPFR-512 CUDA `Rsteqr` and `Csteqr` (`COMPZ=V`) and `Rbdsqr` and `Cbdsqr` (VT, U and C). Enable with `MPLAPACK_MPFR_STEQR_CUDA_WAVE=1` or `MPLAPACK_MPFR_BDSQR_CUDA_WAVE=1`; `0` restores single sweeps. All except `Rbdsqr` default to waves. Report packet waits separately.
 
 - Allow narrower MPFR exponent ranges for fixed-precision CUDA `Rgetrf`, `Rpotrf`, `Rgetrs`, `Rpotrs`, `Rgesv` and `Rposv`, and for 512-bit `Rsteqr`, `Csteqr`, `Rbdsqr`, `Cbdsqr`, `Rsytrd`, `Chetrd`, `Rgebrd` and `Cgebrd`. Retry on CPU if any rounded intermediate leaves the host range.
 
