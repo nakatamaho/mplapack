@@ -30,7 +30,9 @@
 // element type: <R>_gpu_t<Ops>(ctx, arguments) checks the arguments of the
 // call (invalid ones and quick returns are left to the CPU), asks
 // ctx.eligible(level3, work), fills the job of ../Cblas_cuda_jobs_common.h
-// with ctx.sc() for the scalars and ctx.op<E>() for the operands, and returns
+// with ctx.sc() for scalars, ctx.matrix<E>() for matrices with a leading
+// dimension (updates the job pitch), ctx.op<E>() for vectors and packed
+// arrays, and returns
 // ctx.run(job, operands, count): true when the GPU has computed the result.
 // X is the element-type side: Cblas_bridge_cuda.cpp (dd/td/qd: memory
 // copies) and mpfr/cuda/Cblas_mpfr_bridge_cuda.cpp (MPFR: packing).
@@ -62,7 +64,7 @@ template <class Ops, class X> bool Cgemm_gpu_t(X &ctx, const char *transa, const
     typedef typename J::E E;
     J j;
     ch(j.ta, transa); ch(j.tb, transb); j.m = m, j.n = n, j.k = k, j.lda = lda, j.ldb = ldb, j.ldc = ldc; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, nota ? m : k, nota ? k : m, false), ctx.template op<E>(b, ldb, notb ? k : n, notb ? n : k, false), ctx.template op<E>(c, ldc, m, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, nota ? m : k, nota ? k : m, false), ctx.template matrix<E>(b, j.ldb, notb ? k : n, notb ? n : k, false), ctx.template matrix<E>(c, j.ldc, m, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -77,7 +79,7 @@ template <class Ops, class X> bool Csymm_gpu_t(X &ctx, const char *side, const c
     typedef typename J::E E;
     J j;
     ch(j.side, side); ch(j.uplo, uplo); j.m = m, j.n = n, j.lda = lda, j.ldb = ldb, j.ldc = ldc; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, left ? m : n, left ? m : n, false), ctx.template op<E>(b, ldb, m, n, false), ctx.template op<E>(c, ldc, m, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, left ? m : n, left ? m : n, false), ctx.template matrix<E>(b, j.ldb, m, n, false), ctx.template matrix<E>(c, j.ldc, m, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -92,7 +94,7 @@ template <class Ops, class X> bool Chemm_gpu_t(X &ctx, const char *side, const c
     typedef typename J::E E;
     J j;
     ch(j.side, side); ch(j.uplo, uplo); j.m = m, j.n = n, j.lda = lda, j.ldb = ldb, j.ldc = ldc; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, left ? m : n, left ? m : n, false), ctx.template op<E>(b, ldb, m, n, false), ctx.template op<E>(c, ldc, m, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, left ? m : n, left ? m : n, false), ctx.template matrix<E>(b, j.ldb, m, n, false), ctx.template matrix<E>(c, j.ldc, m, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -107,7 +109,7 @@ template <class Ops, class X> bool Ctrmm_gpu_t(X &ctx, const char *side, const c
     typedef typename J::E E;
     J j;
     ch(j.side, side); ch(j.uplo, uplo); ch(j.ta, transa); ch(j.diag, diag); j.m = m, j.n = n, j.lda = lda, j.ldb = ldb; ctx.sc(j.alpha, alpha);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, left ? m : n, left ? m : n, false), ctx.template op<E>(b, ldb, m, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, left ? m : n, left ? m : n, false), ctx.template matrix<E>(b, j.ldb, m, n, true)};
     return ctx.run(j, ops, 2);
 }
 
@@ -122,7 +124,7 @@ template <class Ops, class X> bool Ctrsm_gpu_t(X &ctx, const char *side, const c
     typedef typename J::E E;
     J j;
     ch(j.side, side); ch(j.uplo, uplo); ch(j.ta, transa); ch(j.diag, diag); j.m = m, j.n = n, j.lda = lda, j.ldb = ldb; ctx.sc(j.alpha, alpha);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, left ? m : n, left ? m : n, false), ctx.template op<E>(b, ldb, m, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, left ? m : n, left ? m : n, false), ctx.template matrix<E>(b, j.ldb, m, n, true)};
     return ctx.run(j, ops, 2);
 }
 
@@ -137,7 +139,7 @@ template <class Ops, class X> bool Cgemv_gpu_t(X &ctx, const char *trans, INTEGE
     typedef typename J::E E;
     J j;
     ch(j.tr, trans); j.m = m, j.n = n, j.lda = lda, j.incx = incx, j.incy = incy; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, m, n, false), ctx.template op<E>(x, incx, 1, notr ? n : m, false), ctx.template op<E>(y, incy, 1, notr ? m : n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, m, n, false), ctx.template op<E>(x, incx, 1, notr ? n : m, false), ctx.template op<E>(y, incy, 1, notr ? m : n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -151,7 +153,7 @@ template <class Ops, class X> bool Cgeru_gpu_t(X &ctx, INTEGER const m, INTEGER 
     typedef typename J::E E;
     J j;
     j.m = m, j.n = n, j.incx = incx, j.incy = incy, j.lda = lda; ctx.sc(j.alpha, alpha);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(x, incx, 1, m, false), ctx.template op<E>(y, incy, 1, n, false), ctx.template op<E>(a, lda, m, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template op<E>(x, incx, 1, m, false), ctx.template op<E>(y, incy, 1, n, false), ctx.template matrix<E>(a, j.lda, m, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -165,7 +167,7 @@ template <class Ops, class X> bool Cgerc_gpu_t(X &ctx, INTEGER const m, INTEGER 
     typedef typename J::E E;
     J j;
     j.m = m, j.n = n, j.incx = incx, j.incy = incy, j.lda = lda; ctx.sc(j.alpha, alpha);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(x, incx, 1, m, false), ctx.template op<E>(y, incy, 1, n, false), ctx.template op<E>(a, lda, m, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template op<E>(x, incx, 1, m, false), ctx.template op<E>(y, incy, 1, n, false), ctx.template matrix<E>(a, j.lda, m, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -264,7 +266,7 @@ template <class Ops, class X> bool Csyrk_gpu_t(X &ctx, const char *uplo, const c
     typedef typename J::E E;
     J j;
     ch(j.uplo, uplo); ch(j.tr, trans); j.n = n, j.k = k, j.lda = lda, j.ldc = ldc; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, notr ? n : k, notr ? k : n, false), ctx.template op<E>(c, ldc, n, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, notr ? n : k, notr ? k : n, false), ctx.template matrix<E>(c, j.ldc, n, n, true)};
     return ctx.run(j, ops, 2);
 }
 
@@ -279,7 +281,7 @@ template <class Ops, class X> bool Cherk_gpu_t(X &ctx, const char *uplo, const c
     typedef typename J::E E;
     J j;
     ch(j.uplo, uplo); ch(j.tr, trans); j.n = n, j.k = k, j.lda = lda, j.ldc = ldc; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, notr ? n : k, notr ? k : n, false), ctx.template op<E>(c, ldc, n, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, notr ? n : k, notr ? k : n, false), ctx.template matrix<E>(c, j.ldc, n, n, true)};
     return ctx.run(j, ops, 2);
 }
 
@@ -294,7 +296,7 @@ template <class Ops, class X> bool Csyr2k_gpu_t(X &ctx, const char *uplo, const 
     typedef typename J::E E;
     J j;
     ch(j.uplo, uplo); ch(j.tr, trans); j.n = n, j.k = k, j.lda = lda, j.ldc = ldc; j.ldb = ldb; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, notr ? n : k, notr ? k : n, false), ctx.template op<E>(b, ldb, notr ? n : k, notr ? k : n, false), ctx.template op<E>(c, ldc, n, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, notr ? n : k, notr ? k : n, false), ctx.template matrix<E>(b, j.ldb, notr ? n : k, notr ? k : n, false), ctx.template matrix<E>(c, j.ldc, n, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -309,7 +311,7 @@ template <class Ops, class X> bool Cher2k_gpu_t(X &ctx, const char *uplo, const 
     typedef typename J::E E;
     J j;
     ch(j.uplo, uplo); ch(j.tr, trans); j.n = n, j.k = k, j.lda = lda, j.ldc = ldc; j.ldb = ldb; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, notr ? n : k, notr ? k : n, false), ctx.template op<E>(b, ldb, notr ? n : k, notr ? k : n, false), ctx.template op<E>(c, ldc, n, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, notr ? n : k, notr ? k : n, false), ctx.template matrix<E>(b, j.ldb, notr ? n : k, notr ? k : n, false), ctx.template matrix<E>(c, j.ldc, n, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -324,7 +326,7 @@ template <class Ops, class X> bool Cgemmtr_gpu_t(X &ctx, const char *uplo, const
     typedef typename J::E E;
     J j;
     ch(j.uplo, uplo); ch(j.ta, transa); ch(j.tb, transb); j.n = n, j.k = k, j.lda = lda, j.ldb = ldb, j.ldc = ldc; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, nota ? n : k, nota ? k : n, false), ctx.template op<E>(b, ldb, notb ? k : n, notb ? n : k, false), ctx.template op<E>(c, ldc, n, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, nota ? n : k, nota ? k : n, false), ctx.template matrix<E>(b, j.ldb, notb ? k : n, notb ? n : k, false), ctx.template matrix<E>(c, j.ldc, n, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -339,7 +341,7 @@ template <class Ops, class X> bool Rgemmtr_gpu_t(X &ctx, const char *uplo, const
     typedef typename J::E E;
     J j;
     ch(j.uplo, uplo); ch(j.ta, transa); ch(j.tb, transb); j.n = n, j.k = k, j.lda = lda, j.ldb = ldb, j.ldc = ldc; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, nota ? n : k, nota ? k : n, false), ctx.template op<E>(b, ldb, notb ? k : n, notb ? n : k, false), ctx.template op<E>(c, ldc, n, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, nota ? n : k, nota ? k : n, false), ctx.template matrix<E>(b, j.ldb, notb ? k : n, notb ? n : k, false), ctx.template matrix<E>(c, j.ldc, n, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -353,7 +355,7 @@ template <class Ops, class X> bool Cher_gpu_t(X &ctx, const char *uplo, INTEGER 
     typedef typename J::E E;
     J j;
     ch(j.uplo, uplo); j.n = n, j.incx = incx, j.lda = lda; ctx.sc(j.alpha, alpha);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(x, incx, 1, n, false), ctx.template op<E>(a, lda, n, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template op<E>(x, incx, 1, n, false), ctx.template matrix<E>(a, j.lda, n, n, true)};
     return ctx.run(j, ops, 2);
 }
 
@@ -367,7 +369,7 @@ template <class Ops, class X> bool Cher2_gpu_t(X &ctx, const char *uplo, INTEGER
     typedef typename J::E E;
     J j;
     ch(j.uplo, uplo); j.n = n, j.incx = incx, j.incy = incy, j.lda = lda; ctx.sc(j.alpha, alpha);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(x, incx, 1, n, false), ctx.template op<E>(y, incy, 1, n, false), ctx.template op<E>(a, lda, n, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template op<E>(x, incx, 1, n, false), ctx.template op<E>(y, incy, 1, n, false), ctx.template matrix<E>(a, j.lda, n, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -383,7 +385,7 @@ template <class Ops, class X> bool Chemv_gpu_t(X &ctx, const char *uplo, INTEGER
     typedef typename J::E E;
     J j;
     ch(j.uplo, uplo); j.n = n; j.lda = lda; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, n, n, false), ctx.template op<E>(x, 1, 1, n, false), ctx.template op<E>(y, 1, 1, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, n, n, false), ctx.template op<E>(x, 1, 1, n, false), ctx.template op<E>(y, 1, 1, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -397,7 +399,7 @@ template <class Ops, class X> bool Chbmv_gpu_t(X &ctx, const char *uplo, INTEGER
     typedef typename J::E E;
     J j;
     ch(j.uplo, uplo); j.n = n; j.k = k; j.lda = lda; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, k + 1, n, false), ctx.template op<E>(x, 1, 1, n, false), ctx.template op<E>(y, 1, 1, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, k + 1, n, false), ctx.template op<E>(x, 1, 1, n, false), ctx.template op<E>(y, 1, 1, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -411,7 +413,7 @@ template <class Ops, class X> bool Rsbmv_gpu_t(X &ctx, const char *uplo, INTEGER
     typedef typename J::E E;
     J j;
     ch(j.uplo, uplo); j.n = n; j.k = k; j.lda = lda; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, k + 1, n, false), ctx.template op<E>(x, 1, 1, n, false), ctx.template op<E>(y, 1, 1, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, k + 1, n, false), ctx.template op<E>(x, 1, 1, n, false), ctx.template op<E>(y, 1, 1, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -453,7 +455,7 @@ template <class Ops, class X> bool Rgbmv_gpu_t(X &ctx, const char *trans, INTEGE
     typedef typename J::E E;
     J j;
     ch(j.tr, trans); j.m = m; j.n = n; j.kl = kl; j.ku = ku; j.lda = lda; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, kl + ku + 1, n, false), ctx.template op<E>(x, 1, 1, ls(trans, "N") ? n : m, false), ctx.template op<E>(y, 1, 1, ls(trans, "N") ? m : n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, kl + ku + 1, n, false), ctx.template op<E>(x, 1, 1, ls(trans, "N") ? n : m, false), ctx.template op<E>(y, 1, 1, ls(trans, "N") ? m : n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -467,7 +469,7 @@ template <class Ops, class X> bool Cgbmv_gpu_t(X &ctx, const char *trans, INTEGE
     typedef typename J::E E;
     J j;
     ch(j.tr, trans); j.m = m; j.n = n; j.kl = kl; j.ku = ku; j.lda = lda; ctx.sc(j.alpha, alpha); ctx.sc(j.beta, beta);
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, kl + ku + 1, n, false), ctx.template op<E>(x, 1, 1, ls(trans, "N") ? n : m, false), ctx.template op<E>(y, 1, 1, ls(trans, "N") ? m : n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, kl + ku + 1, n, false), ctx.template op<E>(x, 1, 1, ls(trans, "N") ? n : m, false), ctx.template op<E>(y, 1, 1, ls(trans, "N") ? m : n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -481,7 +483,7 @@ template <class Ops, class X> bool Ctrmv_gpu_t(X &ctx, const char *uplo, const c
     typedef typename J::E E;
     J j;
     ch(j.uplo, uplo); ch(j.tr, trans); ch(j.diag, diag); j.n = n; j.lda = lda;
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, n, n, false), ctx.template op<E>(x, 1, 1, n, false), ctx.template op<E>(x, 1, 1, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, n, n, false), ctx.template op<E>(x, 1, 1, n, false), ctx.template op<E>(x, 1, 1, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -495,7 +497,7 @@ template <class Ops, class X> bool Rtbmv_gpu_t(X &ctx, const char *uplo, const c
     typedef typename J::E E;
     J j;
     ch(j.uplo, uplo); ch(j.tr, trans); ch(j.diag, diag); j.n = n; j.k = k; j.lda = lda;
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, k + 1, n, false), ctx.template op<E>(x, 1, 1, n, false), ctx.template op<E>(x, 1, 1, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, k + 1, n, false), ctx.template op<E>(x, 1, 1, n, false), ctx.template op<E>(x, 1, 1, n, true)};
     return ctx.run(j, ops, 3);
 }
 
@@ -509,7 +511,7 @@ template <class Ops, class X> bool Ctbmv_gpu_t(X &ctx, const char *uplo, const c
     typedef typename J::E E;
     J j;
     ch(j.uplo, uplo); ch(j.tr, trans); ch(j.diag, diag); j.n = n; j.k = k; j.lda = lda;
-    const gpu_operand<E> ops[] = {ctx.template op<E>(a, lda, k + 1, n, false), ctx.template op<E>(x, 1, 1, n, false), ctx.template op<E>(x, 1, 1, n, true)};
+    const gpu_operand<E> ops[] = {ctx.template matrix<E>(a, j.lda, k + 1, n, false), ctx.template op<E>(x, 1, 1, n, false), ctx.template op<E>(x, 1, 1, n, true)};
     return ctx.run(j, ops, 3);
 }
 

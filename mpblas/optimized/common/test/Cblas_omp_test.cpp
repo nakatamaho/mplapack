@@ -117,15 +117,15 @@ void fill(std::vector<COMPLEX> &v)
         x = crnd();
 }
 
-bool same(const REAL &a, const REAL &b)
+bool same(const REAL &a, const REAL &b, bool untouched = false)
 {
+    (void)untouched;
 #if defined(MPLAPACK_BUILD_WITH_MPFR)
     if (mpfr_nan_p(a.get_mpfr_t()) || mpfr_nan_p(b.get_mpfr_t()))
         return mpfr_nan_p(a.get_mpfr_t()) && mpfr_nan_p(b.get_mpfr_t());
 #ifdef RBLAS_TEST_GPU
-    // The MPFR complex GPU routines compute +0 for every zero
-    // (mpfr/cuda/Cblas_mpfr_bridge_cuda.cpp): counted, not failures.
-    if (mpfr_zero_p(a.get_mpfr_t()) && mpfr_zero_p(b.get_mpfr_t()) && mpfr_signbit(a.get_mpfr_t()) != mpfr_signbit(b.get_mpfr_t())) {
+    // Only computed zeros may lose their sign in fixed arithmetic.
+    if (!untouched && mpfr_zero_p(a.get_mpfr_t()) && mpfr_zero_p(b.get_mpfr_t()) && mpfr_signbit(a.get_mpfr_t()) != mpfr_signbit(b.get_mpfr_t())) {
         zero_signs++;
         return mpfr_get_prec(a.get_mpfr_t()) == mpfr_get_prec(b.get_mpfr_t());
     }
@@ -140,17 +140,25 @@ bool same(const REAL &a, const REAL &b)
 #endif
 }
 
-bool csame(const COMPLEX &a, const COMPLEX &b) { return same(a.real(), b.real()) && same(a.imag(), b.imag()); }
+bool csame(const COMPLEX &a, const COMPLEX &b, bool untouched = false)
+{
+    return same(a.real(), b.real(), untouched) && same(a.imag(), b.imag(), untouched);
+}
 
-void compare(const std::string &what, const std::vector<COMPLEX> &ref, const std::vector<COMPLEX> &got)
+// With a matrix layout, require exact signs outside the writable region.
+// Zero writable rows denotes a rejected call.
+void compare(const std::string &what, const std::vector<COMPLEX> &ref, const std::vector<COMPLEX> &got,
+             size_t ld = 0, size_t rows = 0, char uplo = 'A')
 {
     checks++;
-    for (size_t t = 0; t < ref.size(); t++)
-        if (!csame(ref[t], got[t])) {
+    for (size_t t = 0; t < ref.size(); t++) {
+        const bool untouched = ld && (t % ld >= rows || (uplo == 'U' && t % ld > t / ld) || (uplo == 'L' && t % ld < t / ld));
+        if (!csame(ref[t], got[t], untouched)) {
             failures++;
             std::printf("FAIL %s: element %ld differs\n", what.c_str(), (long)t);
             return;
         }
+    }
 }
 
 COMPLEX scalar(int kind)
@@ -194,6 +202,7 @@ int main(int argc,char **argv)
     }
 #endif
 #if defined(RBLAS_TEST_GPU) && defined(MPLAPACK_BUILD_WITH_MPFR)
+    test_matrix_staging();
     if(restore_sweep) return rblas_test_restore_sweep();
 #endif
     const char *ul[] = {"U", "L"}, *tr[] = {"N", "T", "C"}, *sd[] = {"L", "R"}, *dg[] = {"N", "U"};
