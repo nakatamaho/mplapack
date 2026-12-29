@@ -15,7 +15,7 @@ template<class Packet> class RotationRing {
     static constexpr unsigned depth = 8;
     cudaEvent_t ready[depth]{};
     Packet *ring = nullptr, *device = nullptr;
-    unsigned slot = 0;
+    unsigned slot = 0, slots = depth;
     size_t stride = 0;
 public:
     RotationRing() = default;
@@ -30,10 +30,12 @@ public:
         stride = cols;
         check(cudaMalloc(&device, cols * sizeof(Packet)));
     }
-    void init(size_t cols) {
+    void init(size_t cols, unsigned count = depth) {
+        if (!count || count > depth) throw std::length_error("rotation slots");
+        slots = count;
         if (!device) reserve(cols); // MPFR uses the single-step interface
-        check(cudaMallocHost(&ring, depth * cols * sizeof(Packet)));
-        for (auto &e : ready) check(cudaEventCreateWithFlags(&e, cudaEventDisableTiming));
+        check(cudaMallocHost(&ring, slots * cols * sizeof(Packet)));
+        for (unsigned i = 0; i < slots; ++i) check(cudaEventCreateWithFlags(&ready[i], cudaEventDisableTiming));
     }
     Packet *acquire() {
         check(cudaEventSynchronize(ready[slot]));
@@ -43,7 +45,7 @@ public:
         if (count > stride) throw std::length_error("rotation count");
         check(cudaMemcpyAsync(device, ring + slot * stride, count * sizeof(Packet), cudaMemcpyHostToDevice, stream));
         check(cudaEventRecord(ready[slot], stream));
-        slot = (slot + 1) % depth;
+        slot = (slot + 1) % slots;
         return device;
     }
 };

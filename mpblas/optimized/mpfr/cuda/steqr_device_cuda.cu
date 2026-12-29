@@ -1,4 +1,6 @@
 #include "steqr_transport.h"
+#include <chrono>
+#include <stdexcept>
 #include "blas3_kernel_cuda.h"
 #include "mpfr_cuda_stack.h"
 #include "../../../../mplapack/optimized/common/rotation_ring.cuh"
@@ -64,6 +66,38 @@ __global__ void rotate_rect(F *z, size_t n, size_t count, bool forward, bool com
     rotate_rows(z, n, count, forward, complex_z, pairs, bad, plane, range);
 }
 
+struct Span { size_t first, count, offset; };
+struct Batch { Span spans[32]; };
+
+// A CTA owns complete rows. Edges sharing a column differ by at most
+// one in j, so increasing s adds at least one tick to every dependency.
+// Mirror absolute j, not the local offset, for a backward batch.
+template<unsigned K>
+__global__ void wave(F *z, size_t n, const Rotation512 *pairs, int *bad, eigen_range range,
+                     Batch batch, unsigned used, bool forward, long long begin, long long end) {
+    const unsigned s = threadIdx.x % K;
+    const size_t row = size_t(blockIdx.x)*(128/K) + threadIdx.x/K;
+    const Span span = batch.spans[s];
+    Engine e{range};
+    for (long long t = begin; t < end; ++t) {
+        const long long j = forward ? t-2*s : 2*s-t;
+        const size_t index = size_t(j) - span.first;
+        if (row < n && s < used && index < span.count) {
+            const auto &p = pairs[span.offset + index];
+            if (p.active) {
+                F *x = z + size_t(j)*n + row, *y = x+n;
+                F right, left;
+                combine(e, right, p.c, *y, 0, p.s, *x, 0, true);
+                combine(e, left, p.s, *y, 0, p.c, *x, 0, false);
+                *x = left;
+                *y = right;
+            }
+        }
+        __syncthreads(); // includes masked stages and the partial last CTA
+    }
+    if (!e.ok) atomicExch(bad, 1);
+}
+
 template<bool rectangular> struct Rows final : SteqrTransport {
     size_t n, cols, bytes;
     bool complex_z;
@@ -73,7 +107,16 @@ template<bool rectangular> struct Rows final : SteqrTransport {
     F *matrix = nullptr;
     int *bad = nullptr;
     eigen_range range;
-    Rows(size_t m, size_t k, bool c, eigen_range r) : n(m), cols(k), bytes(n*cols*sizeof(F)*(1+c)), complex_z(c), range(r) {}
+    using Clock = std::chrono::steady_clock;
+    using Seconds = std::chrono::duration<double>;
+    Batch batch{};
+    unsigned capacity, used = 0;
+    size_t total = 0;
+    bool direction = false;
+    long long begin = 0, end = 0;
+    Rotation512 *slot = nullptr;
+    Rows(size_t m, size_t k, bool c, eigen_range r, unsigned cap = 1)
+        : n(m), cols(k), bytes(n*cols*sizeof(F)*(1+c)), complex_z(c), range(r), capacity(cap) {}
     ~Rows() override {
         if (stream) cudaStreamSynchronize(stream);
         if (bad) cudaFree(bad);
@@ -85,22 +128,77 @@ template<bool rectangular> struct Rows final : SteqrTransport {
         check(cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking));
         check(cudaMalloc(&matrix, bytes));
         check(cudaMalloc(&bad, sizeof(int)));
-        packets.init(cols);
+        packets.init(cols*capacity, capacity == 1 ? 8 : 2);
         check(cudaMemsetAsync(bad, 0, sizeof(int), stream));
         check(cudaMemcpyAsync(matrix, a, bytes, cudaMemcpyHostToDevice, stream));
-        drain();
+        check(cudaStreamSynchronize(stream));
     }
-    Rotation512 *acquire() override { return packets.acquire(); }
-    void apply(size_t first, size_t count, bool forward) override {
-        auto *p = packets.submit(count, stream);
+    Rotation512 *acquire(size_t first, size_t count, bool forward) override {
+        if constexpr (rectangular) return packets.acquire();
+        if (used) {
+            const auto &last = batch.spans[used-1];
+            // Separate distant splits or abrupt changes in sweep length.
+            if (forward != direction || first > last.first + last.count + 8 ||
+                last.first > first + count + 8 || count > 2*last.count + 8 ||
+                last.count > 2*count + 8) flush();
+        }
+        if (!used) {
+            auto start = Clock::now();
+            slot = packets.acquire();
+            stats.wait += Seconds(Clock::now()-start).count();
+            ++stats.waits;
+        }
+        return slot + total;
+    }
+    void single(size_t first, size_t count, bool forward, Rotation512 *p) {
         if constexpr (rectangular)
             rotate_rect<<<(n+31)/32, 32, 0, stream>>>(matrix+first*n, n, count, forward, complex_z, p, bad, n*cols, range);
         else
             rotate<<<(n+31)/32, 32, 0, stream>>>(matrix+first*n, n, count, forward, complex_z, p, bad, range);
         check(cudaGetLastError());
     }
-    void drain() override { check(cudaStreamSynchronize(stream)); }
+    void apply(size_t first, size_t count, bool forward) override {
+        if constexpr (rectangular) {
+            single(first, count, forward, packets.submit(count, stream));
+            return;
+        }
+        direction = forward;
+        batch.spans[used] = {first, count, total};
+        const long long j = first, length = count;
+        const long long lo = (forward ? j : 1-j-length) + 2*used;
+        if (!used || lo < begin) begin = lo;
+        if (!used || lo+length > end) end = lo+length;
+        total += count;
+        if (++used == capacity) flush();
+    }
+    void flush() {
+        if (!used) return;
+        auto *p = packets.submit(total, stream);
+        ++stats.batches;
+        if (used < 3 || total < 16) {
+            for (unsigned i = 0; i < used; ++i) {
+                const auto &a = batch.spans[i];
+                single(a.first, a.count, direction, p+a.offset);
+            }
+        } else {
+            ++stats.waves;
+            if (capacity == 32)
+                wave<32><<<(n+3)/4,128,0,stream>>>(matrix,n,p,bad,range,batch,used,direction,begin,end);
+            else
+                wave<16><<<(n+7)/8,128,0,stream>>>(matrix,n,p,bad,range,batch,used,direction,begin,end);
+            check(cudaGetLastError());
+        }
+        used = 0;
+        total = 0;
+    }
+    void drain() override {
+        flush();
+        auto start = Clock::now();
+        check(cudaStreamSynchronize(stream));
+        stats.drain += Seconds(Clock::now()-start).count();
+    }
     void download(F *a) override {
+        flush();
         int failed = 0;
         check(cudaMemcpyAsync(a, matrix, bytes, cudaMemcpyDeviceToHost, stream));
         check(cudaMemcpyAsync(&failed, bad, sizeof(int), cudaMemcpyDeviceToHost, stream));
@@ -109,8 +207,10 @@ template<bool rectangular> struct Rows final : SteqrTransport {
     }
 };
 }
-std::unique_ptr<SteqrTransport> steqr_transport(size_t n, bool complex_z, eigen_range range) {
-    return std::make_unique<Rows<false>>(n, n, complex_z, range);
+std::unique_ptr<SteqrTransport> steqr_transport(size_t n, bool complex_z, eigen_range range, unsigned capacity) {
+    if (capacity != 1 && (complex_z || (capacity != 16 && capacity != 32)))
+        throw std::invalid_argument("Invalid STEQR transport capacity");
+    return std::make_unique<Rows<false>>(n, n, complex_z, range, capacity);
 }
 std::unique_ptr<SteqrTransport> bdsqr_transport(size_t rows, size_t cols, bool complex_z, eigen_range range) {
     return std::make_unique<Rows<true>>(rows, cols, complex_z, range);

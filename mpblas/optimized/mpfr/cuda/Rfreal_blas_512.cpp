@@ -2,6 +2,7 @@
 // specialize the same reference body in its own arithmetic namespace.
 #include "steqr_fixed.h"
 #include "steqr_transport.h"
+#include <cstdlib>
 #include "mpfr_pack_cuda.h"
 #include "../../../../mplapack/optimized/common/eigen_cuda_policy.h"
 #include "../../../../mplapack/optimized/common/resident_rotations.h"
@@ -64,8 +65,8 @@ template<class T> struct Rows final : mplapack_rotations::Resident<REAL,T> {
     size_t n;
     std::vector<F> packed;
     std::unique_ptr<mplapack_mpfr_cuda::SteqrTransport> device;
-    Rows(size_t m, mplapack_mpfr_cuda::eigen_range range)
-        : n(m), packed(n*n*(1+both)), device(mplapack_mpfr_cuda::steqr_transport(n,both,range)) {}
+    Rows(size_t m, mplapack_mpfr_cuda::eigen_range range, unsigned capacity)
+        : n(m), packed(n*n*(1+both)), device(mplapack_mpfr_cuda::steqr_transport(n,both,range,capacity)) {}
     void upload(const T *a) override {
         for (size_t i=0; i<n*n; ++i) {
             if constexpr (both) {
@@ -77,7 +78,7 @@ template<class T> struct Rows final : mplapack_rotations::Resident<REAL,T> {
     }
     void sweep(size_t first, size_t width, bool forward, const REAL *c, const REAL *s) override {
         if (width < 2 || width > n || first > n-width) throw std::out_of_range("rotation sweep");
-        auto *p = device->acquire();
+        auto *p = device->acquire(first,width-1,forward);
         for (size_t j=0; j<width-1; ++j) {
             pack_f(p[j].c, c[j]);
             pack_f(p[j].s, s[j]);
@@ -108,10 +109,15 @@ bool solve(const char *c, INTEGER n, mpfr_class *d, mpfr_class *e, Z *z, INTEGER
     // Shadow + packed planes, scalar shadows, replay and pinned ring.
     constexpr size_t packed = sizeof(F) * (1 + std::is_same_v<Z,mpc_class>);
     constexpr size_t packet = sizeof(mplapack_mpfr_cuda::Rotation512);
-    constexpr size_t linear = 4*sizeof(REAL) + 128 + 8*packet;
+    const char *wave = std::getenv("MPLAPACK_MPFR_STEQR_CUDA_WAVE");
+    const unsigned capacity = std::is_same_v<Z,mpfr_class> && (!wave || !std::strcmp(wave,"1"))
+        ? (m <= 704 ? 32 : 16) : 1;
+    // Two pinned batches (eight singles on legacy path), one device batch.
+    // Descriptors are fixed-size host fields passed by value at launch.
+    const size_t linear = 4*sizeof(REAL) + 128 + (capacity == 1 ? 8 : 2*capacity)*packet;
     if (m > (SIZE_MAX/m-linear)/(sizeof(T)+packed)) return false;
     mplapack_eigen_cuda::Attempt attempt;
-    if (!attempt.reserve(m*(m*(sizeof(T)+packed)+linear), m*(m*packed+packet)+sizeof(int))) return false;
+    if (!attempt.reserve(m*(m*(sizeof(T)+packed)+linear), m*(m*packed+capacity*packet)+sizeof(int))) return false;
     const auto start = Clock::now();
     // Match the CPU driver's F_INOUT (including untouched WORK entries).
     // fcall owns all shadows, the sticky scalar error and the sole commit.
@@ -125,9 +131,10 @@ bool solve(const char *c, INTEGER n, mpfr_class *d, mpfr_class *e, Z *z, INTEGER
     INTEGER result = 0;
     size_t sweeps = 0, rotations = 0;
     Clock::time_point uploaded, applied, downloaded;
+    mplapack_mpfr_cuda::SteqrStats stats;
     if (!cl.run([&] {
         std::lock_guard<std::mutex> lock(mplapack_mpfr_cuda_host::gpu_mutex());
-        Rows<T> rows(m, {int(cl.emin), int(cl.emax)});
+        Rows<T> rows(m, {int(cl.emin), int(cl.emax)}, capacity);
         Context ctx{rows,zp,std::vector<unsigned char>(m-1),{}};
         rows.upload(zp);
         uploaded = Clock::now();
@@ -135,6 +142,7 @@ bool solve(const char *c, INTEGER n, mpfr_class *d, mpfr_class *e, Z *z, INTEGER
         if (!ctx.sweeps || result < 0) throw std::runtime_error("no STEQR sweeps");
         rows.drain();
         applied = Clock::now();
+        stats = rows.device->stats;
         rows.download(zp);
         downloaded = Clock::now();
         for (const auto &p : ctx.swaps)
@@ -143,8 +151,10 @@ bool solve(const char *c, INTEGER n, mpfr_class *d, mpfr_class *e, Z *z, INTEGER
         rotations = ctx.rotations;
     })) return false;
     info = result;
-    if (verbose) std::fprintf(stderr,"%s n=%zu sweeps=%zu rotations=%zu upload=%.6f apply=%.6f download=%.6f s\n",
-        name,m,sweeps,rotations,Seconds(uploaded-start).count(),Seconds(applied-uploaded).count(),Seconds(downloaded-applied).count());
+    if (verbose) std::fprintf(stderr,"%s n=%zu sweeps=%zu rotations=%zu upload=%.6f apply=%.6f download=%.6f s k=%u batches=%zu waves=%zu waits=%zu wait=%.6f drain=%.6f host=%.6f\n",
+        name,m,sweeps,rotations,Seconds(uploaded-start).count(),Seconds(applied-uploaded).count(),Seconds(downloaded-applied).count(),
+        capacity,stats.batches,stats.waves,stats.waits,stats.wait,stats.drain,
+        Seconds(applied-uploaded).count()-stats.wait-stats.drain);
     return true;
 }
 }
