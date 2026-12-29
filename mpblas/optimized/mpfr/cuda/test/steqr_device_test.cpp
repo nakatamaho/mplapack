@@ -9,6 +9,10 @@
 #include <type_traits>
 #include <vector>
 
+#ifdef STEQR_TEST_INTERNAL_TRANSPORT
+#include "../steqr_transport.h"
+#endif
+
 namespace {
 int errors;
 void fail(const std::string &what,long n) {
@@ -106,12 +110,20 @@ template<class T> struct Case {
         setenv("MPLAPACK_MPFR_STEQR_CUDA","0",1);
         cpu.driver();
         setenv("MPLAPACK_MPFR_STEQR_CUDA","1",1);
+        if constexpr (std::is_same_v<T,REAL>) {
+            setenv("MPLAPACK_MPFR_STEQR_CUDA_WAVE","0",1);
+            Case old=*this;
+            if (old.entry()!=accept) fail("old acceptance "+id,n);
+            old.check_outputs(accept ? cpu : *this,"old "+id);
+            setenv("MPLAPACK_MPFR_STEQR_CUDA_WAVE","1",1);
+        }
         const bool accepted=gpu.entry();
         if (accepted!=accept) {
             fail("direct "+id,n);
             std::fprintf(stderr,"unexpected %s\n",accepted ? "acceptance" : "decline");
         }
         gpu.check_outputs(accepted ? cpu : *this,"direct "+id);
+        if constexpr (std::is_same_v<T,REAL>) unsetenv("MPLAPACK_MPFR_STEQR_CUDA_WAVE");
         pub.driver();
         pub.check_outputs(cpu,"dispatch "+id);
         if (cpu.info!=0) {
@@ -120,6 +132,33 @@ template<class T> struct Case {
         }
     }
 };
+#ifdef STEQR_TEST_INTERNAL_TRANSPORT
+// Link the device object directly for this test: the factory is hidden
+// in shared builds. Exact identities need not occur in a QR trace.
+void identities() {
+    using namespace mplapack_mpfr_cuda;
+    constexpr size_t n=19;
+    Limb512 one{},zero{};
+    one.sign=1; one.exp=1; one.m[7]=1ULL<<63;
+    zero.set_zero(); zero.sign=1;
+    for (unsigned k:{1,16,32}) {
+        std::vector<Limb512> z(n*n,zero);
+        for (size_t i=0;i<z.size();i+=2) z[i].sign=-1;
+        auto rows=steqr_transport(n,false,{-4096,3072},k);
+        rows->upload(z.data());
+        for (bool forward:{true,false}) for (unsigned i=0;i<7;++i) {
+            auto p=rows->acquire(0,n-1,forward);
+            for (size_t j=0;j<n-1;++j) p[j]={one,zero,0};
+            rows->apply(0,n-1,forward);
+        }
+        rows->download(z.data()); // also flushes the partial backward batch
+        if (rows->stats.waves!=(k==1 ? 0u : 2u)) fail("identity waves",n);
+        for (size_t i=0;i<z.size();++i)
+            if (!z[i].is_zero() || z[i].sign!=(i%2 ? 1 : -1)) fail("identity wire",n);
+    }
+}
+#endif
+
 template<class T> void run() {
     for (int n:{2,7,33,65}) for (bool reverse:{false,true}) Case<T>(n,reverse).compare(reverse ? "descending" : "ascending");
     Case<T>(9,false,400).compare("ascending scale=400");
@@ -164,6 +203,33 @@ template<class T> void run() {
     packets.compare("two packets control");
     mpfr_set_ui_2exp(component,1,-4097,MPFR_RNDN);
     packets.compare("second packet underflow",false);
+    if constexpr (std::is_same_v<T,REAL>) {
+        Case<T> reversal(81);
+        for (int i=41;i<81;++i) reversal.d[i]=81-i;
+        reversal.compare("QL then QR after split");
+        // Identical isolated 2x2 blocks give exactly one same-direction
+        // sweep each, repeated eigenvalues and untouched identity columns.
+        auto blocks=[](int n,int count) {
+            Case<T> b(n);
+            for (int i=0;i<n;++i) {
+                b.d[i]=1+i%2;
+                if (i<n-1) b.e[i]=(i%2==0 && i<2*count) ? -0.125 : 0.;
+                for (int j=0;j<n;++j)
+                    if (i==j) b.z[i+j*b.ld]=1;
+                    else mpfr_set_zero(part(b.z[i+j*b.ld]),(i+j)%2 ? -1 : 1);
+            }
+            return b;
+        };
+        for (int k:{32,16}) for (int count:{k-1,k,k+1})
+            blocks(k==32 ? 67 : 705,count).compare("batch boundary");
+        auto late=blocks(193,96);
+        late.compare("three batches control");
+        mpfr_set_ui_2exp(part(late.z[190*late.ld]),1,-4097,MPFR_RNDN);
+        late.compare("third batch product underflow",false);
+        auto middle=blocks(193,96);
+        mpfr_set_ui_2exp(part(middle.z[64*middle.ld]),1,-4097,MPFR_RNDN);
+        middle.compare("second batch product underflow followed by success",false);
+    }
     if (mpfr_set_emin(-1023)) std::abort();
     a.decline("CPU eps squared guard");
     if (mpfr_set_emin(emin) || mpfr_set_emax(emax)) std::abort();
@@ -229,6 +295,9 @@ int main(int argc,char **argv) {
         Case<REAL>(9).decline(argv[1]);
         Case<COMPLEX>(9).decline(argv[1]);
     } else {
+#ifdef STEQR_TEST_INTERNAL_TRANSPORT
+        identities();
+#endif
         run<REAL>();
         run<COMPLEX>();
     }

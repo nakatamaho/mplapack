@@ -52,7 +52,20 @@ without changing arrays or INFO on ineligibility, no sweeps, arithmetic
 range failure or CUDA failure; public STEQR then runs its ordinary CPU path.
 `MPLAPACK_MPFR_STEQR_CUDA_VERBOSE=1` prints successful sweep and rotation
 counts and seconds for staging/upload, scalar iteration through stream drain,
-and download/unpacking (excluding final swaps and commit).
+and download/unpacking (excluding final swaps and commit). `batches` counts
+packet submissions, `waves` the subset using the wave kernel. `waits` counts
+slot acquisitions (including immediately ready events); `wait` and `drain`
+are seconds in acquisition and final synchronization. `host` is apply wall
+time less these two intervals, including packing, submissions and scheduling,
+not an additive GPU time.
+
+For real 512-bit STEQR only, `MPLAPACK_MPFR_STEQR_CUDA_WAVE=1` (default) streams
+same-direction sweeps in batches of up to 32 through order 704, 16 above.
+Set `0` for one launch per sweep. Direction changes, large span changes and
+the final drain flush pending packets. Groups below three sweeps or 16 edges
+use the original kernel. Two pinned slots feed one stream-ordered device
+batch. Independent rows stay in one block throughout each global-memory
+wave; skipped identities and the per-operation exponent checks are unchanged.
 
 ## Resident bidiagonal reduction (GEBRD)
 

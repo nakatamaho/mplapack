@@ -2,6 +2,8 @@
 
 ## CUDA LAPACK dispatch
 
+- Add streaming rotation waves for real MPFR-512 CUDA `Rsteqr` (`COMPZ=V`), enabled by default. Set `MPLAPACK_MPFR_STEQR_CUDA_WAVE=0` for the previous kernel. Report packet waits and host iteration time separately.
+
 - Allow narrower MPFR exponent ranges for fixed-precision CUDA `Rgetrf`, `Rpotrf`, `Rgetrs`, `Rpotrs`, `Rgesv` and `Rposv`, and for 512-bit `Rsteqr`, `Csteqr`, `Rbdsqr`, `Cbdsqr`, `Rsytrd`, `Chetrd`, `Rgebrd` and `Cgebrd`. Retry on CPU if any rounded intermediate leaves the host range.
 
 - Add [`mplapack_cuda_calibrate`](benchmark/README.calibrate.md) for single-GPU DD, TD and QD factor, inverse, QR, reduction and rotation thresholds. Produces an optional shell profile; calibration changes no library defaults.
