@@ -85,8 +85,8 @@ template <class T> struct Case {
         compare(d, b.d, "D");
         compare(e, b.e, "E");
     }
-    void decline() {
-        Case original = *this;
+    void decline() { decline(*this); }
+    void decline(Case original) {
         REQUIRE(!direct());
         check(original);
         compare(w, original.w, "work");
@@ -159,15 +159,72 @@ template <class T> void suite() {
     Case<T> small = a;
     small.w.resize(32 * a.n - 1);
     small.decline();
+    const auto emin = mpfr_get_emin(), emax = mpfr_get_emax();
+    REQUIRE(!mpfr_set_emin(-32765) && !mpfr_set_emax(32768));
+    a.test();
+    Case<T> stale = a;
+    REAL small_input;
+    mpfr_set_ui_2exp(small_input.get_mpfr_t(), 1, -4098, MPFR_RNDN);
+    stale.a[1] = T(small_input);
+    Case<T> before = stale; // MPC copies can round in the narrower range.
+    REQUIRE(!mpfr_set_emin(-4096) && !mpfr_set_emax(3072));
+    trace::counts = {};
+    stale.decline(std::move(before));
+    REQUIRE(!trace::counts.sends);
+    Case<T>("U", 33).test();
+    // First reflector v=(1,.5,.5,.5,.5,0,...). Row 6 has partial
+    // sum 1.125*2^emax, then three negative terms cancel it exactly.
+    Case<T> overflow("L", 33, true);
+    REAL large;
+    mpfr_set_ui_2exp(large.get_mpfr_t(), 3, 3070, MPFR_RNDN);
+    overflow.a[1] = T(0.);
+    for (int i = 2; i <= 5; ++i) overflow.a[i] = T(.5);
+    for (int j = 1; j <= 5; ++j) overflow.a[6 + j * overflow.ld] = j <= 2 ? T(large) : -T(large);
+    trace::counts = {};
+    overflow.decline();
+    REQUIRE(trace::counts.verifies == 1);
+    // Same fold, but max_finite + half an ulp ties upward to 2^3072.
+    // Without the carry check the next term brings it back into range.
+    REAL top, ulp, quarter;
+    mpfr_set_inf(top.get_mpfr_t(), 1);
+    mpfr_nextbelow(top.get_mpfr_t());
+    mpfr_set_ui_2exp(ulp.get_mpfr_t(), 1, 2560, MPFR_RNDN);
+    mpfr_set_ui_2exp(quarter.get_mpfr_t(), 1, 3070, MPFR_RNDN);
+    overflow.a[6 + overflow.ld] = T(top);
+    overflow.a[6 + 2 * overflow.ld] = T(ulp);
+    for (int j = 3; j <= 5; ++j) overflow.a[6 + j * overflow.ld] = -T(quarter);
+    trace::counts = {};
+    overflow.decline();
+    REQUIRE(trace::counts.verifies == 1);
+
+    // Last panel column: v=(1,.5,.5,.5,.5), tau=1. With h=minpos,
+    // W[37]=(5-4)*h; only the trailing rank update forms .5*h.
+    Case<T> rank("L", 65, true);
+    REAL h;
+    mpfr_set_ui_2exp(h.get_mpfr_t(), 1, -4097, MPFR_RNDN);
+    rank.a[37 + 32 * rank.ld] = T(5 * h);
+    for (int i = 33; i <= 36; ++i) {
+        rank.a[i + 31 * rank.ld] = T(.5);
+        rank.a[37 + i * rank.ld] = T(-2 * h);
+    }
+    trace::counts = {};
+    rank.decline();
+    // Initial panel download, 32 MV results, then rank verification.
+    REQUIRE(trace::counts.vectors == 33 && trace::counts.verifies == 33);
     Case<T> tiny = a;
     // The first Householder vector has |v[2]|<1. Its product with
     // this diagonal element underflows inside the ordered device MV.
     auto &diag = tiny.a[2 + 2 * a.ld];
-    if constexpr (std::is_same_v<T, REAL>)
-        mpfr_set_ui_2exp(diag.get_mpfr_t(), 1, mpfr_get_emin() - 1, MPFR_RNDN);
-    else
-        mpfr_set_ui_2exp(mpc_realref(diag.mpc_data()), 1, mpfr_get_emin() - 1, MPFR_RNDN);
-    tiny.decline();
+    for (bool narrow : {true, false}) {
+        if (!narrow) REQUIRE(!mpfr_set_emin(emin) && !mpfr_set_emax(emax));
+        if constexpr (std::is_same_v<T, REAL>)
+            mpfr_set_ui_2exp(diag.get_mpfr_t(), 1, mpfr_get_emin() - 1, MPFR_RNDN);
+        else
+            mpfr_set_ui_2exp(mpc_realref(diag.mpc_data()), 1, mpfr_get_emin() - 1, MPFR_RNDN);
+        trace::counts = {};
+        tiny.decline();
+        REQUIRE(trace::counts.verifies == 1);
+    }
     Case<T> mixed = a;
     mpfr_prec_round(mixed.d[0].get_mpfr_t(), 256, MPFR_RNDN);
     mixed.decline();

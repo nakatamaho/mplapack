@@ -93,8 +93,8 @@ template<class T> struct Case {
         if constexpr (std::is_same_v<T,REAL>) Rsteqr("V",n,d.data(),e.data(),z.data(),ld,w.data(),info);
         else Csteqr("V",n,d.data(),e.data(),z.data(),ld,w.data(),info);
     }
-    void decline(const char *why,const char *c="V") {
-        Case before=*this;
+    void decline(const char *why,const char *c="V") { decline(why,c,*this); }
+    void decline(const char *why,const char *c,Case before) {
         if (entry(c)) {
             fail(why,n);
             std::fprintf(stderr,"unexpected acceptance\n");
@@ -143,7 +143,30 @@ template<class T> void run() {
     mpfr_set_default_rounding_mode(MPFR_RNDZ); a.decline("rounding");
     mpfr_set_default_rounding_mode(MPFR_RNDN);
     auto emin=mpfr_get_emin();
-    mpfr_set_emin(emin+1); a.decline("range"); mpfr_set_emin(emin);
+    auto emax=mpfr_get_emax();
+    if (mpfr_set_emin(-32765) || mpfr_set_emax(32768)) std::abort();
+    a.compare("LAPACK range");
+    Case<T>(2,false,18000).compare("narrow rescale");
+    Case<T> stale(2);
+    mpfr_set_ui_2exp(part(stale.z[0]),1,3072,MPFR_RNDN);
+    Case<T> before=stale; // MPC copies can round in the narrower range.
+    if (mpfr_set_emin(-4096) || mpfr_set_emax(3072)) std::abort();
+    stale.decline("Z above current emax","V",std::move(before));
+    // Two independent two-column sweeps. The first changes resident Z;
+    // both sums in the second hide the tiny products behind a normal term.
+    Case<T> packets(4);
+    packets.e[1]=0;
+    packets.z[3*packets.ld]=T(1.);
+    auto component=part(packets.z[2*packets.ld]);
+    if constexpr (std::is_same_v<T,COMPLEX>) component=mpc_imagref(packets.z[2*packets.ld].mpc_data());
+    if constexpr (std::is_same_v<T,COMPLEX>) packets.z[3*packets.ld]=COMPLEX(1.,1.);
+    mpfr_set_ui_2exp(component,1,-4088,MPFR_RNDN);
+    packets.compare("two packets control");
+    mpfr_set_ui_2exp(component,1,-4097,MPFR_RNDN);
+    packets.compare("second packet underflow",false);
+    if (mpfr_set_emin(-1023)) std::abort();
+    a.decline("CPU eps squared guard");
+    if (mpfr_set_emin(emin) || mpfr_set_emax(emax)) std::abort();
     for (auto &x:a.e) x=0;
     a.compare("diagonal",false);
     Case<T> special(9);

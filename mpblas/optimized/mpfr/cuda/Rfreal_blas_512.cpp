@@ -64,7 +64,8 @@ template<class T> struct Rows final : mplapack_rotations::Resident<REAL,T> {
     size_t n;
     std::vector<F> packed;
     std::unique_ptr<mplapack_mpfr_cuda::SteqrTransport> device;
-    explicit Rows(size_t m) : n(m), packed(n*n*(1+both)), device(mplapack_mpfr_cuda::steqr_transport(n,both)) {}
+    Rows(size_t m, mplapack_mpfr_cuda::eigen_range range)
+        : n(m), packed(n*n*(1+both)), device(mplapack_mpfr_cuda::steqr_transport(n,both,range)) {}
     void upload(const T *a) override {
         for (size_t i=0; i<n*n; ++i) {
             if constexpr (both) {
@@ -115,6 +116,8 @@ bool solve(const char *c, INTEGER n, mpfr_class *d, mpfr_class *e, Z *z, INTEGER
     // Match the CPU driver's F_INOUT (including untouched WORK entries).
     // fcall owns all shadows, the sticky scalar error and the sole commit.
     fcall cl(double(n)*n*n, 3);
+    // Mirror the CPU STEQR driver's eps^2 and literal guards.
+    if (cl.emin < -1073741823L || cl.emax > 1073741823L || cl.emin > -1024 || cl.emax < 4) return false;
     auto *dp = cl.vec(d,n,1,F_INOUT).p;
     auto *ep = cl.vec(e,n-1,1,F_INOUT).p;
     auto *zp = cl.mat(z,n,n,ld,rg_all(),F_INOUT).p;
@@ -124,7 +127,7 @@ bool solve(const char *c, INTEGER n, mpfr_class *d, mpfr_class *e, Z *z, INTEGER
     Clock::time_point uploaded, applied, downloaded;
     if (!cl.run([&] {
         std::lock_guard<std::mutex> lock(mplapack_mpfr_cuda_host::gpu_mutex());
-        Rows<T> rows(m);
+        Rows<T> rows(m, {int(cl.emin), int(cl.emax)});
         Context ctx{rows,zp,std::vector<unsigned char>(m-1),{}};
         rows.upload(zp);
         uploaded = Clock::now();

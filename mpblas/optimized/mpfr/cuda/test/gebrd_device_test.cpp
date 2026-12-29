@@ -88,8 +88,8 @@ template <class T> struct Case {
         compare(d, b.d, "D");
         compare(e, b.e, "E");
     }
-    void decline() {
-        Case original = *this;
+    void decline() { decline(*this); }
+    void decline(Case original) {
         REQUIRE(!direct());
         check(original);
         REQUIRE(info == original.info);
@@ -187,16 +187,58 @@ template <class T> void suite() {
     fallback.driver();
     REQUIRE(!fallback.info && !counts.sends);
     fallback.check(small);
+    const auto emin = mpfr_get_emin(), emax = mpfr_get_emax();
+    REQUIRE(!mpfr_set_emin(-32765) && !mpfr_set_emax(32768));
+    a.test();
+    Case<T> stale = a;
+    REAL h;
+    mpfr_set_ui_2exp(h.get_mpfr_t(), 1, -4098, MPFR_RNDN);
+    stale.a[1] = T(h);
+    Case<T> before = stale; // MPC copies can round in the narrower range.
+    REQUIRE(!mpfr_set_emin(-4096) && !mpfr_set_emax(3072));
+    counts = {};
+    stale.decline(std::move(before));
+    REQUIRE(!counts.sends);
+    Case<T>(139, 129).test();
+    // Last left reflector v=(1,.5,.5,.5,.5), tau=1. Y[33]=h=minpos;
+    // the updated row is zero, so the right vector e32 misses Y[33].
+    // Only the first trailing GEMM forms .5*h, added to +/-2*h.
+    Case<T> gemm(129, 129, true);
+    mpfr_set_ui_2exp(h.get_mpfr_t(), 1, -4097, MPFR_RNDN);
+    gemm.a[31 + 33 * gemm.ld] = T(h);
+    for (int i = 32; i <= 35; ++i) {
+        gemm.a[i + 31 * gemm.ld] = T(.5);
+        gemm.a[i + 33 * gemm.ld] = T((i % 2 ? -2 : 2) * h);
+    }
+    counts = {};
+    gemm.decline();
+    REQUIRE(counts.vectors == 64 && counts.verifies == 65 && !counts.panels);
     Case<T> tiny = a;
     // The first Householder vector has |v[2]|<1. Its product with
     // this matrix element underflows inside the ordered device MV.
     auto &diag = tiny.a[2 + 2 * a.ld];
     diag = T(0.);
-    if constexpr (std::is_same_v<T, REAL>)
-        mpfr_set_ui_2exp(diag.get_mpfr_t(), 1, mpfr_get_emin() - 1, MPFR_RNDN);
-    else
-        mpfr_set_ui_2exp(mpc_realref(diag.mpc_data()), 1, mpfr_get_emin() - 1, MPFR_RNDN);
-    tiny.decline();
+    auto underflow = [&] {
+        if constexpr (std::is_same_v<T, REAL>)
+            mpfr_set_ui_2exp(diag.get_mpfr_t(), 1, mpfr_get_emin() - 1, MPFR_RNDN);
+        else
+            mpfr_set_ui_2exp(mpc_realref(diag.mpc_data()), 1, mpfr_get_emin() - 1, MPFR_RNDN);
+        counts = {};
+        tiny.decline();
+        REQUIRE(counts.verifies == 1);
+    };
+    underflow();
+    Case<T> cpu = tiny, retry = tiny;
+    setenv(key, "0", 1);
+    cpu.driver();
+    setenv(key, "1", 1);
+    retry.driver();
+    REQUIRE(!cpu.info && !retry.info);
+    retry.check(cpu);
+    REQUIRE(!mpfr_set_emin(-1023));
+    a.decline(); // CPU freal range guard
+    REQUIRE(!mpfr_set_emin(emin) && !mpfr_set_emax(emax));
+    underflow();
     Case<T> mixed = a;
     mpfr_prec_round(mixed.d[0].get_mpfr_t(), 256, MPFR_RNDN);
     mixed.decline();

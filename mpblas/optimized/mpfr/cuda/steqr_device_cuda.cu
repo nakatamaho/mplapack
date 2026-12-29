@@ -7,7 +7,7 @@ namespace mplapack_mpfr_cuda {
 namespace {
 using mplapack_rotations::check;
 using F = Limb512;
-using Engine = l3_fixed_engine<512, true>;
+using Engine = l3_fixed_engine<512, true, eigen_range>;
 
 // Share the RN bodies across both directions, products and components.
 __device__ __noinline__ void product(Engine &e, F &r, const F &c, const F &x, int cross) {
@@ -29,10 +29,10 @@ __device__ __noinline__ void combine(Engine &e, F &out, const F &c, const F &y, 
 // Component planes, column-major. Save the companion signs before
 // overwriting either plane; all adjacent pairs of a row stay in order.
 __device__ __forceinline__ void rotate_rows(F *z, size_t n, size_t count, bool forward, bool complex_z,
-                                            const Rotation512 *pairs, int *bad, size_t plane) {
+                                            const Rotation512 *pairs, int *bad, size_t plane, eigen_range range) {
     size_t i = size_t(blockIdx.x)*blockDim.x + threadIdx.x;
     if (i >= n) return;
-    Engine e;
+    Engine e{range};
     for (size_t k = 0; k < count; ++k) {
         const size_t j = forward ? k : count-1-k;
         const auto &p = pairs[j];
@@ -56,12 +56,12 @@ __device__ __forceinline__ void rotate_rows(F *z, size_t n, size_t count, bool f
 // Keep STEQR's square kernel and launch ABI separate from the rectangular
 // specialization. Both inline exactly the same ordered pair arithmetic.
 __global__ void rotate(F *z, size_t n, size_t count, bool forward, bool complex_z,
-                       const Rotation512 *pairs, int *bad) {
-    rotate_rows(z, n, count, forward, complex_z, pairs, bad, n*n);
+                       const Rotation512 *pairs, int *bad, eigen_range range) {
+    rotate_rows(z, n, count, forward, complex_z, pairs, bad, n*n, range);
 }
 __global__ void rotate_rect(F *z, size_t n, size_t count, bool forward, bool complex_z,
-                            const Rotation512 *pairs, int *bad, size_t plane) {
-    rotate_rows(z, n, count, forward, complex_z, pairs, bad, plane);
+                            const Rotation512 *pairs, int *bad, size_t plane, eigen_range range) {
+    rotate_rows(z, n, count, forward, complex_z, pairs, bad, plane, range);
 }
 
 template<bool rectangular> struct Rows final : SteqrTransport {
@@ -72,7 +72,8 @@ template<bool rectangular> struct Rows final : SteqrTransport {
     cudaStream_t stream = nullptr;
     F *matrix = nullptr;
     int *bad = nullptr;
-    Rows(size_t m, size_t k, bool c) : n(m), cols(k), bytes(n*cols*sizeof(F)*(1+c)), complex_z(c) {}
+    eigen_range range;
+    Rows(size_t m, size_t k, bool c, eigen_range r) : n(m), cols(k), bytes(n*cols*sizeof(F)*(1+c)), complex_z(c), range(r) {}
     ~Rows() override {
         if (stream) cudaStreamSynchronize(stream);
         if (bad) cudaFree(bad);
@@ -93,9 +94,9 @@ template<bool rectangular> struct Rows final : SteqrTransport {
     void apply(size_t first, size_t count, bool forward) override {
         auto *p = packets.submit(count, stream);
         if constexpr (rectangular)
-            rotate_rect<<<(n+31)/32, 32, 0, stream>>>(matrix+first*n, n, count, forward, complex_z, p, bad, n*cols);
+            rotate_rect<<<(n+31)/32, 32, 0, stream>>>(matrix+first*n, n, count, forward, complex_z, p, bad, n*cols, range);
         else
-            rotate<<<(n+31)/32, 32, 0, stream>>>(matrix+first*n, n, count, forward, complex_z, p, bad);
+            rotate<<<(n+31)/32, 32, 0, stream>>>(matrix+first*n, n, count, forward, complex_z, p, bad, range);
         check(cudaGetLastError());
     }
     void drain() override { check(cudaStreamSynchronize(stream)); }
@@ -108,10 +109,10 @@ template<bool rectangular> struct Rows final : SteqrTransport {
     }
 };
 }
-std::unique_ptr<SteqrTransport> steqr_transport(size_t n, bool complex_z) {
-    return std::make_unique<Rows<false>>(n, n, complex_z);
+std::unique_ptr<SteqrTransport> steqr_transport(size_t n, bool complex_z, eigen_range range) {
+    return std::make_unique<Rows<false>>(n, n, complex_z, range);
 }
-std::unique_ptr<SteqrTransport> bdsqr_transport(size_t rows, size_t cols, bool complex_z) {
-    return std::make_unique<Rows<true>>(rows, cols, complex_z);
+std::unique_ptr<SteqrTransport> bdsqr_transport(size_t rows, size_t cols, bool complex_z, eigen_range range) {
+    return std::make_unique<Rows<true>>(rows, cols, complex_z, range);
 }
 }

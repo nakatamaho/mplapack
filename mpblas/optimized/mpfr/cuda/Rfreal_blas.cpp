@@ -28,8 +28,7 @@ bool attempt(const char *compz, mplapackint n, mpfr_class *d, mpfr_class *e, Z *
         n > std::numeric_limits<mplapackint>::max()/ld || size_t(ld) > PTRDIFF_MAX/sizeof(Z)/size_t(n)) return false;
     if (std::getenv("MPLAPACK_MPFR_CUDA_NGPUS") && !flag("MPLAPACK_MPFR_CUDA_NGPUS")) return false;
     if (freal_blas_precision() != 512 || gmpfrxx_mkII::detail::build_options::enable_fma ||
-        mpfrxx::default_rounding_mode() != MPFR_RNDN || std::fegetround() != FE_TONEAREST ||
-        mpfr_get_emax() != 1073741823L || mpfr_get_emin() != -1073741823L) return false;
+        mpfrxx::default_rounding_mode() != MPFR_RNDN || std::fegetround() != FE_TONEAREST) return false;
     const bool verbose = flag("MPLAPACK_MPFR_STEQR_CUDA_VERBOSE");
     try {
         return frb512::resident(compz, n, d, e, z, ld, work, info, verbose);
@@ -51,8 +50,7 @@ __attribute__((visibility("hidden"))) bool bdsqr_plan(mplapackint n) {
            freal_blas_precision() == 512 && mplapack_freal_l12_prec() >= 512 &&
            double(n)*n*n >= mplapack_freal_min_work() &&
            !gmpfrxx_mkII::detail::build_options::enable_fma &&
-           mpfrxx::default_rounding_mode() == MPFR_RNDN && std::fegetround() == FE_TONEAREST &&
-           mpfr_get_emax() == 1073741823L && mpfr_get_emin() == -1073741823L;
+           mpfrxx::default_rounding_mode() == MPFR_RNDN && std::fegetround() == FE_TONEAREST; // range checked by each resident caller
 }
 #include "gebrd_dispatch.h"
 bool Rsteqr_mpfr_cuda(const char *c, mplapackint n, mpfr_class *d, mpfr_class *e, mpfr_class *z,

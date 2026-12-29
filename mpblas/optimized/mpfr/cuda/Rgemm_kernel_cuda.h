@@ -44,6 +44,9 @@
 #include <mpc_cuda/cu_freal.cuh>
 
 namespace mplapack_mpfr_cuda {
+struct eigen_range {
+    int emin, emax;
+};
 
 template <int PB> using real_t = cu_fp::cu_freal<PB>;
 

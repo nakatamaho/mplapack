@@ -11,6 +11,14 @@ static void check(cudaError_t status) {
     if (status != cudaSuccess)
         throw std::runtime_error(cudaGetErrorString(status));
 }
+using Range = mplapack_mpfr_cuda::eigen_range;
+static bool in_range(const REAL &v, Range r) {
+    return mplapack_mpfr_cuda_host::eigen_operand(v.get_mpfr_t(), r);
+}
+static bool in_range(const COMPLEX &v, Range r) {
+    return mplapack_mpfr_cuda_host::eigen_operand(mpc_realref(v.mpc_data()), r) &&
+           mplapack_mpfr_cuda_host::eigen_operand(mpc_imagref(v.mpc_data()), r);
+}
 static void encode(F &r, mpfr_srcptr x) {
     if (mpfr_get_prec(x) != 512 || !mplapack_mpfr_cuda_host::pack<512>(x, r, 1073741823L))
         throw std::range_error("SYTRD operand");
@@ -58,7 +66,10 @@ template <bool C> struct __attribute__((visibility("hidden"))) device {
     std::vector<T> host;
     T *matrix = nullptr, *products, *panel, *work, *x, *scaled, *y, one, minus;
     int *bad;
+    Range range;
     device(int n, bool u, times &t) : ld(n), upper(u), time(t), host(n * 32) {
+        if (!mplapack_mpfr_cuda_host::eigen_limits(range))
+            throw std::range_error("SYTRD range");
         if (stack.error)
             throw std::runtime_error("SYTRD stack");
         encode(one, V(1.));
@@ -76,8 +87,10 @@ template <bool C> struct __attribute__((visibility("hidden"))) device {
     T *active(int n) { return matrix + (upper ? 0 : (ld - n) * (ld + 1)); }
     void send(T *dst, const void *src, int n) {
         auto a = static_cast<const V *>(src);
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < n; i++) {
+            if (!in_range(a[i], range)) throw std::range_error("SYTRD input");
             encode(host[i], a[i]);
+        }
         check(cudaMemcpy(dst, host.data(), n * sizeof(T), cudaMemcpyHostToDevice));
     }
     void receive(void *dst, T *src, int n) {
@@ -114,7 +127,7 @@ template <bool C> void multiply(device<C> *p, int n, const void *v, void *w) {
     p->send(p->x, v, n);
     p->time.exchange += since(start);
     start = Clock::now();
-    mv(p->upper, n, p->ld, p->active(n), p->x, p->scaled, p->products, p->y, p->one, p->bad);
+    mv(p->upper, n, p->ld, p->active(n), p->x, p->scaled, p->products, p->y, p->one, {p->bad, p->range});
     p->verify();
     p->time.symv += since(start);
     start = Clock::now();
@@ -129,7 +142,7 @@ template <bool C> void update(device<C> *p, int n, const void *a, const void *w)
     p->time.exchange += since(start);
     start = Clock::now();
     rank2k(p->upper, n, 32, ld, p->panel + (p->upper ? 0 : ld - n), p->work + (p->upper ? 0 : 32), p->active(n),
-           p->minus, p->bad);
+           p->minus, {p->bad, p->range});
     p->verify();
     p->time.syr2k += since(start);
 }

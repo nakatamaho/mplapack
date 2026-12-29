@@ -213,5 +213,16 @@ int main() {
     suite<REAL>(true);
     // Off by default, so the threshold loop never selects the resident driver.
     run<REAL>(posv,512,128,false,0,"N",forced);
+    run<REAL>(steqr,64);
+    run<COMPLEX>(steqr,64);
+    run<REAL>(bdsqr,512);
+    run<COMPLEX>(bdsqr,512);
+    for (auto op : {sytrd,gebrd}) {
+        const char *key=op==sytrd ? "MPLAPACK_MPFR_SYTRD_CUDA" : "MPLAPACK_MPFR_GEBRD_CUDA";
+        setenv(key,"1",1);
+        run<REAL>(op,160,0,false,0,"N",forced);
+        run<COMPLEX>(op,160,0,false,0,"N",forced);
+        unsetenv(key);
+    }
 #endif
 }

@@ -46,8 +46,14 @@ template <class V> struct Reduction {
     std::vector<T> buf;
     T *matrix = nullptr, *products, *left, *right, *scaled;
     int *bad;
+    mplapack_mpfr_cuda::eigen_range range;
     int calls = 0, updates = 0, panels = 0;
     Reduction(int m, int n, V *a) : rows(m), cols(n), base(a), buf(32 * std::max(m, n)) {
+        // fcall has already applied the CPU driver's range guards.
+        const auto &limits = mplapack_freal_tls;
+        if (limits.emin < -1073741823L || limits.emax > 1073741823L)
+            throw "GEBRD range";
+        range = {int(limits.emin), int(limits.emax)};
         if (stack.error)
             throw "stack";
         check(cudaMalloc(&matrix, sizeof(T) * (2UL * m * n + 33UL * (m + n)) + sizeof(int)));
@@ -111,7 +117,7 @@ template <class V> struct Reduction {
         encode(one, alpha);
         T *in = trans ? left : right, *out = trans ? right : left;
         send(in, x, 1, trans ? m : n, ix);
-        mpfr_trd::general_mv(trans, m, n, ld, matrix + (a - base), in, scaled, products, out, one, bad);
+        mpfr_trd::general_mv(trans, m, n, ld, matrix + (a - base), in, scaled, products, out, one, {bad, range});
         verify();
         int len = trans ? n : m;
         check(cudaMemcpy(buf.data(), out, len * sizeof(T), cudaMemcpyDeviceToHost));
@@ -128,7 +134,7 @@ template <class V> struct Reduction {
         encode(factor, alpha);
         send(left, a, m, k, lda);
         send(right, b, trans ? n : k, trans ? k : n, ldb);
-        mpfr_trd::general_update(trans, m, n, k, left, right, matrix + (c - base), ld, factor, bad);
+        mpfr_trd::general_update(trans, m, n, k, left, right, matrix + (c - base), ld, factor, {bad, range});
         verify();
         ++updates;
         if (!trans) {

@@ -5,7 +5,12 @@
 #include <unistd.h>
 
 __attribute__((visibility("hidden"))) bool bdsqr_plan(mplapackint);
+namespace mplapack_rotations {
+template<class S, class T>
+std::unique_ptr<Resident<S,T>> make_rows(size_t, size_t, mplapack_mpfr_cuda::eigen_range);
+}
 namespace {
+using EigenRange = mplapack_mpfr_cuda::eigen_range;
 using F512 = mplapack_mpfr_cuda::Limb512;
 // Charge all simultaneously live host buffers before allocating any of them.
 // Reserve 64 bytes of allocator/header slack per 512-bit limb array.
@@ -41,19 +46,19 @@ bool bdsqr_fits(mplapack_eigen_cuda::Attempt &attempt, size_t n, size_t v, size_
     };
     return charge(v,2) && charge(r,1) && charge(k,2) && attempt.reserve(budget-left,device);
 }
-void bdsqr_check(const REAL *a, size_t n, bool input = true) {
+void bdsqr_check(const REAL *a, size_t n, bool input = true, const EigenRange *range = nullptr) {
     for (size_t i = 0; i < n; ++i) {
         auto x = a[i].get_mpfr_t();
-        if (mpfr_get_prec(x) != 512 || (input && !mpfr_number_p(x)))
+        if (mpfr_get_prec(x) != 512 || (input && !(range ? mplapack_mpfr_cuda_host::eigen_operand(x,*range) : mpfr_number_p(x))))
             throw std::domain_error("BDSQR MPFR operand");
     }
 }
 #ifdef MPLAPACK_BDSQR_COMPLEX
-void bdsqr_check(const COMPLEX *a, size_t n) {
+void bdsqr_check(const COMPLEX *a, size_t n, bool = true, const EigenRange *range = nullptr) {
     for (size_t i = 0; i < n; ++i) {
         auto z = a[i].mpc_data();
         for (auto x : {mpc_realref(z), mpc_imagref(z)})
-            if (mpfr_get_prec(x) != 512 || !mpfr_number_p(x))
+            if (mpfr_get_prec(x) != 512 || !(range ? mplapack_mpfr_cuda_host::eigen_operand(x,*range) : mpfr_number_p(x)))
                 throw std::domain_error("BDSQR MPC operand");
     }
 }
@@ -74,10 +79,10 @@ struct BdsqrRows final : mplapack_rotations::Resident<REAL, BdsqrElement> {
     size_t cols, plane;
     std::vector<F512> data;
     std::unique_ptr<mplapack_mpfr_cuda::SteqrTransport> device;
-    BdsqrRows(size_t m, size_t n) : cols(n), plane(m*n) {
+    BdsqrRows(size_t m, size_t n, EigenRange range) : cols(n), plane(m*n) {
         if (m > PTRDIFF_MAX / sizeof(F512) / (1+both) / n) throw std::length_error("BDSQR planes");
         data.resize(plane*(1+both));
-        device = mplapack_mpfr_cuda::bdsqr_transport(m,n,both);
+        device = mplapack_mpfr_cuda::bdsqr_transport(m,n,both,range);
     }
     void upload(const BdsqrElement *a) override {
         for (size_t i=0; i<plane; ++i) {
@@ -119,8 +124,8 @@ struct BdsqrRows final : mplapack_rotations::Resident<REAL, BdsqrElement> {
 };
 }
 namespace mplapack_rotations {
-template<> std::unique_ptr<Resident<REAL,BdsqrElement>> make_rows<REAL,BdsqrElement>(size_t m, size_t n) {
-    return std::make_unique<BdsqrRows>(m,n);
+template<> std::unique_ptr<Resident<REAL,BdsqrElement>> make_rows<REAL,BdsqrElement>(size_t m, size_t n, EigenRange range) {
+    return std::make_unique<BdsqrRows>(m,n,range);
 }
 }
 #else
