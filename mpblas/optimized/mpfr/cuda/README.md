@@ -457,10 +457,19 @@ panels and BLAS arithmetic order. No Winograd/sloppy arithmetic is enabled.
 The backend `MPLAPACK_MPFR_LAPACK_FAST=1` currently retains this same algorithm.
 
 Eligibility: default precision and every matrix element's precision agree,
-MPFR_RNDN, finite inputs, and the default MPFR exponent range (the same gate
-as Rtrsm). Fixed precisions 256/512/768/1024/2048 use cu_freal and correctly
-rounded cu_fdiv_rn / cu_sqrt_rn; other precisions use cu_mpfr. Both engines
-check intermediate range/domain failures before publication. Unlike the old
+MPFR_RNDN and finite inputs within the current range. At fixed precisions
+256/512/768/1024/2048, real Rgetrf, Rpotrf (L/U), Rgetrs, Rpotrs, Rgesv
+and Rposv accept host exponent intervals contained in [-1073741823,1073741823]
+(inclusive), for example [-32765,32768]. The constants used by the algorithm
+must be representable, including one. The fixed engine uses cu_freal and
+correctly rounded cu_fdiv_rn / cu_sqrt_rn. Each job carries the calling
+thread's bounds. A rounded intermediate outside them, even one later
+cancelled or overwritten, causes the whole attempt to be discarded and the
+public routine to retry on CPU. The contract is identical values, precision
+and zero signs to the CPU library in the same range, or fallback. MPFR sticky
+flags are not part of this contract; the CPU library does not reproduce them
+either. Runtime cu_mpfr (including forced runtime), complex factors and
+standalone Rtrsm still require the default exponent interval. Unlike the old
 fixed GEMM convention, the factorization engine retains signed zeros in
 all arithmetic, including updates. Padding and the opposite Cholesky triangle
 are never published. Device-memory preflight includes the matrix, pivots,

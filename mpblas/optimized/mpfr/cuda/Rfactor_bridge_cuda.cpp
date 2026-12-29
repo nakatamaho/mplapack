@@ -16,20 +16,36 @@ using Clock=std::chrono::steady_clock;
 // A private deleter keeps this ownership template out of the shared ABI.
 struct pivot_array_delete { void operator()(long *p) const { delete[] p; } };
 static bool referenced(const factor_shape &s,long i,long j) { return j>=s.n || !s.chol || (s.upper?i<=j:i>=j); }
-template<int PB> bool fixed_call(const factor_shape &s,mpfr_class *a,long lda,long *piv,long &info,factor_times &t) {
+static bool factor_limits(factor_range &range) {
+    const auto lo=mpfr_get_emin(), hi=mpfr_get_emax();
+    // Both engines use literal one (and minus one for updates).
+    if(lo < -RT_DEVICE_EMAX || hi > RT_DEVICE_EMAX || lo>1 || hi<1) return false;
+    range={int(lo),int(hi)};
+    return true;
+}
+static bool default_limits(factor_range r) {
+    return r.emin==-RT_DEVICE_EMAX && r.emax==RT_DEVICE_EMAX;
+}
+template<int PB> bool fixed_call(factor_range range,const factor_shape &s,mpfr_class *a,long lda,long *piv,long &info,factor_times &t) {
     std::vector<real_t<PB>> packed;
     auto start=Clock::now();
     if(!pack_matrix<PB>(a,lda,s.m,s.n+s.nrhs,packed,RT_DEVICE_EMAX)) return false;
     // pack() intentionally drops zero signs for the old GEMM convention.
     // The factorization engine, like fixed Rtrsm, retains signed zeros.
-    for(long j=0;j<s.n+s.nrhs;++j) for(long i=0;i<s.m;++i)
-        if(packed[i+j*s.m].is_zero()) packed[i+j*s.m].sign=mpfr_signbit(a[i+j*lda].get_mpfr_t())?-1:1;
-    real_t<PB> safe;
-    mpfr_class sfmin=Rlamch_mpfr("S");
-    if(!pack<PB>(sfmin.get_mpfr_t(),safe,RT_DEVICE_EMAX)) return false;
+    auto inside=[&](const real_t<PB> &v) { return v.is_zero() || (v.exp>=range.emin && v.exp<=range.emax); };
+    for(long j=0;j<s.n+s.nrhs;++j) for(long i=0;i<s.m;++i) {
+        auto &v=packed[i+j*s.m];
+        if(!inside(v)) return false;
+        if(v.is_zero()) v.sign=mpfr_signbit(a[i+j*lda].get_mpfr_t())?-1:1;
+    }
+    real_t<PB> safe{};
+    if(!s.chol && s.factorize && s.m>1) {
+        mpfr_class sfmin=Rlamch_mpfr("S");
+        if(!pack<PB>(sfmin.get_mpfr_t(),safe,RT_DEVICE_EMAX) || !inside(safe)) return false;
+    }
     auto packed_at=Clock::now();
-    if(factor_fixed<PB>(s,packed.data(),safe,piv,info,t)) return false;
-    for(const auto &v:packed) if(!fits<PB>(v)) return false;
+    if(factor_fixed<PB>(s,packed.data(),safe,piv,info,t,range)) return false;
+    for(const auto &v:packed) if(!inside(v)) return false;
     auto before=Clock::now();
     for(long j=0;j<s.n+s.nrhs;++j) for(long i=0;i<s.m;++i) if(referenced(s,i,j) && factor_output(s,info,i,j)) {
         const auto &v=packed[i+j*s.m]; mpfr_ptr x=a[i+j*lda].get_mpfr_t();
@@ -63,8 +79,8 @@ static bool factor_call(bool chol,const char *uplo,long m,long n,mpfr_class *a,l
     // 1024; Cholesky's clear both-triangle win starts at 2048.
     if(!env_long("MPLAPACK_MPFR_CUDA",1) || !env_long("MPLAPACK_MPFR_LAPACK_CUDA",1) ||
        !lapack_cuda::enabled("MPLAPACK_MPFR",chol?lapack_cuda::potrf:lapack_cuda::getrf,false,std::min(m,n))) return false;
-    if(mpfr_get_default_rounding_mode()!=MPFR_RNDN ||
-       mpfr_get_emax()!=RT_DEVICE_EMAX || mpfr_get_emin()!=-RT_DEVICE_EMAX) return false;
+    factor_range range;
+    if(mpfr_get_default_rounding_mode()!=MPFR_RNDN || !factor_limits(range)) return false;
     long prec=mpfrxx::default_precision_bits();
     if(prec<MPFR_PREC_MIN || prec>std::numeric_limits<int>::max()-1024L) return false;
     // Reject both device-size and host-address overflow before reading A.
@@ -80,16 +96,16 @@ static bool factor_call(bool chol,const char *uplo,long m,long n,mpfr_class *a,l
             MPLAPACK_MPFR_CUDA_FIXED_PRECISIONS(FIXED_CASE)
 #undef FIXED_CASE
         }
-        if(!fixed && !env_long("MPLAPACK_MPFR_CUDA_RUNTIME",1)) return false;
+        if(!fixed && (!default_limits(range) || !env_long("MPLAPACK_MPFR_CUDA_RUNTIME",1))) return false;
         if(!factor_memory_fits(m,n,prec,fixed)) return false;
         factor_shape s{chol,upper,m,n,iMlaenv_mpfr(1,chol?"Rpotrf":"Rgetrf",chol?uplo:" ",m,chol?-1:n,-1,-1)};
         long npiv=std::min(m,n);
         std::unique_ptr<long[],pivot_array_delete> piv(new long[npiv]);
         long result=0; factor_times t;
         bool success=false;
-        if(!env_long("MPLAPACK_MPFR_CUDA_FORCE_RUNTIME",0)) {
+        if(fixed) {
             switch(prec) {
-#define DISPATCH(PB) case PB: success=fixed_call<PB>(s,a,lda,piv.get(),result,t); break;
+#define DISPATCH(PB) case PB: success=fixed_call<PB>(range,s,a,lda,piv.get(),result,t); break;
                 MPLAPACK_MPFR_CUDA_FIXED_PRECISIONS(DISPATCH)
 #undef DISPATCH
                 default:

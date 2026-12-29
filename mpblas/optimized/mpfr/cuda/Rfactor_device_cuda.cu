@@ -4,17 +4,17 @@
 #include "Rfactor_multi_gpu.cuh"
 namespace mplapack_mpfr_cuda {
 namespace {
-template<int PB> struct factor_fixed_update : l3_fixed_engine<PB,true> {
-    using M=typename l3_fixed_engine<PB,true>::M;
+template<int PB> struct factor_fixed_update : l3_fixed_engine<PB,true,factor_range> {
+    using M=typename l3_fixed_engine<PB,true,factor_range>::M;
     L3_HD void thread(long) {}
     L3_HD static M shift(M a,long n) { a.p+=n; return a; }
 };
-template<int PB> struct factor_fixed_engine : l3_fixed_engine<PB,true> {
-    using Base=l3_fixed_engine<PB,true>;
+template<int PB> struct factor_fixed_engine : l3_fixed_engine<PB,true,factor_range> {
+    using Base=l3_fixed_engine<PB,true,factor_range>;
     using V=typename Base::V; using M=typename Base::M;
     static constexpr bool runtime=false;
     using Update=factor_fixed_update<PB>;
-    L3_HD Update update() const { return Update{}; }
+    L3_HD Update update() const { return Update{static_cast<const Base &>(*this)}; }
 #if defined(__CUDACC__)
 #define FACTOR_OP __host__ __device__ __noinline__
 #else
@@ -58,7 +58,7 @@ bool factor_memory_fits(long m,long n,long prec,bool fixed) {
     (void)m; (void)n; (void)prec; (void)fixed; return true;
 #endif
 }
-template<int PB> int factor_fixed(const factor_shape &s,real_t<PB> *a,const real_t<PB> &safe,long *piv,long &info,factor_times &times) {
+template<int PB> int factor_fixed(const factor_shape &s,real_t<PB> *a,const real_t<PB> &safe,long *piv,long &info,factor_times &times,factor_range range) {
     using E=factor_fixed_engine<PB>; using V=real_t<PB>;
     using Clock=std::chrono::steady_clock;
     size_t count=(size_t)s.m*(s.n+s.nrhs);
@@ -73,7 +73,8 @@ template<int PB> int factor_fixed(const factor_shape &s,real_t<PB> *a,const real
         const int G=(int)std::min<long>(devices(env_gpus("MPLAPACK_MPFR")),(s.n+s.nb-1)/s.nb);
         if(G>1 && std::min(s.m,s.n)>=multi_min) {
             auto start=Clock::now();
-            auto init=[&](int,E &,typename value_store<E>::buffer &c,factor_buffer<char> &) {
+            auto init=[&](int,E &engine,typename value_store<E>::buffer &c,factor_buffer<char> &) {
+                static_cast<factor_range &>(engine)=range;
                 V v[4]={V::from_double(1),V::from_double(-1),safe,V::from_double(0)};
                 int e=c.b.allocate(4); return e?e:c.b.upload(v,4);
             };
@@ -100,7 +101,9 @@ template<int PB> int factor_fixed(const factor_shape &s,real_t<PB> *a,const real
     if(matrix.allocate(count) || constants.allocate(4)) return 1;
     V c[4]={V::from_double(1),V::from_double(-1),safe,V::from_double(0)};
     if(constants.upload(c,4)) return 1;
-    factor_context<E> ctx(E{},typename E::M{constants.p,4},s.m,s.n);
+    E engine{};
+    static_cast<factor_range &>(engine)=range;
+    factor_context<E> ctx(engine,typename E::M{constants.p,4},s.m,s.n);
     if(ctx.error) return ctx.error;
     auto start=Clock::now();
     if(matrix.upload(a,count)) return 1;
@@ -123,7 +126,7 @@ template<int PB> int factor_fixed(const factor_shape &s,real_t<PB> *a,const real
     times.download=std::chrono::duration<double>(downloaded-factored).count();
     return 0;
 }
-#define INSTANTIATE(PB) template int factor_fixed<PB>(const factor_shape &,real_t<PB> *,const real_t<PB> &,long *,long &,factor_times &);
+#define INSTANTIATE(PB) template int factor_fixed<PB>(const factor_shape &,real_t<PB> *,const real_t<PB> &,long *,long &,factor_times &,factor_range);
 MPLAPACK_MPFR_CUDA_FIXED_PRECISIONS(INSTANTIATE)
 #undef INSTANTIATE
 }

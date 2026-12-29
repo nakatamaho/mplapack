@@ -139,10 +139,10 @@ template<class T> uint64_t run(Op op,INTEGER n,INTEGER rhs=0,bool upper=false,IN
     return h.value;
 }
 
-template<class T> void suite() {
+template<class T> void suite(bool factors_only=false) {
     constexpr bool c=std::is_same<T,COMPLEX>::value;
     const bool many=thread_count>8;
-    for (int i=getrf;i<=orgqr;++i) {
+    for (int i=getrf;i<=(factors_only?potrs:orgqr);++i) {
         Op op=static_cast<Op>(i);
         long m=fixture::order(type,op,c,thread_count);
         if (m==off || m>=2048) continue;
@@ -167,7 +167,7 @@ template<class T> void suite() {
         run<T>(gesv,384,128);
         run<T>(getrs,192,128);
         run<T>(potrs,256,256);
-        if (type==lapack_cuda::mpfr) {
+        if (!factors_only && type==lapack_cuda::mpfr) {
             run<T>(steqr,64);
             run<T>(bdsqr,512);
         }
@@ -207,4 +207,11 @@ int main() {
     mpfrxx::set_default_mpc_precision_bits(512);
 #endif
     suite<REAL>(); suite<COMPLEX>();
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+    if (mpfr_set_emin(-32765) || mpfr_set_emax(32768) ||
+        mpfr_get_emin()!=-32765 || mpfr_get_emax()!=32768) return 1;
+    suite<REAL>(true);
+    // Off by default, so the threshold loop never selects the resident driver.
+    run<REAL>(posv,512,128,false,0,"N",forced);
+#endif
 }

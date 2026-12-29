@@ -160,6 +160,10 @@ static int factor_multi(int G, const factor_shape &s, const S &st, typename S::h
             x.ctx.reset(new factor_context<E>(engine, st.view(x.constants, 0, 4), m, n));
         if (!e)
             e = x.ctx->error;
+        // Finish the pageable latch upload on this thread's default stream
+        // before handing the device to workers with separate default streams.
+        if (!e)
+            e = cudaStreamSynchronize(nullptr);
         if (!e && E::runtime)
             x.ctx->skip = d * 2 * factor_pool;
         if (!e)

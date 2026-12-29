@@ -2,6 +2,8 @@
 
 ## CUDA LAPACK dispatch
 
+- Allow narrower MPFR exponent ranges for fixed-precision CUDA `Rgetrf`, `Rpotrf`, `Rgetrs`, `Rpotrs`, `Rgesv` and `Rposv`. Retry on CPU if any rounded intermediate leaves the host range.
+
 - Add [`mplapack_cuda_calibrate`](benchmark/README.calibrate.md) for single-GPU DD, TD and QD factor, inverse, QR, reduction and rotation thresholds. Produces an optional shell profile; calibration changes no library defaults.
 - Add opt-in single-GPU bidiagonal reduction for 512-bit MPFR `Rgebrd` and `Cgebrd`. Set `MPLAPACK_MPFR_GEBRD_CUDA=1` for blocked reductions with min(m,n) > 128. The default remains CPU.
 
