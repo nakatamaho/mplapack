@@ -57,6 +57,14 @@
 #include <mpblas.h>
 #include <mplapack.h>
 
+#include "../openmp/Rgemm_freal.h"
+#define MPFREAL_NS scalar_test
+#include "../lgpl/Rfreal_host.h"
+#include "../lgpl/Rfround_host.h"
+#include "../lgpl/Rfcomplex_host.h"
+#include "../openmp/Rfreal_types.h"
+#undef MPFREAL_NS
+
 typedef mpfr_class R;
 typedef mpc_class C;
 typedef mplapackint I;
@@ -1256,6 +1264,123 @@ void bidiagonal(const char *name, Hook hook, Public pub, Ref ref, bool blocked)
 }
 } // namespace
 
+namespace scalar_test {
+// Compare the host operations with both MPFR and the previous Newton
+// kernels. Scale only the MPFR oracle so even very wide exponents fit.
+template <int P> static void div_sqrt()
+{
+    using F = fr<P>;
+    const auto saved = mplapack_freal_tls;
+    const auto flags = mpfr_flags_save();
+    std::atomic<bool> bad(false);
+    const long wide = std::numeric_limits<long>::max() / 8;
+    mplapack_freal_tls = {-3 * wide, 3 * wide, &bad};
+    mpfr_t x, y, z;
+    mpfr_inits2(P, x, y, z, (mpfr_ptr)nullptr);
+    auto require = [](bool ok) {
+        if (!ok) {
+            std::fprintf(stderr, "fr division/sqrt mismatch at %d bits\n", P);
+            std::abort();
+        }
+    };
+    auto same = [](const F &a, const F &b) { return a.v.sign == b.v.sign && a == b; };
+    auto check_state = [&](auto op) {
+        const auto before = mpfr_flags_save();
+        const auto prec = mpfr_get_default_prec();
+        const auto rnd = mpfr_get_default_rounding_mode();
+        const auto emin = mpfr_get_emin();
+        const auto emax = mpfr_get_emax();
+
+        // Leave inexact clear even if the previous oracle set it.
+        constexpr mpfr_flags_t pattern = MPFR_FLAGS_DIVBY0 | MPFR_FLAGS_ERANGE;
+        mpfr_set_default_prec(73);
+        mpfr_set_default_rounding_mode(MPFR_RNDU);
+        require(mpfr_set_emin(-23) == 0);
+        require(mpfr_set_emax(29) == 0);
+        mpfr_flags_restore(pattern, MPFR_FLAGS_ALL);
+        F result = op();
+        require(mpfr_flags_save() == pattern);
+        require(mpfr_get_default_prec() == 73);
+        require(mpfr_get_default_rounding_mode() == MPFR_RNDU);
+        require(mpfr_get_emin() == -23);
+        require(mpfr_get_emax() == 29);
+
+        mpfr_set_default_prec(prec);
+        mpfr_set_default_rounding_mode(rnd);
+        require(mpfr_set_emin(emin) == 0);
+        require(mpfr_set_emax(emax) == 0);
+        mpfr_flags_restore(before, MPFR_FLAGS_ALL);
+        return result;
+    };
+    auto check = [&](F a, F b) {
+        F d = check_state([&] { return a / b; });
+        F s = check_state([&] { return sqrt(a); });
+        require(!bad);
+        F old;
+        if (!a.is_zero()) {
+            require(!cu_fdiv_rn<P>(old.v, a.v, b.v) && same(d, old));
+            require(!cu_sqrt_rn<P>(old.v, a.v) && same(s, old));
+        }
+        long shift = 0;
+        if (!a.is_zero()) {
+            shift = a.v.exp - a.v.exp % 2;
+            a.v.exp -= shift;
+        }
+        long be = b.v.exp;
+        b.v.exp = 0;
+        fr_to_mpfr(x, a);
+        fr_to_mpfr(y, b);
+        mpfr_div(z, x, y, MPFR_RNDN);
+        if (!d.is_zero())
+            d.v.exp -= shift - be;
+        require(same(d, fr_from_mpfr<P>(z)));
+        mpfr_sqrt(z, x, MPFR_RNDN);
+        if (!s.is_zero())
+            s.v.exp -= shift / 2;
+        require(same(s, fr_from_mpfr<P>(z)));
+    };
+    F one(1), ones(1), next(1);
+    for (auto &m : ones.v.m)
+        m = ~cu_limb(0);
+    ++next.v.m[0];
+    check(one, one);
+    check(F(2.25), F(-1.5));
+    check(ones, one);
+    check(ones, ones);
+    check(one, ones); // quotient just above a midpoint
+    check(next, one); // sqrt(1 + ulp) just below a midpoint
+    check(F(0.0), -one);
+    check(F(-0.0), one);
+    check(F(-0.0), -one);
+    std::mt19937_64 gen(P);
+    for (int i = 0; i < 64; ++i) {
+        F a(1), b(1);
+        for (auto f : {&a, &b}) {
+            for (auto &m : f->v.m)
+                m = gen();
+            f->v.m[P / 64 - 1] |= cu_limb(1) << 63;
+            f->v.exp = long(gen() % 201) - 100;
+        }
+        if (i < 4) {
+            a.v.exp = (i & 1 ? wide : -wide) - i / 2;
+            b.v.exp = -a.v.exp;
+        }
+        check(a, i & 1 ? -b : b);
+    }
+    require((one / F(-0.0)).is_zero() && bad);
+    bad = false;
+    require(sqrt(-one).is_zero() && bad);
+    bad = false;
+    mplapack_freal_tls.emax = 1;
+    require(one / F(0.5) == F(2) && bad);
+    bad = false;
+    require(sqrt(F(4)) == F(2) && bad);
+    mpfr_clears(x, y, z, (mpfr_ptr)nullptr);
+    mpfr_flags_restore(flags, MPFR_FLAGS_ALL);
+    mplapack_freal_tls = saved;
+}
+} // namespace scalar_test
+
 int main()
 {
 #if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
@@ -1264,6 +1389,9 @@ int main()
         return 77;
     }
 #endif
+#define CHECK_SCALARS(P) scalar_test::div_sqrt<P>();
+    MPFREAL_PRECISIONS(CHECK_SCALARS)
+#undef CHECK_SCALARS
     gmp_randinit_default(gstate);
     gmp_randseed_ui(gstate, 20261123);
     setenv("MPLAPACK_MPFR_CPU_FREAL_MIN", "1", 1);

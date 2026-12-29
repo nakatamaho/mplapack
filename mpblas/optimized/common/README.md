@@ -250,8 +250,8 @@ with the reference code, compiled again in `mpfr/openmp/Rfreal_blas_<PB>.cpp`
 with REAL and COMPLEX replaced by `fr<PB>` and `fc<PB>`
 (`mpfr/openmp/Rfreal_types.h`) -- on copies of the operands, so the result is
 the MPFR/MPC result bit for bit, signed zeros included. `fr` is
-`cu_freal<PB>` with MPFR's zero rules and the correctly rounded division and
-square root of `cu_fround.cuh`; `fc` multiplies with the correctly rounded
+`cu_freal<PB>` with MPFR's zero rules and correctly rounded division and
+square root using GMP's `mpn_tdiv_qr` and `mpn_sqrtrem`; `fc` multiplies with the correctly rounded
 parts of `cu_fcomplex.cuh` and the zero rules of `mpc_mul` (a real operand is
 (x, +0), as in the `mpc_class` expressions). `<name>_omp` calls
 `<name>_freal` first; it declines (and the MPFR code runs) for the cases of
