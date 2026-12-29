@@ -318,7 +318,7 @@ endif
 
 EXTRA_DIST = gebrd_dispatch.h gebrd_fixed.h test/reduction_trace.h test/gebrd_quiet.sh test/reduction_omp.sh \
     sytrd_launch.h sytrd_dispatch.h sytrd_transport.h test/sytrd_quiet.sh \
-    bdsqr_rows.h steqr_fixed.h steqr_transport.h \
+    bdsqr_fixed.h bdsqr_rows.h steqr_fixed.h steqr_transport.h \
     test/steqr_disabled.sh test/steqr_minimum.sh \
     test/stack_restore_solver.sh test/stack_restore_Rfactor.sh test/stack_restore_Cfactor.sh \
     test/stack_restore_inverse.sh test/stack_restore_Rgemm.sh test/stack_restore_Cblas.sh test/stack_restore_blas3.sh \

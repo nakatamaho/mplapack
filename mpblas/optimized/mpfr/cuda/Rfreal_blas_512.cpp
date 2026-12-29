@@ -1,6 +1,9 @@
 // Shadow only this precision. Keep the original CPU instantiation, then
 // specialize the same reference body in its own arithmetic namespace.
 #include "steqr_fixed.h"
+#include "bdsqr_fixed.h"
+#include <mplapack_arithmetic_params.h>
+#include <mplapack_arithmetic_params_double.h>
 #include "steqr_transport.h"
 #include <cstdlib>
 #include "mpfr_pack_cuda.h"
@@ -166,4 +169,130 @@ bool resident(const char *c, INTEGER n, mpfr_class *d, mpfr_class *e, mpc_class 
               INTEGER ld, mpfr_class *w, INTEGER &info, bool verbose) {
     return solve<complex_z::ResidentSteqr>(c,n,d,e,z,ld,w,info,verbose,"Csteqr_mpfr_cuda");
 }
+
+namespace {
+namespace bd {
+inline void check() {
+    if (mplapack_freal_tls.bad->load(std::memory_order_relaxed)) throw std::range_error("BDSQR scalar");
+}
+inline mpfr_class host(const REAL &x) {
+    check();
+    mpfr_class a;
+    fr_to_mpfr(a.get_mpfr_t(),x);
+    return a;
+}
+inline REAL fixed(const mpfr_class &x) { return fr_from_mpfr<512>(x.get_mpfr_t()); }
+#define Rlamch FRB_NS::freal_rlamch
+#define Mxerbla FRB_NS::freal_xerbla
+#include "../../../../mplapack/reference/Rlas2.cpp"
+#include "../../../../mplapack/reference/Rlasv2.cpp"
+
+// Keep the two logs, their ratio, and the product passed to iceil in
+// MPFR. castREAL is used only there and for sqrt(n). The tolerance power
+// is also computed by MPFR; its clamp and multiplication by eps are exact.
+struct Initial {
+    mpfr_class value;
+    friend REAL operator/(const Initial &a,const Initial &b) { return fixed(a.value / b.value); }
+    friend mpfr_class operator*(const Initial &a,const REAL &b) { return a.value * host(b); }
+    friend REAL sqrt(const Initial &a) { return sqrt(fixed(a.value)); }
+};
+
+template<class T> struct Adapter {
+    BdsqrEvents<T> &events;
+    T *v, *u0, *c0;
+    REAL *scratch;
+    mpfr_class *work;
+    void sweep(const char *side,const char *pivot,const char *direct,INTEGER m,INTEGER n,
+               REAL *cs,REAL *sn,T *a,INTEGER ld) {
+        check();
+        auto copy = [&](REAL *p) {
+            auto q = work + (p-scratch);
+            for (INTEGER i=0; i<(*side=='L'?m:n)-1; ++i) fr_to_mpfr(q[i].get_mpfr_t(),p[i]);
+            return q;
+        };
+        events.sweep(side,pivot,direct,m,n,copy(cs),copy(sn),a,ld);
+    }
+    void rot(INTEGER n,T *x,INTEGER ix,T *y,INTEGER iy,REAL cs,REAL sn) {
+        events.rot(n,x,ix,y,iy,host(cs),host(sn));
+    }
+    void scale(INTEGER n,REAL f,T *x,INTEGER ix) { events.scale(n,host(f),x,ix); }
+};
+// The generated real signature uses REAL for both scalars and matrices.
+// Bind every matrix address expression to the actual shadow instead, before
+// any indexing (the unused formal pointers are null). No matrix BLAS here.
+#define BD_EVENT(call) do { [[maybe_unused]] auto vt=this->v, u=this->u0, c=this->c0; call; } while (0)
+#define Rlasq1(...) throw std::logic_error("BDSQR values only")
+#define Rlartg(...) do { FRB_NS::Rlartg(__VA_ARGS__); check(); } while (0)
+#undef castREAL
+#define castREAL(x) Initial{castREAL_mpfr(x)}
+#define log(x) Initial{log(host(x))}
+#define pow(x,y) fixed(pow(host(x),host(y)))
+#define iceil(x) (events.limited ? INTEGER(0) : iceil(x))
+struct Real : Adapter<mpfr_class> {
+#define Rlasr(...) BD_EVENT(sweep(__VA_ARGS__))
+#define Rrot(...) BD_EVENT(rot(__VA_ARGS__))
+#define Rscal(...) BD_EVENT(scale(__VA_ARGS__))
+#define Rswap(...) BD_EVENT(events.exchange(__VA_ARGS__))
+#define Rbdsqr iterate
+#include "../../../../mplapack/reference/Rbdsqr.cpp"
+#undef Rbdsqr
+#undef Rswap
+#undef Rscal
+#undef Rrot
+#undef Rlasr
+};
+struct Complex : Adapter<mpc_class> {
+#undef COMPLEX
+#define COMPLEX mpc_class
+#define Clasr sweep
+#define CRrot rot
+#define CRscal scale
+#define Cswap events.exchange
+#define Cbdsqr iterate
+#include "../../../../mplapack/reference/Cbdsqr.cpp"
+#undef Cbdsqr
+#undef Cswap
+#undef CRscal
+#undef CRrot
+#undef Clasr
+};
+#undef iceil
+#undef pow
+#undef log
+#undef castREAL
+#undef Rlartg
+#undef Rlasq1
+#undef BD_EVENT
+#undef Mxerbla
+#undef Rlamch
+} // bd
+
+// Keep the fcall lambda and its template instantiations local to this TU.
+using I = mplapackint;
+template<class T> bool solve_fixed(BdsqrEvents<T> &events,const char *side,I n,I nv,I nu,I nc,mpfr_class *d,mpfr_class *e,
+                                   T *v,I lv,T *u,I lu,T *c,I lc,mpfr_class *w,I &info) {
+    // pow(eps,-1/8) must fit before the reference clamp.
+    static_assert(sizeof(REAL) <= 128, "BDSQR fixed scratch budget");
+    if (mpfr_get_emax() < 65) return false;
+    fcall cl(double(n)*n*n,3);
+    auto a=cl.vec(d,n,1,F_INOUT).p, b=cl.vec(e,n-1,1,F_INOUT).p;
+    auto p=cl.vec(w,4*(n-1),1,F_INOUT).p;
+    return cl.run([&] {
+        if constexpr (std::is_same_v<T,mpfr_class>) {
+            bd::Real ctx{{events,v,u,c,p,w}};
+            ctx.iterate(side,n,nv,nu,nc,a,b,nullptr,lv,nullptr,lu,nullptr,lc,p,info);
+        } else {
+            bd::Complex ctx{{events,v,u,c,p,w}};
+            ctx.iterate(side,n,nv,nu,nc,a,b,v,lv,u,lu,c,lc,p,info);
+        }
+    });
+}
+}
+
+template<class T> bool BdsqrEvents<T>::solve(const char *side,I n,I nv,I nu,I nc,mpfr_class *d,mpfr_class *e,
+                                            T *v,I lv,T *u,I lu,T *c,I lc,mpfr_class *w,I &info) {
+    return solve_fixed(*this,side,n,nv,nu,nc,d,e,v,lv,u,lu,c,lc,w,info);
+}
+template struct BdsqrEvents<mpfr_class>;
+template struct BdsqrEvents<mpc_class>;
 }

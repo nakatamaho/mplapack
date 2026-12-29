@@ -2,7 +2,9 @@
 
 ## CUDA LAPACK dispatch
 
-- Add streaming rotation waves for MPFR-512 CUDA `Rsteqr` and `Csteqr` (`COMPZ=V`) and `Rbdsqr` and `Cbdsqr` (VT, U and C). Enable with `MPLAPACK_MPFR_STEQR_CUDA_WAVE=1` or `MPLAPACK_MPFR_BDSQR_CUDA_WAVE=1`; `0` restores single sweeps. All except `Rbdsqr` default to waves. Report packet waits separately.
+- Add a fixed 512-bit host QR iteration for MPFR CUDA `Rbdsqr` and `Cbdsqr` with vectors. `MPLAPACK_MPFR_BDSQR_CUDA_FIXED=1` is the default; `0` restores the general MPFR iteration. Scalar range failures discard private results and retry on CPU.
+
+- Add streaming rotation waves for MPFR-512 CUDA `Rsteqr` and `Csteqr` (`COMPZ=V`) and `Rbdsqr` and `Cbdsqr` (VT, U and C). `MPLAPACK_MPFR_STEQR_CUDA_WAVE` and `MPLAPACK_MPFR_BDSQR_CUDA_WAVE` default to `1` for real and complex; `0` restores single sweeps. Report packet waits separately.
 
 - Allow narrower MPFR exponent ranges for fixed-precision CUDA `Rgetrf`, `Rpotrf`, `Rgetrs`, `Rpotrs`, `Rgesv` and `Rposv`, and for 512-bit `Rsteqr`, `Csteqr`, `Rbdsqr`, `Cbdsqr`, `Rsytrd`, `Chetrd`, `Rgebrd` and `Cgebrd`. Retry on CPU if any rounded intermediate leaves the host range.
 

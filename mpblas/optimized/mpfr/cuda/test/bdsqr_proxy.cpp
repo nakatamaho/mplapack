@@ -16,18 +16,23 @@ void inject(Fault f) {
 }
 struct Proxy final : Base {
     std::unique_ptr<Base> rows;
-    Proxy(size_t m,size_t n,EigenRange range,const char *name) : rows(make_rows<REAL,BdsqrElement>(m,n,range,name)) {}
+    char target;
+    Proxy(size_t m,size_t n,EigenRange range,const char *name) : rows(make_rows<REAL,BdsqrElement>(m,n,range,name)), target(*name) {}
     void upload(const BdsqrElement *a) override {
         rows->upload(a);
         if (++stats.uploads == 2) inject(bdsqr_test::upload);
     }
     void sweep(size_t first,size_t width,bool forward,const REAL *c,const REAL *s) override {
         rows->sweep(first,width,forward,c,s);
-        for (size_t i=0;i+1<width;++i) stats.pairs += c[i]!=REAL(1.) || s[i]!=REAL(0.);
+        for (size_t i=0;i+1<width;++i) {
+            stats.gpu.push_back({target,forward?'F':'B',first,width,c[i],s[i]});
+            stats.pairs += c[i]!=REAL(1.) || s[i]!=REAL(0.);
+        }
         if (++stats.sweeps == 5) inject(packet);
     }
     void adjacent(size_t first,REAL c,REAL s) override {
         rows->adjacent(first,c,s);
+        stats.gpu.push_back({target,'R',first,2,c,s});
         ++stats.rotations;
     }
     void drain() override { rows->drain(); }
@@ -42,6 +47,27 @@ template<class S,class T> std::unique_ptr<Base> test_rows(size_t m,size_t n,Eige
 }
 }
 }
+// Record generated CPU calls before executing them, including skipped identities.
+namespace {
+void record(BdsqrElement *a,BdsqrElement *vt,BdsqrElement *u,BdsqrElement *c,
+            INTEGER n,INTEGER ldu,char kind,size_t width,const REAL *cs,const REAL *sn) {
+    for (size_t i=0;i<size_t(n);++i) {
+        char target = vt && a==vt+i ? 'V' : u && a==u+i*ldu ? 'U' : c && a==c+i ? 'C' : 0;
+        if (target) {
+            for (size_t j=0;j+1<width;++j) bdsqr_test::stats.cpu.push_back({target,kind,i,width,cs[j],sn[j]});
+            return;
+        }
+    }
+    std::abort();
+}
+}
+#define RECORD(a,k,w,x,y) record(a,ncvt?vt:nullptr,nru?u:nullptr,ncc?c:nullptr,n,ldu,k,w,x,y)
+#define TRACE_SWEEP(side,p,dir,m_,n_,x,y,a,ld) RECORD(a,*dir,*side=='L'?m_:n_,x,y)
+#define TRACE_ROT(len,a,ix,b,iy,x,y) RECORD(a,'R',2,&x,&y)
+#define Rlasr(...) do { TRACE_SWEEP(__VA_ARGS__); Rlasr(__VA_ARGS__); } while (0)
+#define Clasr(...) do { TRACE_SWEEP(__VA_ARGS__); Clasr(__VA_ARGS__); } while (0)
+#define Rrot(...) do { TRACE_ROT(__VA_ARGS__); Rrot(__VA_ARGS__); } while (0)
+#define CRrot(...) do { TRACE_ROT(__VA_ARGS__); CRrot(__VA_ARGS__); } while (0)
 // At 512 bits both reference inclusions set maxitr via this sole iceil.
 // Zero forces the first iteration-budget check after actual QR sweeps.
 #define iceil(x) (bdsqr_test::stats.limited ? INTEGER(0) : iceil(x))
@@ -54,6 +80,10 @@ template<class S,class T> std::unique_ptr<Base> test_rows(size_t m,size_t n,Eige
 #include "../../../../../mplapack/reference/Rbdsqr.cpp"
 #undef Rbdsqr
 #endif
+#undef Rlasr
+#undef Clasr
+#undef Rrot
+#undef CRrot
 #define make_rows test_rows
 #define bdsqr_plan(n) true
 #define BDSQR_ENTRY bdsqr_test::direct
