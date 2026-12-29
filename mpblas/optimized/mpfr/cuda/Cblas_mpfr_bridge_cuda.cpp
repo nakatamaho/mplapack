@@ -57,6 +57,7 @@
  */
 
 #include <mpblas.h>
+#include <cassert>
 #include <cstdio>
 #include <deque>
 #include <type_traits>
@@ -65,6 +66,13 @@
 #include "mpfr_cuda_stack.h"
 #include "Cblas_mpfr_dev_types.h"
 #include "../../common/blas_cuda/Cblas_bridge_body.h"
+
+#ifdef MPLAPACK_MPFR_CUDA_HOST_EMULATION
+// Test observation at dispatch, independent of the packing path used.
+namespace mplapack_mpfr_cuda {
+thread_local long gemm_counts[3], gemm_pitches[3];
+}
+#endif
 
 namespace {
 
@@ -166,16 +174,16 @@ template <int NL> struct rt_engine {
     static size_t stack_bytes() { return (size_t)65536; }
 };
 
-// The element-type side of Cblas_bridge_body.h: operands are packed into
-// device elements with the layout (leading dimension) of the host ones; the
-// written ones are unpacked after the run.
+// Matrices use the caller's pitch for gather/scatter and the logical row
+// count as the staged job pitch. Vectors and packed arrays retain their
+// host layout. Written operands are unpacked after a successful run.
 template <class Eng> struct pack_ctx {
     typedef typename Eng::DR DR;
     typedef typename Eng::DC DC;
     template <class E> struct held {
         std::vector<E> buf, orig;
         void *host;
-        long ld, rows, cols;
+        long host_ld, ld, rows, cols;
         bool download;
     };
     const Eng eng;
@@ -204,18 +212,28 @@ template <class Eng> struct pack_ctx {
             return hr;
     }
 
-    // rows x cols elements of x with leading dimension (vectors: increment) ld > 0
-    template <class E, class T> gpu_operand<E> op(T *x, long ld, long rows, long cols, bool download)
+    // Gather with the caller's pitch, then bind the packed pitch.
+    // A one-row matrix must not be confused with a strided vector.
+    template <class E, class T> gpu_operand<E> matrix(T *x, long &job_ld, long rows, long cols, bool download)
     {
+        auto o = op<E>(x, job_ld, rows, cols, download, rows);
+        assert(o.count == rows * cols);
+        job_ld = o.ld;
+        return o;
+    }
+
+    template <class E, class T> gpu_operand<E> op(T *x, long host_ld, long rows, long cols, bool download, long packed_ld = 0)
+    {
+        const long ld = packed_ld ? packed_ld : host_ld;
         std::deque<held<E> > &s = store<E>();
         s.push_back(held<E>());
         held<E> &h = s.back();
-        h.host = x, h.ld = ld, h.rows = rows, h.cols = cols, h.download = download;
+        h.host = x, h.host_ld = host_ld, h.ld = ld, h.rows = rows, h.cols = cols, h.download = download;
         const long count = (cols - 1) * ld + rows;
         h.buf.resize((size_t)count);
         for (long j = 0; j < cols && ok; j++)
             for (long i = 0; i < rows && ok; i++)
-                ok = pk(x[i + j * ld], h.buf[(size_t)(i + j * ld)]);
+                ok = pk(x[i + j * host_ld], h.buf[(size_t)(i + j * ld)]);
         if (download)
             h.orig = h.buf;
         gpu_operand<E> o = {h.buf.data(), ld, 0, count, download, rows, cols, mplapack_blas::REGION_ALL};
@@ -270,7 +288,7 @@ template <class Eng> struct pack_ctx {
                 for (long i = 0; i < h.rows; i++) {
                     const size_t t = (size_t)(i + j * h.ld);
                     if (!same_e(h.buf[t], h.orig[t]))
-                        put(h.buf[t], x[i + j * h.ld]);
+                        put(h.buf[t], x[i + j * h.host_ld]);
                 }
         }
     }
@@ -286,6 +304,15 @@ template <class Eng> struct pack_ctx {
         mplapack_mpfr_cuda::mpfr_stack_guard stack(Eng::stack_bytes());
         if (stack.error)
             return false;
+#endif
+#ifdef MPLAPACK_MPFR_CUDA_HOST_EMULATION
+        if constexpr (std::is_same_v<J, mplapack_blas_dev::job_Cgemm<typename Eng::Tag>>) {
+            const long pitches[] = {j.lda, j.ldb, j.ldc};
+            for (int i = 0; i < 3; ++i) {
+                mplapack_mpfr_cuda::gemm_counts[i] = i < nops ? ops[i].count : 0;
+                mplapack_mpfr_cuda::gemm_pitches[i] = pitches[i];
+            }
+        }
 #endif
         int rc = eng.run(j, ops, nops);
         if (rc != 0) {

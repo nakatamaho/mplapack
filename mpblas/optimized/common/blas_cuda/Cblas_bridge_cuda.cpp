@@ -78,6 +78,12 @@ struct copy_ctx {
     }
     void sc(DC &d, const COMPLEX &s) const { std::memcpy(&d, &s, sizeof d); }
     void sc(DR &d, const REAL &s) const { std::memcpy(&d, &s, sizeof d); }
+    // Direct copies retain the caller's leading dimension in the job.
+    template <class E, class T> gpu_operand<E> matrix(T *x, long &job_ld, long rows, long cols, bool download) const
+    {
+        return op<E>(x, job_ld, rows, cols, download);
+    }
+
     // rows x cols elements of x with leading dimension (vectors: increment) ld > 0
     template <class E, class T> gpu_operand<E> op(T *x, long ld, long rows, long cols, bool download) const
     {

@@ -99,10 +99,88 @@ static bool rblas_test_have_gpu()
 
 #if defined(MPLAPACK_BUILD_WITH_MPFR)
 static int rblas_test_restore_sweep();
+static void test_matrix_staging();
 #endif
 #include "Cblas_omp_test.cpp"
 
 #if defined(MPLAPACK_BUILD_WITH_MPFR)
+#ifdef MPLAPACK_MPFR_CUDA_HOST_EMULATION
+namespace mplapack_mpfr_cuda {
+extern thread_local long gemm_counts[3], gemm_pitches[3];
+}
+#endif
+
+static void test_matrix_staging()
+{
+    const COMPLEX alpha(.75, .125), beta(.25), guard(REAL(-0.0), REAL(-0.0));
+    if (csame(guard, COMPLEX(REAL(0), REAL(-0.0)), true) || csame(guard, COMPLEX(REAL(-0.0), REAL(0)), true)) {
+        std::printf("FAIL signed-zero guards\n");
+        ++failures;
+    }
+#ifdef MPLAPACK_MPFR_CUDA_HOST_EMULATION
+    {
+        const long m = 4, n = 7, k = 23, ld = 1024;
+        std::vector<COMPLEX> a(ld * k, alpha), b(ld * k, beta), c(ld * n, guard);
+        auto ref = c;
+        Cgemm_reference_cpu("N", "C", m, n, k, alpha, a.data(), ld, b.data(), ld, beta, ref.data(), ld);
+        if (!Cgemm_mpfr_cuda("N", "C", m, n, k, alpha, a.data(), ld, b.data(), ld, beta, c.data(), ld))
+            ++failures;
+        compare("rectangular Cgemm N,C", ref, c, ld, m);
+        const long counts[] = {m * k, n * k, m * n}, pitches[] = {m, n, m};
+        for (int i = 0; i < 3; ++i) {
+            const long count = mplapack_mpfr_cuda::gemm_counts[i], pitch = mplapack_mpfr_cuda::gemm_pitches[i];
+            if (count != counts[i] || pitch != pitches[i]) {
+                ++failures;
+                std::printf("FAIL Cgemm N,C %c: staged count=%ld pitch=%ld\n", 'A' + i, count, pitch);
+            }
+        }
+    }
+#endif
+    for (long m : {1L, 4L, 17L})
+        for (long n : {1L, 13L})
+            for (long ld : {m, m + 3, 4 * m}) {
+                std::vector<COMPLEX> a(ld * m, guard), b(ld * n, guard);
+                if (ld > m + 1)
+                    for (long j = 0; j < n; ++j)
+                        b[ld - 1 + j * ld] = COMPLEX(73, -41);
+                for (long j = 0; j < m; ++j)
+                    for (long i = 0; i < m; ++i)
+                        a[i + j * ld] = COMPLEX(i + 2, j - 3);
+                for (long j = 0; j < n; ++j)
+                    for (long i = 0; i < m; ++i)
+                        b[i + j * ld] = COMPLEX(j + 1, i + 1);
+
+                for (const char *u : {"U", "L"}) {
+                    std::vector<COMPLEX> ref(ld * m, guard), got = ref;
+                    Cherk_reference_cpu(u, "N", m, m, REAL(1), a.data(), ld, REAL(0), ref.data(), ld);
+                    if (!Cherk_mpfr_cuda(u, "N", m, m, REAL(1), a.data(), ld, REAL(0), got.data(), ld))
+                        ++failures;
+                    compare(tag("staged Cherk", {u}, {m, ld}), ref, got, ld, m, *u);
+                }
+
+                // B and C alias: the bridge snapshots inputs before committing.
+                auto ref = b, got = b;
+                Cgemm_reference_cpu("N", "N", m, n, m, alpha, a.data(), ld, b.data(), ld, beta, ref.data(), ld);
+                if (!Cgemm_mpfr_cuda("N", "N", m, n, m, alpha, a.data(), ld, got.data(), ld, beta, got.data(), ld))
+                    ++failures;
+                compare(tag("staged Cgemm", {}, {m, n, ld}), ref, got, ld, m);
+
+                ref = got = b;
+                Ctrmm_reference_cpu("L", "U", "C", "N", m, n, alpha, a.data(), ld, ref.data(), ld);
+                if (!Ctrmm_mpfr_cuda("L", "U", "C", "N", m, n, alpha, a.data(), ld, got.data(), ld))
+                    ++failures;
+                compare(tag("staged Ctrmm", {}, {m, n, ld}), ref, got, ld, m);
+
+                // Reject a zero divisor at the last logical diagonal, without commit.
+                a[(m - 1) * (ld + 1)] = COMPLEX(0);
+                b[0] = guard;
+                got = b;
+                if (Ctrsm_mpfr_cuda("L", "U", "N", "N", m, n, alpha, a.data(), ld, got.data(), ld))
+                    ++failures;
+                compare(tag("staged Ctrsm fallback", {}, {m, n, ld}), b, got, ld, 0);
+            }
+}
+
 static int rblas_test_restore_sweep() {
     // A real, bounded numerical sweep: 18 GEMMs and 48 TRSMs with CPU
     // oracles, all transpose/side/uplo/diag forms, two nontrivial sizes.
@@ -123,7 +201,7 @@ static int rblas_test_restore_sweep() {
             limit.finish(used);
 #endif
             if(!used) ++failures;
-            compare(tag("short Cgemm",{ta,tb},{n}),ref,got);
+            compare(tag("short Cgemm",{ta,tb},{n}),ref,got,ld,n);
         }
         for(const char *s:{"L","R"}) for(const char *u:{"U","L"}) for(const char *t:{"N","T","C"}) for(const char *d:{"N","U"}) {
             auto ref=b,got=b;
@@ -137,7 +215,7 @@ static int rblas_test_restore_sweep() {
             limit.finish(used);
 #endif
             if(!used) ++failures;
-            compare(tag("short Ctrsm",{s,u,t,d},{n}),ref,got);
+            compare(tag("short Ctrsm",{s,u,t,d},{n}),ref,got,ld,n);
         }
     }
     std::printf("complex BLAS short restore sweep: %ld checks, %ld failures, %ld CPU/fixed zero signs\n",checks,failures,zero_signs);

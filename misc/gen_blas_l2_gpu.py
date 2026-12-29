@@ -79,7 +79,8 @@ for s in S:
         fill.append('ch(j.%s, %s);' % (c, 'trans' if c == 'tr' else c))
     fill.append(' '.join('j.%s = %s;' % (l, l) for l in s['longs']))
     for t, nm in s['scal']: fill.append('ctx.sc(j.%s, %s);' % (nm, nm))
-    ops = ', '.join('ctx.template op<E>(%s, %s, %s, %s, %s)' % (h, ld, r, c, d) for nm, h, ld, r, c, d in s['ops'])
+    ops = ', '.join('ctx.template matrix<E>(%s, j.lda, %s, %s, %s)' % (h, r, c, d) if ld == 'lda' else
+                    'ctx.template op<E>(%s, %s, %s, %s, %s)' % (h, ld, r, c, d) for nm, h, ld, r, c, d in s['ops'])
     bodies.append('''template <class Ops, class X> bool %(n)s_gpu_t(X &ctx, %(sig)s)
 {
     if (%(check)s)
