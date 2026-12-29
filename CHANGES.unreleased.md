@@ -10,6 +10,8 @@
 
 ## BLAS
 
+- Speed up correctly rounded fixed-precision division and square root in the optimized MPFR CPU path using GMP integer quotients and remainders.
+
 - Bound host fixed-precision vector staging of the optimized MPFR library to at most two slots per element regardless of stride, reducing allocation and first-touch costs for matrix rows in LQ and SVD on CPU and CUDA builds.
 
 The blocked CPU kernels for SYRK, SYR2K, HERK, HER2K, HEMM, TRMM and TRSM no longer read the unstored triangle or an implicit unit diagonal.

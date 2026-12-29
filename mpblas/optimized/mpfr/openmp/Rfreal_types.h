@@ -45,6 +45,7 @@
 // ../lgpl/Rfreal_host.h, Rfround_host.h and Rfcomplex_host.h.
 
 #include <cmath>
+#include <gmp.h>
 #include <mpc.h>
 #include <mpfr.h>
 #include "Rfreal_state.h"
@@ -119,6 +120,21 @@ template <int PB> MPLAPACK_FREAL_NOINLINE fr<PB> fr_addsub(const fr<PB> &a, cons
     fr_check(r); // an exact zero is +0, as MPFR's
     return r;
 }
+// Host only. Work on unsigned integer significands, independent of MPFR's
+// flags and exponent limits. Copy limbs by value: cu_limb and mp_limb_t
+// need not be the same C++ type.
+template <int PB> inline void fr_round_integer(fr<PB> &r, mp_limb_t *q, bool up)
+{
+    constexpr int n = PB / 64;
+    static_assert(GMP_NUMB_BITS == 64 && PB % 64 == 0, "whole 64-bit limbs required");
+    if (up && mpn_add_1(q, q, n, 1)) {
+        q[n - 1] = mp_limb_t(1) << 63;
+        ++r.v.exp;
+    }
+    for (int i = 0; i < n; ++i)
+        r.v.m[i] = q[i];
+}
+
 template <int PB> MPLAPACK_FREAL_NOINLINE fr<PB> fr_div(const fr<PB> &a, const fr<PB> &b)
 {
     if (b.is_zero()) { // MPFR: inf or nan
@@ -128,10 +144,27 @@ template <int PB> MPLAPACK_FREAL_NOINLINE fr<PB> fr_div(const fr<PB> &a, const f
     if (a.is_zero())
         return fr_zero<PB>(a.v.sign * b.v.sign);
     fr<PB> r;
-    if (cu_fdiv_rn<PB>(r.v, a.v, b.v) != 0) {
-        mplapack_freal_fail();
-        return fr<PB>();
+    constexpr int n = PB / 64;
+    mp_limb_t num[2 * n] = {}, den[n], q[n + 1], rem[n];
+    for (int i = 0; i < n; ++i) {
+        num[n + i] = a.v.m[i];
+        den[i] = b.v.m[i];
     }
+    // floor(2^PB A/B) has PB or PB+1 bits. In the latter case
+    // the discarded bit is the guard bit and the remainder is sticky.
+    mpn_tdiv_qr(q, rem, 0, num, 2 * n, den, n);
+    r.v.sign = a.v.sign * b.v.sign;
+    r.v.exp = a.v.exp - b.v.exp + long(q[n]);
+    bool up;
+    if (q[n]) {
+        bool guard = q[0] & 1;
+        mpn_rshift(q, q, n + 1, 1);
+        up = guard && ((q[0] & 1) || !mpn_zero_p(rem, n));
+    } else {
+        int cmp = mpn_lshift(rem, rem, n, 1) ? 1 : mpn_cmp(rem, den, n);
+        up = cmp > 0 || (cmp == 0 && (q[0] & 1));
+    }
+    fr_round_integer(r, q, up);
     fr_check(r);
     return r;
 }
@@ -140,10 +173,22 @@ template <int PB> MPLAPACK_FREAL_NOINLINE fr<PB> fr_sqrt(const fr<PB> &a)
     if (a.is_zero()) // mpfr_sqrt(-0) = -0
         return a;
     fr<PB> r;
-    if (a.v.sign < 0 || cu_sqrt_rn<PB>(r.v, a.v) != 0) {
+    if (a.v.sign < 0) {
         mplapack_freal_fail();
         return fr<PB>();
     }
+    constexpr int n = PB / 64;
+    mp_limb_t num[2 * n] = {}, q[n], rem[2 * n];
+    for (int i = 0; i < n; ++i)
+        num[n + i] = a.v.m[i];
+    // sqrt(A * 2^(PB - odd)) has PB bits; exponent ceil(exp/2).
+    bool odd = a.v.exp % 2 != 0;
+    if (odd)
+        mpn_rshift(num, num, 2 * n, 1);
+    r.v.exp = a.v.exp / 2 + (odd && a.v.exp > 0);
+    mp_size_t size = mpn_sqrtrem(q, rem, num, 2 * n);
+    // (q + 1/2)^2 = q^2 + q + 1/4: integer remainder, no tie.
+    fr_round_integer(r, q, size > n || (size == n && mpn_cmp(rem, q, n) > 0));
     fr_check(r);
     return r;
 }
