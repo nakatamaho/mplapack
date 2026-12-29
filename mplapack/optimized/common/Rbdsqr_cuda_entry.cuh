@@ -65,7 +65,7 @@ struct Matrix {
     Rows gpu;
 
 #ifdef MPLAPACK_BUILD_WITH_MPFR
-    using Reservation = EigenRange;
+    struct Reservation { EigenRange range; const char *name; };
 #else
     using Reservation = Rows;
 #endif
@@ -74,7 +74,7 @@ struct Matrix {
         if (!r) return;
 #ifdef MPLAPACK_BUILD_WITH_MPFR
         // Assignment into a uniform shadow could hide mixed precision.
-        for (size_t j = 0; j < cols; ++j) bdsqr_check(a + j * ld, rows, true, &reserved);
+        for (size_t j = 0; j < cols; ++j) bdsqr_check(a + j * ld, rows, true, &reserved.range);
 #else
         gpu = std::move(reserved);
 #endif
@@ -86,7 +86,7 @@ struct Matrix {
             transpose_tiles(true);
         }
 #ifdef MPLAPACK_BUILD_WITH_MPFR
-        gpu = mplapack_rotations::make_rows<REAL, BdsqrElement>(r, n, reserved);
+        gpu = mplapack_rotations::make_rows<REAL, BdsqrElement>(r, n, reserved.range, reserved.name);
 #endif
     }
     INTEGER ld() const { return lanes ? rows : 1; }
@@ -263,7 +263,7 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
                            Span(c,n,ncc,ldc,sizeof(BdsqrElement)),
                            Span(&info,1,1,1,sizeof(info))};
 #ifdef MPLAPACK_BUILD_WITH_MPFR
-        EigenRange reserved[3] = {range, range, range};
+        Matrix::Reservation reserved[3] = {{range,"VT"}, {range,"U"}, {range,"C"}};
 #else
         Matrix::Rows reserved[3];
         const INTEGER lanes[] = {ncvt, nru, ncc};

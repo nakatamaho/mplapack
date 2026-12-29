@@ -4,6 +4,7 @@
 #include <mplapack.h>
 #include <mpblas_mpfr_cuda.h>
 #include <cuda_runtime_api.h>
+#include <algorithm>
 #include <cfenv>
 #include <cstdio>
 #include <cstdlib>
@@ -57,7 +58,7 @@ template<class T> struct Case {
         return f(side,n,v,r,k,d.data(),e.data(),vt.data(),lv,u.data(),lu,c.data(),lc,w.data(),info);
     }
     void test(bool expected, const char *label, bool proxy=false) { test(expected,label,proxy,*this); }
-    void test(bool expected, const char *label, bool proxy, Case ref) {
+    void test(bool expected, const char *label, bool proxy, Case ref, bool fallback=false) {
 #ifdef BDSQR_INSTRUMENTED
         using namespace bdsqr_test;
         if (!proxy && expected && std::string(std::getenv("MPLAPACK_MPFR_BDSQR_CUDA_VERBOSE"))=="0") {
@@ -65,7 +66,7 @@ template<class T> struct Case {
             Case(*this).test(true,label,true);
         }
 #endif
-        if (expected) {
+        if (expected || fallback) {
             setenv(gate,"0",1);
 #ifdef BDSQR_INSTRUMENTED
             if (proxy && stats.limited) ref.call([](auto &&...args){ oracle(args...); });
@@ -79,7 +80,10 @@ template<class T> struct Case {
         if (proxy) used=call([](auto &&...args){ return direct(args...); });
         else
 #endif
-        if constexpr (real) used=call(Rbdsqr_mpfr_cuda); else used=call(Cbdsqr_mpfr_cuda);
+        if (fallback) {
+            if constexpr (real) call(Rbdsqr); else call(Cbdsqr);
+            used=false; // the direct refusal is checked separately
+        } else if constexpr (real) used=call(Rbdsqr_mpfr_cuda); else used=call(Cbdsqr_mpfr_cuda);
         auto fail=[&](const char *field,size_t i) {
             ++errors;
             std::fprintf(stderr,"FAIL %cbdsqr %s %s n=%ld used=%d info=%ld %s[%zu]\n",
@@ -131,7 +135,31 @@ template<class T> void suite(bool small, bool gated) {
     A("U",9,7).test(false,"aggregate budget",true);
 #endif
     unsetenv("MPLAPACK_MPFR_BDSQR_CUDA_HOST_BYTES");
-    for (auto s:{"U","L"}) for (int mask:{1,2,4,7}) A(s,mask==7?33:7,mask).test(true,"quiet");
+    for (auto mode:{"0","1"}) {
+        setenv("MPLAPACK_MPFR_BDSQR_CUDA_WAVE",mode,1);
+        for (auto s:{"U","L"}) for (int mask=1;mask<=7;++mask)
+            A(s,mask==7?33:7,mask).test(true,"quiet");
+        // Opposite endpoint order selects the other chase direction.
+        // A zero interior diagonal forces the relative-accuracy zero shift.
+        for (bool reverse:{false,true}) for (bool zero:{false,true}) {
+            A a("U",67,7);
+            if (reverse) std::reverse(a.d.begin(),a.d.end());
+            if (zero) a.d[30]=0;
+            a.test(true,zero ? "zero shift" : "shifted");
+        }
+        A blocks("U",73,7);
+        blocks.e[34]=blocks.e[36]=0;
+        std::reverse(blocks.d.begin()+37,blocks.d.end());
+        blocks.test(true,"split reversal and ROT");
+    }
+    // Exercise both packet capacities with a rectangular identity target.
+    for (int rows:{703,705}) {
+        A a("U",35,2);
+        a.r=rows; a.lu=rows+2;
+        a.u.assign(a.lu*a.n,T(0.));
+        for (int j=0;j<a.n;++j) a.u[j*(a.lu+1)]=T(1.);
+        a.test(true,"tall identity");
+    }
     A split("U",7,7);
     split.e[1]=split.e[2]=split.e[3]=0;
     split.d[2]=split.d[3]=-4;
@@ -159,6 +187,15 @@ template<class T> void suite(bool small, bool gated) {
     mpfr_set_ui_2exp(part(tiny.c[0]),1,-1537,MPFR_RNDN);
     tiny.c[1]=T(1.);
     tiny.test(false,"hidden product in last download");
+    // The trailing block converges before the isolated leading ROT.
+    A tail("U",67,7);
+    tail.e[1]=0;
+    tail.c[1]=T(1.);
+    A(tail).test(true,"late ROT control");
+    mpfr_set_ui_2exp(part(tail.c[0]),1,-1537,MPFR_RNDN);
+    tail.test(false,"late ROT after waves");
+    tail.test(false,"late ROT public fallback",false,tail,true);
+    unsetenv("MPLAPACK_MPFR_BDSQR_CUDA_WAVE");
     if (mpfr_set_emin(-512) || mpfr_set_emax(128)) std::abort();
     A("U",2,7).test(true,"tight scalar range");
     if (mpfr_set_emin(-511)) std::abort();

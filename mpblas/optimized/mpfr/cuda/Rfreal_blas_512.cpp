@@ -110,7 +110,7 @@ bool solve(const char *c, INTEGER n, mpfr_class *d, mpfr_class *e, Z *z, INTEGER
     constexpr size_t packed = sizeof(F) * (1 + std::is_same_v<Z,mpc_class>);
     constexpr size_t packet = sizeof(mplapack_mpfr_cuda::Rotation512);
     const char *wave = std::getenv("MPLAPACK_MPFR_STEQR_CUDA_WAVE");
-    const unsigned capacity = std::is_same_v<Z,mpfr_class> && (!wave || !std::strcmp(wave,"1"))
+    const unsigned capacity = (!wave || !std::strcmp(wave,"1"))
         ? (m <= 704 ? 32 : 16) : 1;
     // Two pinned batches (eight singles on legacy path), one device batch.
     // Descriptors are fixed-size host fields passed by value at launch.

@@ -16,9 +16,10 @@ struct SteqrTransport {
     virtual void upload(const Limb512 *) = 0;
     virtual Rotation512 *acquire(size_t first = 0, size_t count = 0, bool forward = false) = 0;
     virtual void apply(size_t first, size_t count, bool forward) = 0;
+    virtual void flush() = 0;
     virtual void drain() = 0;
     virtual void download(Limb512 *) = 0;
 };
 __attribute__((visibility("hidden"))) std::unique_ptr<SteqrTransport> steqr_transport(size_t n, bool complex_z, eigen_range, unsigned capacity);
-__attribute__((visibility("hidden"))) std::unique_ptr<SteqrTransport> bdsqr_transport(size_t rows, size_t cols, bool complex_z, eigen_range);
+__attribute__((visibility("hidden"))) std::unique_ptr<SteqrTransport> bdsqr_transport(size_t rows, size_t cols, bool complex_z, eigen_range, unsigned capacity);
 }
