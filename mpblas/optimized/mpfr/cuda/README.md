@@ -146,7 +146,14 @@ physical memory when reported. `MPLAPACK_MPFR_BDSQR_CUDA_HOST_BYTES`
 can lower this cap. This is a preflight estimate, not a reservation; it
 cannot guarantee recovery from GMP allocation failure.
 
-The reference MPFR scalar iteration drives independent streams for active
+`MPLAPACK_MPFR_BDSQR_CUDA_FIXED=1` (default for real and complex) runs the
+reference QR iteration on the host with fixed 512-bit scalars. `0` selects
+the general MPFR iteration. Both use MPFR for the tolerance power and iteration-limit
+calculation. The fixed path declines if emax < 65 (the power before
+clamping may overflow), or if a scalar intermediate leaves the caller's
+range. The usual CPU fallback sees the original operands.
+
+The scalar iteration drives independent streams for active
 VT, U and C. VT and C are transposed without conjugation. Each matrix is
 uploaded and downloaded once. LASR and two-column ROT run on the device;
 sign changes and swaps run on private host copies. Only a successful drain,
@@ -156,12 +163,12 @@ calls, order below two, overlapping active storage or no rotations.
 `MPLAPACK_MPFR_BDSQR_CUDA_VERBOSE=1` reports successful sweep, pair and ROT
 counts and wall seconds for pack, upload, iteration through drain, download
 and replay through commit, plus per-target batches, waves and wait times.
-`MPLAPACK_MPFR_BDSQR_CUDA_WAVE=1` opts both real and complex LASR into the
+`MPLAPACK_MPFR_BDSQR_CUDA_WAVE=1` (default) runs real and complex LASR on the
 STEQR wave schedule, choosing the batch limit independently by NCVT, NRU
 or NCC. Each target reserves two pinned batches and one device batch. ROT
 flushes that target first and always executes separately, even for identity.
-Set `0` for the original one-launch-per-sweep path. Waves default to on for
-`Cbdsqr` and off for `Rbdsqr` (limited by the host MPFR iteration).
+Set `0` for the original one-launch-per-sweep path, independently of the
+host iteration switch.
 The direct device test checks the bool result
 also in quiet mode.
 

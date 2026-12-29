@@ -17,6 +17,11 @@
 
 namespace {
 constexpr auto gate = "MPLAPACK_MPFR_BDSQR_CUDA";
+constexpr auto fixedKey = "MPLAPACK_MPFR_BDSQR_CUDA_FIXED";
+bool expect_fixed() {
+    const char *setting=std::getenv(fixedKey);
+    return !setting || std::string(setting)=="1";
+}
 int errors;
 bool same(mpfr_srcptr a, mpfr_srcptr b) {
     return mpfr_get_prec(a)==mpfr_get_prec(b) && mpfr_signbit(a)==mpfr_signbit(b) &&
@@ -69,7 +74,7 @@ template<class T> struct Case {
         if (expected || fallback) {
             setenv(gate,"0",1);
 #ifdef BDSQR_INSTRUMENTED
-            if (proxy && stats.limited) ref.call([](auto &&...args){ oracle(args...); });
+            if (proxy) ref.call([](auto &&...args){ oracle(args...); });
             else
 #endif
             if constexpr (real) ref.call(Rbdsqr); else ref.call(Cbdsqr);
@@ -91,12 +96,18 @@ template<class T> struct Case {
         };
 #ifdef BDSQR_INSTRUMENTED
         if (proxy) {
+            if (expected && stats.cpu.size()!=stats.gpu.size()) fail("event count",0);
+            for (size_t i=0;expected && i<std::min(stats.cpu.size(),stats.gpu.size());++i) {
+                auto &x=stats.cpu[i], &y=stats.gpu[i];
+                if (x.target!=y.target || x.kind!=y.kind || x.first!=y.first || x.width!=y.width ||
+                    !same(x.cs,y.cs) || !same(x.sn,y.sn)) { fail("rotation",i); break; }
+            }
             if (stats.limited && info<=0) fail("nonconvergence",0);
             if (stats.fault!=none && !stats.injected) fail("fault not reached",0);
             const size_t active = !!v + !!r + !!k;
             if (expected && (stats.uploads!=active || stats.downloads!=active)) fail("transfers",0);
             if (expected && (n==2 ? (stats.rotations!=active || stats.sweeps) : (!stats.sweeps || !stats.pairs))) fail("counts",0);
-            if (!expected && stats.fault==none && stats.allocations) fail("late refusal",0);
+            if (!expected && stats.fault==none && stats.allocations && !stats.expect_scalar_failure) fail("late refusal",0);
         }
 #endif
         if (expected!=used || info!=ref.info) fail("dispatch/info",0);
@@ -135,6 +146,9 @@ template<class T> void suite(bool small, bool gated) {
     A("U",9,7).test(false,"aggregate budget",true);
 #endif
     unsetenv("MPLAPACK_MPFR_BDSQR_CUDA_HOST_BYTES");
+    const char *wave=std::getenv("MPLAPACK_MPFR_BDSQR_CUDA_WAVE");
+    const bool hadWave=wave!=nullptr;
+    const std::string savedWave=wave?wave:"";
     for (auto mode:{"0","1"}) {
         setenv("MPLAPACK_MPFR_BDSQR_CUDA_WAVE",mode,1);
         for (auto s:{"U","L"}) for (int mask=1;mask<=7;++mask)
@@ -175,11 +189,54 @@ template<class T> void suite(bool small, bool gated) {
     auto emin=mpfr_get_emin(), emax=mpfr_get_emax();
     if (mpfr_set_emin(-32765) || mpfr_set_emax(32768)) std::abort();
     A("L",9,7).test(true,"LAPACK range");
+    for (long power:{-8000,8000}) {
+        A scaled("L",9,7);
+        for (auto p:{&scaled.d,&scaled.e}) for (auto &x:*p)
+            mpfr_mul_2si(part(x),part(x),power,MPFR_RNDN);
+        scaled.test(true,"scaled");
+    }
+    A zeros("U",9,7);
+    mpfr_set_zero(part(zeros.d[1]),-1);
+    mpfr_set_zero(part(zeros.e[2]),-1);
+    zeros.test(true,"negative zero");
+    for (int shift:{-508,-505}) {
+        A near("U",7,7);
+        mpfr_set_ui_2exp(part(near.e[3]),1,shift,MPFR_RNDN);
+        near.test(true,"near split threshold");
+    }
     A stale("U",2,7);
     mpfr_set_ui_2exp(part(stale.c[0]),1,1200,MPFR_RNDN);
     A before=stale; // MPC copies can round in the narrower range.
     if (mpfr_set_emin(-1536) || mpfr_set_emax(1200)) std::abort();
     stale.test(false,"C above current emax",false,std::move(before));
+    if (expect_fixed()) {
+        // LASV2 can represent the ratio but not its square.
+        A under("U",2,7);
+        mpfr_set_ui_2exp(part(under.d[0]),1,1000,MPFR_RNDN);
+        under.d[1]=1;
+        under.e[0]=1;
+#ifdef BDSQR_INSTRUMENTED
+        stats={}; stats.expect_scalar_failure=true;
+        A(under).test(false,"scalar underflow",true);
+        if (!stats.uploads || stats.rotations || stats.downloads) ++errors;
+#endif
+        under.test(false,"scalar underflow");
+        under.test(false,"scalar underflow public fallback",false,under,true);
+        // Leading 2x2 overflows LASV2 after the trailing block has submitted.
+        A lateScalar("U",9,7);
+        lateScalar.e[1]=0;
+        // Keep |D[0]|+|E[0]| representable in the initial sminoa scan.
+        mpfr_set_ui_2exp(part(lateScalar.d[0]),3,1197,MPFR_RNDN);
+        mpfr_set_ui_2exp(part(lateScalar.d[1]),15,1196,MPFR_RNDN);
+        mpfr_set_ui_2exp(part(lateScalar.e[0]),1,1199,MPFR_RNDN);
+#ifdef BDSQR_INSTRUMENTED
+        stats={}; stats.expect_scalar_failure=true;
+        A(lateScalar).test(false,"scalar overflow",true);
+        if (!stats.sweeps || stats.downloads) ++errors;
+#endif
+        lateScalar.test(false,"scalar overflow");
+        lateScalar.test(false,"scalar overflow public fallback",false,lateScalar,true);
+    }
     A edge("U",2,7);
     mpfr_set_ui_2exp(part(edge.c[0]),1,1199,MPFR_RNDN);
     edge.test(true,"upper endpoint");
@@ -195,9 +252,12 @@ template<class T> void suite(bool small, bool gated) {
     mpfr_set_ui_2exp(part(tail.c[0]),1,-1537,MPFR_RNDN);
     tail.test(false,"late ROT after waves");
     tail.test(false,"late ROT public fallback",false,tail,true);
-    unsetenv("MPLAPACK_MPFR_BDSQR_CUDA_WAVE");
+    if (hadWave) setenv("MPLAPACK_MPFR_BDSQR_CUDA_WAVE",savedWave.c_str(),1);
+    else unsetenv("MPLAPACK_MPFR_BDSQR_CUDA_WAVE");
     if (mpfr_set_emin(-512) || mpfr_set_emax(128)) std::abort();
     A("U",2,7).test(true,"tight scalar range");
+    if (mpfr_set_emax(64)) std::abort();
+    A("U",2,7).test(!expect_fixed(),"pow overflow");
     if (mpfr_set_emin(-511)) std::abort();
     A("U",2,7).test(false,"epsilon guard");
     if (mpfr_set_emin(emin) || mpfr_set_emax(emax)) std::abort();
@@ -272,8 +332,12 @@ int main(int argc,char **argv) {
             }
         }
     } else {
-        if (mode!="small") suite<REAL>(false,gated);
-        suite<COMPLEX>(mode=="small",gated);
+        // Exercise the inherited setting (including the unset default) first.
+        for (bool alternate:{false,true}) {
+            if (alternate) setenv(fixedKey,expect_fixed()?"0":"1",1);
+            if (mode!="small") suite<REAL>(false,gated);
+            suite<COMPLEX>(mode=="small",gated);
+        }
     }
     std::printf("MPFR BDSQR %s: %d failures\n",mode.c_str(),errors);
     return errors!=0;

@@ -1,6 +1,11 @@
 #pragma once
 #include "../../../../mplapack/optimized/common/bdsqr_cuda_config.h"
 #include "steqr_transport.h"
+#include "bdsqr_fixed.h"
+inline bool bdsqr_fixed() {
+    const char *s = std::getenv(BDSQR_ENV "_FIXED");
+    return !s || !std::strcmp(s,"1");
+}
 #include "mpfr_pack_cuda.h"
 #include <unistd.h>
 
@@ -14,7 +19,7 @@ using EigenRange = mplapack_mpfr_cuda::eigen_range;
 using F512 = mplapack_mpfr_cuda::Limb512;
 unsigned bdsqr_capacity(size_t lanes) {
     const char *wave = std::getenv(BDSQR_ENV "_WAVE");
-    const bool enabled = wave ? !std::strcmp(wave,"1") : std::is_same_v<BdsqrElement,COMPLEX>;
+    const bool enabled = !wave || !std::strcmp(wave,"1");
     return enabled ? (lanes <= 704 ? 32 : 16) : 1;
 }
 // Charge all simultaneously live host buffers before allocating any of them.
@@ -35,7 +40,7 @@ bool bdsqr_fits(mplapack_eigen_cuda::Attempt &attempt, size_t n, size_t v, size_
     constexpr size_t parts = 1 + std::is_same_v<BdsqrElement, COMPLEX>;
     constexpr size_t element = sizeof(BdsqrElement) + parts * 128;
     // D/E/WORK and replay vector (at most n scales and n swaps plus growth).
-    constexpr size_t linear = 6 * (sizeof(REAL) + 128) + 256;
+    const size_t linear = 6 * (sizeof(REAL) + 128 + (bdsqr_fixed() ? 128 : 0)) + 256;
     if (n > left / linear) return false;
     left -= n * linear;
     auto charge = [&](size_t lanes, size_t copies) {

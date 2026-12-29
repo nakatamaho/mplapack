@@ -289,8 +289,25 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
         for (auto &a : t) if (a.gpu) a.gpu->upload(a.packed());
         const auto uploaded = Clock::now();
         INTEGER result = 0;
-        ctx.solve(uplo, n, ncvt, nru, ncc, diag.data(), off.data(), t[0].shadow.data(), t[0].ld(),
-                  t[1].shadow.data(), t[1].ld(), t[2].shadow.data(), t[2].ld(), scratch.data(), result);
+        auto iterate = [&](auto &solver) {
+            return solver.solve(uplo, n, ncvt, nru, ncc, diag.data(), off.data(), t[0].shadow.data(), t[0].ld(),
+                                t[1].shadow.data(), t[1].ld(), t[2].shadow.data(), t[2].ld(), scratch.data(), result);
+        };
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+        if (bdsqr_fixed()) {
+            frb512::BdsqrEvents<BdsqrElement> events{
+                [&](auto... a){ ctx.sweep(a...); }, [&](auto... a){ ctx.rot(a...); },
+                [&](auto... a){ ctx.scale(a...); }, [&](auto... a){ ctx.exchange(a...); },
+#ifdef MPLAPACK_BDSQR_TEST_PROXY
+                bdsqr_test::stats.limited
+#else
+                false
+#endif
+            };
+            if (!iterate(events)) return false;
+        } else
+#endif
+        iterate(ctx);
         if (result < 0 || ctx.lower_pending || (!ctx.sweeps && !ctx.rots)) return false;
         for (auto &a : t) if (a.gpu) a.gpu->drain();
         const auto applied = Clock::now();
