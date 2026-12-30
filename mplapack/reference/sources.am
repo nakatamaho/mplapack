@@ -1,8 +1,11 @@
 # Shared by every autotools optimized backend archive.
-MPLAPACK_OPT_REFERENCE_SOURCES = \
+MPLAPACK_OPT_REFERENCE_SOURCES = $(MPLAPACK_OPT_WITHOUT_BDSQR) \
+../../../mplapack/reference/Rbdsqr.cpp \
+../../../mplapack/reference/Cbdsqr.cpp
+
+MPLAPACK_OPT_WITHOUT_BDSQR = \
 ../../../mplapack/reference/CRrscl.cpp \
 ../../../mplapack/reference/Cbbcsd.cpp \
-../../../mplapack/reference/Cbdsqr.cpp \
 ../../../mplapack/reference/Cgbbrd.cpp \
 ../../../mplapack/reference/Cgbcon.cpp \
 ../../../mplapack/reference/Cgbequ.cpp \
@@ -469,7 +472,6 @@ MPLAPACK_OPT_REFERENCE_SOURCES = \
 ../../../mplapack/reference/RCsum1.cpp \
 ../../../mplapack/reference/Rbbcsd.cpp \
 ../../../mplapack/reference/Rbdsdc.cpp \
-../../../mplapack/reference/Rbdsqr.cpp \
 ../../../mplapack/reference/Rbdsvdx.cpp \
 ../../../mplapack/reference/Rdisna.cpp \
 ../../../mplapack/reference/Rgbbrd.cpp \

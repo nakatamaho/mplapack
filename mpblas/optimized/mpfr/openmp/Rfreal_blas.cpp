@@ -39,6 +39,7 @@
 thread_local mplapack_freal_state mplapack_freal_tls MPLAPACK_FREAL_TLS_MODEL = {0, 0, nullptr};
 std::atomic<unsigned long> mplapack_freal_orphan(0);
 std::atomic<unsigned long> mplapack_freal_done(0);
+std::atomic<unsigned long> mplapack_bdsqr_done(0);
 
 namespace {
 long freal_blas_env(const char *name, long def)
@@ -138,6 +139,11 @@ int freal_blas_precision()
         return frb1536::name##_freal args; \
     case 2048:                                       \
         return frb2048::name##_freal args;
+
+bool mplapack_bdsqr_fixed_cpu()
+{
+    return freal_blas_env("MPLAPACK_MPFR_CPU_BDSQR", 1) == 1 && freal_blas_precision() == 512;
+}
 
 #define MPLAPACK_FREAL_ENTRY(name, params, args) \
     bool name##_freal params                    \

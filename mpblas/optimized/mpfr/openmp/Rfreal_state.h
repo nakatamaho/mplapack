@@ -54,6 +54,7 @@ extern thread_local mplapack_freal_state mplapack_freal_tls MPLAPACK_FREAL_TLS_M
 extern std::atomic<unsigned long> mplapack_freal_orphan;
 // calls done by the kernels (for the tests)
 extern std::atomic<unsigned long> mplapack_freal_done;
+extern std::atomic<unsigned long> mplapack_bdsqr_done;
 // MPLAPACK_MPFR_CPU_FREAL_MIN, read at the first call
 long mplapack_freal_min_work();
 // MPLAPACK_MPFR_CPU_FREAL_L12_PREC: the largest precision for Level 1 and 2

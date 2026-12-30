@@ -62,6 +62,9 @@
 #include "Rfreal_blas.h"
 #include <mplapack.h>
 #include <mplapack_arithmetic_params.h>
+#if FRB_PB == 512
+#include <mplapack_arithmetic_params_double.h>
+#endif
 #include "../../../../mplapack/optimized/common/Rlookahead_common.h"
 
 #if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
@@ -1044,3 +1047,6 @@ inline int rw(const COMPLEX &beta) { return (beta.re.is_zero() && beta.im.is_zer
 } // namespace FRB_NS
 
 #include "Rfreal_blas_drivers.h"
+#if FRB_PB == 512 && !defined(MPLAPACK_MPFR_BDSQR_EVENTS)
+#include "bdsqr_cpu.h"
+#endif

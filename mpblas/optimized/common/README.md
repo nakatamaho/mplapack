@@ -296,6 +296,20 @@ reference code), `Rlamch` converted from MPFR; the routines made of them
 Winograd `Rgemm` has other rounding). Over the BLAS kernels this saves the
 copies of every call (n = 300: 0-10%).
 
+At 512 bits, `Rbdsqr` and `Cbdsqr` with vectors keep D, E, WORK and the
+active rectangles of VT, U and C in fixed precision across sweeps. The scalar
+iteration is shared with the CUDA host implementation. The CPU applies each
+rotation sequence with the same fixed LASR kernels as STEQR, splitting only
+independent rows or columns. Range errors discard the copies and restart the
+original routine. The values-only path is unchanged. Set
+`MPLAPACK_MPFR_CPU_BDSQR=0` to disable this whole-call optimization; the
+usual `MPLAPACK_MPFR_CPU_FREAL` and minimum-work checks also apply.
+Before copying, the driver estimates block sizes using an approximate
+512-bit deflation threshold. It sums `m*m` for blocks of order `m >= 3`
+(LASV2 solves pairs directly). The sum must reach `n*n/2`, and the sum
+times `NCVT + NRU + NCC` must meet `MPLAPACK_MPFR_CPU_FREAL_MIN`.
+Unsafe integer index products go straight to the original driver.
+
 `Rsteqr` and `Csteqr` also run as whole calls in `fr` / `fc`, including the
 plane rotations. `compz="N"` does not copy `Z` or `WORK`; `compz="I"`
 initializes `Z` without reading it. A standalone `Rlasr` or `Clasr` call uses

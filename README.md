@@ -116,6 +116,12 @@ BSD-style license, supplemental to the original LAPACK license.
   see [binary128_binary80_type_support.md](binary128_binary80_type_support.md))
 * **binary80** (80-bit extended precision; Intel/AMD x86 only)
 
+The [optimized MPFR CPU library](mpblas/optimized/common/README.md) uses
+fixed-size arithmetic for 512-bit `Rbdsqr` and `Cbdsqr` with vectors
+when estimated sweep work meets the usual minimum and is at least half
+that of an unsplit matrix. Blocks of order two require no sweeps.
+Set `MPLAPACK_MPFR_CPU_BDSQR=0` to restore the original driver.
+
 The [MPFR CUDA library](mpblas/optimized/mpfr/cuda/README.md) reduces
 matrices on one GPU at 512 bits with 1 to 8 CPU threads: `Rsytrd` and `Chetrd`
 from n = 128, `Rgebrd` and `Cgebrd` from min(m,n) = 192.

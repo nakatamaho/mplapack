@@ -1,5 +1,9 @@
 # MPLAPACK – unreleased changes
 
+## CPU LAPACK dispatch
+
+- Use the fixed 512-bit MPFR iteration and STEQR rotation kernels for CPU `Rbdsqr` and `Cbdsqr` with vectors. Skip matrix copies below half the unsplit sweep estimate (excluding direct two-element solves), check index bounds at the configured integer width, and retry the original driver on range failure. Set `MPLAPACK_MPFR_CPU_BDSQR=0` to disable.
+
 ## CUDA LAPACK dispatch
 
 - Add shared-memory rotation windows for dd, td and qd CUDA `Rsteqr`, `Csteqr`, `Rbdsqr` and `Cbdsqr`. Batch sweeps by default for dd STEQR and BDSQR and td STEQR. Set `MPLAPACK_<T>_{STEQR,BDSQR}_CUDA_WAVE=1` to opt in elsewhere or `0` to restore single sweeps.

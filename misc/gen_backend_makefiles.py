@@ -120,6 +120,11 @@ def values(name, traits, conf):
     # every optimized library)
     v["opt_rgemm_sources"] = ""
     freal = c.get("freal", "no") == "yes"
+    v["opt_lapack_sources"] = "$(MPLAPACK_OPT_REFERENCE_SOURCES)"
+    if freal:
+        v["opt_lapack_sources"] = ("$(MPLAPACK_OPT_WITHOUT_BDSQR) "
+            "../../../mplapack/optimized/mpfr/Rbdsqr.cpp ../../../mplapack/optimized/mpfr/Cbdsqr.cpp "
+            "../../../mplapack/optimized/mpfr/bdsqr_dispatch.h openmp/bdsqr_cpu.h openmp/bdsqr_iteration.h")
     if freal:
         v["opt_rgemm_sources"] = " openmp/Rgemm_freal_omp.cpp openmp/Rgemm_freal_x86.cpp openmp/Rgemm_freal_generic.cpp \\\nopenmp/Rfreal_blas.cpp openmp/Rfreal_blas_128.cpp openmp/Rfreal_blas_192.cpp openmp/Rfreal_blas_256.cpp openmp/Rfreal_blas_320.cpp openmp/Rfreal_blas_384.cpp openmp/Rfreal_blas_448.cpp openmp/Rfreal_blas_512.cpp openmp/Rfreal_blas_576.cpp openmp/Rfreal_blas_640.cpp openmp/Rfreal_blas_704.cpp openmp/Rfreal_blas_768.cpp openmp/Rfreal_blas_832.cpp openmp/Rfreal_blas_896.cpp openmp/Rfreal_blas_960.cpp openmp/Rfreal_blas_1024.cpp openmp/Rfreal_blas_1536.cpp openmp/Rfreal_blas_2048.cpp"
     # Program names carry the backend: their objects of ../common/test/*.cpp
@@ -154,6 +159,14 @@ def values(name, traits, conf):
                   "Rblas_triangle_test_double_LDADD = libmplapack_double_opt.la $(libmplapack_double_opt_la_LIBADD)"]
     if freal:
         programs += ["Rgemm_freal_test", "Rfreal_blas_test"]
+        for bd in ("bdsqr_cpu_test", "bdsqr_cpu_limit"):
+            programs.append(bd)
+            tests += [bd + "_SOURCES = test/bdsqr_cpu_test.cpp",
+                      bd + "_CPPFLAGS = $(libmplapack_%%b%%_opt_la_CPPFLAGS)",
+                      bd + "_LDFLAGS = -static",
+                      bd + "_LDADD = libmplapack_%%b%%_opt.la $(libmplapack_%%b%%_opt_la_LIBADD)"]
+        tests += ["bdsqr_cpu_limit_SOURCES += openmp/Rfreal_blas_512.cpp",
+                  "bdsqr_cpu_limit_CPPFLAGS += -DBDSQR_TEST_LIMIT"]
         tests += ["# The fixed-precision Rgemm kernels (openmp/Rgemm_freal_*.cpp) against",
                   "# openmp/Rgemm_*_omp.cpp, bit for bit.",
                   "Rgemm_freal_test_SOURCES = test/Rgemm_freal_test.cpp",
@@ -256,6 +269,9 @@ def values(name, traits, conf):
               "Rblas1_fast_test_%%b%%_LDFLAGS = -static" + (" $(QD_RPATH_LDFLAGS)" if qd else ""),
               "Rblas1_fast_test_%%b%%_LDADD = libmplapack_%%b%%_opt.la $(libmplapack_%%b%%_opt_la_LIBADD)"]
     runners = programs.copy()
+    if name == "mpfr":
+        runners.append("check-bdsqr-disabled.sh")
+        tests.append("dist_check_SCRIPTS = check-bdsqr-disabled.sh")
     if name == "dd":
         # Only the library should see the hook, not the included scalar oracle.
         v["opt_cxxflags"].append("libmplapack_dd_opt_la_CXXFLAGS += -DMPLAPACK_USE_RCHASE")

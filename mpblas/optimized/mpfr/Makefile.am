@@ -97,7 +97,7 @@ Raxpy.cpp Raxpy_ref.cpp openmp/Raxpy_omp.cpp \
 ../common/blas/iCamax.cpp ../common/blas/iCamax_omp.cpp \
 ../common/blas/iRamax.cpp ../common/blas/iRamax_omp.cpp \
 ../../reference/mplapackinit.cpp \
-$(MPLAPACK_OPT_REFERENCE_SOURCES) \
+$(MPLAPACK_OPT_WITHOUT_BDSQR) ../../../mplapack/optimized/mpfr/Rbdsqr.cpp ../../../mplapack/optimized/mpfr/Cbdsqr.cpp ../../../mplapack/optimized/mpfr/bdsqr_dispatch.h openmp/bdsqr_cpu.h openmp/bdsqr_iteration.h \
 ../../../mplapack/optimized/common/Rlaswp.cpp \
 ../../../mplapack/optimized/common/Claswp.cpp \
 ../../../mplapack/optimized/common/Rgetrf.cpp \
@@ -129,7 +129,7 @@ endif
 
 # Parallel Level 1/2/3 BLAS (../common/blas), real and complex:
 # bit-identical to the reference routines.
-check_PROGRAMS = Rblas1_fast_test_mpfr Rblas_omp_test_mpfr Cblas_omp_test_mpfr Rlapack_omp_test_mpfr Rgemm_winograd_omp_test_mpfr Rgemm_freal_test Rfreal_blas_test
+check_PROGRAMS = Rblas1_fast_test_mpfr Rblas_omp_test_mpfr Cblas_omp_test_mpfr Rlapack_omp_test_mpfr Rgemm_winograd_omp_test_mpfr Rgemm_freal_test Rfreal_blas_test bdsqr_cpu_test bdsqr_cpu_limit
 Rblas_omp_test_mpfr_SOURCES = ../common/test/Rblas_omp_test.cpp
 Rblas_omp_test_mpfr_CPPFLAGS = $(libmplapack_mpfr_opt_la_CPPFLAGS)
 Rblas_omp_test_mpfr_LDFLAGS = -static
@@ -148,6 +148,16 @@ Rgemm_winograd_omp_test_mpfr_SOURCES = ../common/test/Rgemm_winograd_omp_test.cp
 Rgemm_winograd_omp_test_mpfr_CPPFLAGS = $(libmplapack_mpfr_opt_la_CPPFLAGS)
 Rgemm_winograd_omp_test_mpfr_LDFLAGS = -static
 Rgemm_winograd_omp_test_mpfr_LDADD = libmplapack_mpfr_opt.la $(libmplapack_mpfr_opt_la_LIBADD)
+bdsqr_cpu_test_SOURCES = test/bdsqr_cpu_test.cpp
+bdsqr_cpu_test_CPPFLAGS = $(libmplapack_mpfr_opt_la_CPPFLAGS)
+bdsqr_cpu_test_LDFLAGS = -static
+bdsqr_cpu_test_LDADD = libmplapack_mpfr_opt.la $(libmplapack_mpfr_opt_la_LIBADD)
+bdsqr_cpu_limit_SOURCES = test/bdsqr_cpu_test.cpp
+bdsqr_cpu_limit_CPPFLAGS = $(libmplapack_mpfr_opt_la_CPPFLAGS)
+bdsqr_cpu_limit_LDFLAGS = -static
+bdsqr_cpu_limit_LDADD = libmplapack_mpfr_opt.la $(libmplapack_mpfr_opt_la_LIBADD)
+bdsqr_cpu_limit_SOURCES += openmp/Rfreal_blas_512.cpp
+bdsqr_cpu_limit_CPPFLAGS += -DBDSQR_TEST_LIMIT
 # The fixed-precision Rgemm kernels (openmp/Rgemm_freal_*.cpp) against
 # openmp/Rgemm_*_omp.cpp, bit for bit.
 Rgemm_freal_test_SOURCES = test/Rgemm_freal_test.cpp
@@ -165,7 +175,8 @@ Rblas1_fast_test_mpfr_CPPFLAGS = $(libmplapack_mpfr_opt_la_CPPFLAGS)
 Rblas1_fast_test_mpfr_CXXFLAGS = $(DD_CXXFLAGS)
 Rblas1_fast_test_mpfr_LDFLAGS = -static
 Rblas1_fast_test_mpfr_LDADD = libmplapack_mpfr_opt.la $(libmplapack_mpfr_opt_la_LIBADD)
-TESTS = Rblas1_fast_test_mpfr Rblas_omp_test_mpfr Cblas_omp_test_mpfr Rlapack_omp_test_mpfr Rgemm_winograd_omp_test_mpfr Rgemm_freal_test Rfreal_blas_test
+dist_check_SCRIPTS = check-bdsqr-disabled.sh
+TESTS = Rblas1_fast_test_mpfr Rblas_omp_test_mpfr Cblas_omp_test_mpfr Rlapack_omp_test_mpfr Rgemm_winograd_omp_test_mpfr Rgemm_freal_test Rfreal_blas_test bdsqr_cpu_test bdsqr_cpu_limit check-bdsqr-disabled.sh
 
 # Shared LU / Cholesky verification gates (default mode; also run with
 # MPLAPACK_LAPACK_FAST=1 to check the opt-in algorithm).
