@@ -5,7 +5,7 @@
 
 #include "cuda_host_memory.h"
 namespace mplapack_eigen_cuda {
-static std::atomic<size_t> staged{0};
+static HostBudget staged;
 #ifdef MPLAPACK_BUILD_WITH_MPFR
 static constexpr size_t cap = size_t(3) << 30;
 #else
@@ -14,7 +14,7 @@ static constexpr size_t cap = size_t(2) << 30;
 
 Attempt::Attempt() : clean(cudaPeekAtLastError() == cudaSuccess) {}
 Attempt::~Attempt() {
-    if (held) staged.fetch_sub(held);
+    if (held) staged.release(held);
     // Outlive all streams and buffers, including on exceptional decline.
     if (clean) (void)cudaGetLastError();
 }
@@ -34,17 +34,12 @@ static bool device_available() {
 }
 
 bool Attempt::reserve(size_t host, size_t device, const char *verbose_name, size_t limit) {
-    if (!clean) return false;
-    if (limit > cap) limit = cap;
+    if (!clean || held) return false;
     if (!host_fits(host, limit, std::nullopt, verbose_name)) return false;
     if (!device_available()) return false;
     size_t avail, total;
     if (device && (cudaMemGetInfo(&avail, &total) != cudaSuccess || device > avail - avail/8)) return false;
-    if (!host_fits(host, limit, available_host_bytes(), verbose_name)) return false;
-    size_t used = staged.load();
-    do {
-        if (!host_fits(host, cap - used, std::nullopt, verbose_name)) return false;
-    } while (!staged.compare_exchange_weak(used, used + host));
+    if (!staged.reserve(host, cap, limit, available_host_bytes, verbose_name)) return false;
     held = host;
     return true;
 }

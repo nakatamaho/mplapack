@@ -4,6 +4,8 @@
 
 - Add shared-memory rotation windows for dd, td and qd CUDA `Rsteqr`, `Csteqr`, `Rbdsqr` and `Cbdsqr`. Batch sweeps by default for dd STEQR and BDSQR and td STEQR. Set `MPLAPACK_<T>_{STEQR,BDSQR}_CUDA_WAVE=1` to opt in elsewhere or `0` to restore single sweeps.
 
+- Limit new and outstanding CUDA LAPACK staging per backend to half of currently available host memory, including visible Linux cgroup v2/v1 limits. Use 2 GiB (DD/TD/QD) or 3 GiB (MPFR) only when availability is unknown. Device checks and `MPLAPACK_MPFR_BDSQR_CUDA_HOST_BYTES` still apply.
+
 - Add a fixed 512-bit host QR iteration for MPFR CUDA `Rbdsqr` and `Cbdsqr` with vectors. `MPLAPACK_MPFR_BDSQR_CUDA_FIXED=1` is the default; `0` restores the general MPFR iteration. Scalar range failures discard private results and retry on CPU. The GPU path is now the default from n = 64 instead of 512 with up to 8 CPU threads.
 
 - Add streaming rotation waves for MPFR-512 CUDA `Rsteqr` and `Csteqr` (`COMPZ=V`) and `Rbdsqr` and `Cbdsqr` (VT, U and C). `MPLAPACK_MPFR_STEQR_CUDA_WAVE` and `MPLAPACK_MPFR_BDSQR_CUDA_WAVE` default to `1` for real and complex; `0` restores single sweeps. Report packet waits separately.

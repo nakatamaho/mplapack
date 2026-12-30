@@ -2,6 +2,7 @@ SUBDIRS = gmp mpfr qd dd td double binary80 binary128
 
 check_PROGRAMS = eigen_cuda_policy_test
 TESTS = $(check_PROGRAMS)
+eigen_cuda_policy_test_LDFLAGS = $(AM_LDFLAGS) -pthread
 eigen_cuda_policy_test_SOURCES = common/test/eigen_cuda_policy_test.cpp
 
 EXTRA_DIST = README.md common/README.md common/Rlookahead_common.h common/Rpotrf_common.h common/Rgetrf_common.h \

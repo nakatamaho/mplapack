@@ -3,6 +3,11 @@
 #include <string>
 #include <cstdio>
 #include <initializer_list>
+#include <condition_variable>
+#include <thread>
+#ifdef __linux__
+#include <filesystem>
+#endif
 
 #define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "line %d: %s\n", __LINE__, #expr); return 1; } } while (0)
 
@@ -24,6 +29,117 @@ int main() {
     CHECK(!host_fits(101, 100, 1000));
     CHECK(host_fits(100, 100, std::nullopt));
     CHECK(!host_fits(101, 100, std::nullopt));
+
+    CHECK(free_page_bytes(0, 4096) == 0);
+    CHECK(!free_page_bytes(-1, 4096));
+    CHECK(!free_page_bytes(1, 0));
+#ifdef __linux__
+    namespace fs = std::filesystem;
+    char tmp[] = "policy-XXXXXX";
+    CHECK(mkdtemp(tmp));
+    const fs::path proc(tmp), root = proc / "cg test", child = root / "job";
+    const auto mount = proc.string() + "/cg\\040test";
+    fs::create_directories(child);
+    std::ofstream(proc / "cgroup") << "0::/slice/job\n";
+    std::ofstream(proc / "mountinfo") << "1 2 0:3 /slice " << mount << " rw shared:1 - cgroup2 none rw\n";
+    auto live = [&] { return clamp_cgroups(200, proc.string()); };
+    std::ofstream(child / "memory.max") << "max\n";
+    CHECK(live() == 200);
+    std::ofstream(root / "memory.max") << "300\n";
+    std::ofstream(root / "memory.current") << "210\n";
+    CHECK(live() == 90);
+    std::ofstream(child / "memory.max") << "100\n";
+    CHECK(live() == 90); // missing usage
+    std::ofstream(child / "memory.current") << "105\n";
+    CHECK(live() == 0);
+    std::ofstream(child / "memory.stat") << "file 80\ninactive_file 25\n";
+    CHECK(live() == 20);
+    CHECK(clamp_cgroups(10, proc.string()) == 10);
+    std::ofstream(proc / "cgroup") << "0::/\n4:cpu,memory:/job\n";
+    std::ofstream(proc / "mountinfo") << "1 2 0:3 / " << mount << " rw - cgroup none rw,cpu,memory\n";
+    std::ofstream(child / "memory.limit_in_bytes") << "9223372036854771712\n";
+    std::ofstream(child / "memory.usage_in_bytes") << "50\n";
+    CHECK(!clamp_cgroups({}, proc.string()));
+    std::ofstream(root / "memory.limit_in_bytes") << "130\n";
+    std::ofstream(root / "memory.usage_in_bytes") << "60\n";
+    CHECK(live() == 70);
+    std::ofstream(child / "memory.limit_in_bytes") << "50\n";
+    CHECK(live() == 0);
+    std::ofstream(proc / "mountinfo").close();
+    CHECK(!live()); // No mount for the memory controller.
+    std::ofstream(proc / "cgroup") << "4:cpu:/job\n";
+    CHECK(live() == 200);
+
+    const auto cg = proc / "cg";
+    fs::create_directories(cg / "sub");
+    std::ofstream(cg / "sub/memory.max") << "600\n";
+    std::ofstream(cg / "sub/memory.current") << "400\n";
+    std::ofstream(proc / "cgroup") << "0::/\n";
+    std::ofstream(proc / "mountinfo") << "1 2 0:3 /.. " << cg.string() << " rw - cgroup2 none rw\n";
+    CHECK(!clamp_cgroups(15000, proc.string()));
+
+    std::ofstream(proc / "cgroup") << "0::/sub\n";
+    const auto ordinary = "1 2 0:3 / " + cg.string() + " rw - cgroup2 none rw\n";
+    const auto unrelated = "3 2 0:3 /other " + mount + " rw - cgroup2 none rw\n";
+    std::ofstream(proc / "mountinfo") << ordinary << unrelated;
+    CHECK(clamp_cgroups(15000, proc.string()) == 200);
+    std::ofstream(proc / "mountinfo") << unrelated << ordinary;
+    CHECK(clamp_cgroups(15000, proc.string()) == 200);
+    std::ofstream(proc / "mountinfo") << unrelated;
+    CHECK(!clamp_cgroups(15000, proc.string()));
+    fs::remove_all(proc);
+#endif
+
+    HostBudget budget;
+    auto take = [&](size_t need, std::optional<size_t> live, size_t limit = SIZE_MAX) {
+        return budget.reserve(need, 30, limit, [=] { return live; });
+    };
+    CHECK(!take(1, 0));
+    CHECK(!take(31, std::nullopt));
+    CHECK(take(20, std::nullopt));
+    CHECK(!take(11, std::nullopt));
+    CHECK(take(10, std::nullopt));
+    budget.release(30);
+    CHECK(!take(60, 200, 59));
+    CHECK(take(60, 200, 60)); // above fallback, local limit inclusive
+    CHECK(!take(60, 200));    // first reservation not yet faulted in
+    CHECK(!take(40, 140));    // external pressure before first reservation faults in
+    CHECK(!take(10, 139));
+    CHECK(!take(1, std::nullopt)); // used exceeds fallback
+    CHECK(take(10, 140));
+    budget.release(60);
+    CHECK(take(140, 300));    // live availability grew
+    budget.release(150);
+    CHECK(take(150, 301));
+    budget.release(150);
+    CHECK(take(SIZE_MAX / 2, SIZE_MAX));
+    CHECK(!take(SIZE_MAX, SIZE_MAX));
+    budget.release(SIZE_MAX / 2);
+
+    constexpr int count = 8;
+    std::thread threads[count];
+    std::mutex gate;
+    std::condition_variable cv;
+    int ready = 0, attempted = 0, admitted = 0;
+    for (auto &thread : threads) thread = std::thread([&] {
+        std::unique_lock<std::mutex> lock(gate);
+        ++ready;
+        cv.notify_all();
+        cv.wait(lock, [&] { return ready == count; });
+        lock.unlock();
+        bool held = budget.reserve(25, 30, SIZE_MAX, [] { return std::optional<size_t>(200); });
+        lock.lock();
+        admitted += held;
+        ++attempted;
+        cv.notify_all();
+        cv.wait(lock, [&] { return attempted == count; });
+        lock.unlock();
+        if (held) budget.release(25);
+    });
+    for (auto &thread : threads) thread.join();
+    CHECK(admitted == 4);
+    CHECK(take(100, 200));
+    budget.release(100);
 
     const char *key = "TEST_ROUTINE_CUDA", *minimum = "TEST_ROUTINE_CUDA_MIN", *cuda = "TEST_CUDA";
     const char *mpfr_key="MPLAPACK_MPFR_SYTRD_CUDA";
