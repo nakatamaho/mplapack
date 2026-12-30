@@ -130,14 +130,15 @@ specified in workspace. Run `mpfr_cuda_sytrd_device_test` with and without
 
 ## Resident singular vectors (BDSQR)
 
-Automatic from n=512 at 1–8 threads when each active width is at least
+Automatic from n=64 at 1–8 threads when each active width is at least
 min(n,64); explicit mode bypasses this width test.
 
 `MPLAPACK_MPFR_BDSQR_CUDA=1` enables `Rbdsqr_mpfr_cuda` and
 `Cbdsqr_mpfr_cuda` on one device. The inclusive order threshold
-`MPLAPACK_MPFR_BDSQR_CUDA_MIN` defaults to 512 (experimental, not a
-measured crossover). Set it to 2 and `MPLAPACK_MPFR_CPU_FREAL_MIN=0`
-to exercise small blocks. The STEQR device, arithmetic and CPU freal
+`MPLAPACK_MPFR_BDSQR_CUDA_MIN` defaults to 64, and to 2 in explicit mode.
+With both full vector sets, four CPU threads and one V100, the GPU path was
+faster at every measured order from 32 on. Set
+`MPLAPACK_MPFR_CPU_FREAL_MIN=0` to exercise the smallest blocks. The STEQR device, arithmetic and CPU freal
 requirements above apply, including the n³ work gate. BDSQR also requires
 `MPLAPACK_MPFR_CPU_FREAL_L12_PREC` ≥ 512, the default BLAS blocking plan,
 no forced runtime CUDA and no Winograd cutoff. WORK is output storage:

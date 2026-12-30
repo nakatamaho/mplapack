@@ -34,7 +34,7 @@ inline bool eligible(Routine routine, const char *key, const char *minimum, cons
             threshold = std::strtol(s, &end, 10);
             if (errno || end == s || *end || threshold < 0) return false;
         } else if (mode) {
-            threshold = mpfr_trd ? 33 : b==lapack_cuda::mpfr && op==lapack_cuda::bdsqr ? 512 : rotations ? 2 : 129;
+            threshold = mpfr_trd ? 33 : rotations ? 2 : 129;
         } else threshold = lapack_cuda::minimum(b,op,complex,lapack_cuda::threads());
     }
     if (!lapack_cuda::meets(n,threshold)) return false;
