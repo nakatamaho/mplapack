@@ -24,7 +24,7 @@
 namespace mplapack_rotations {
 static cudaError_t failure = cudaSuccess;
 template<class S, class E>
-std::unique_ptr<Resident<S,E>> impossible_rows(size_t, size_t) {
+std::unique_ptr<Resident<S,E>> impossible_rows(size_t, size_t, size_t) {
     size_t avail, total;
     void *p = nullptr;
     if (cudaMemGetInfo(&avail, &total) == cudaSuccess) {

@@ -88,6 +88,16 @@ To repeat this in a clean environment run
 with `Rfactor.<backend>_cuda_total` binaries of the same build. In its output
 Rgetrf denotes the composed public driver, not the factor alone.
 
+For DD, TD and QD, `<P>_STEQR_CUDA_WAVE` and `<P>_BDSQR_CUDA_WAVE` select
+rotation batching independently of dispatch (`1` window, `0` single sweeps).
+For both real and complex routines, STEQR defaults to `1` for DD and TD;
+BDSQR defaults to `1` for DD only. All other expansion defaults are `0`
+for these switches. QD windows are experimental: performance was measured
+only at n = 2048 and is unverified at other sizes.
+Each active matrix uses two pinned host packets and one device
+packet in window mode, sized for 32 sweeps (DD) or 16 (TD/QD). Short batches
+still use the single-sweep kernel.
+
 STEQR requires COMPZ=V. Automatic BDSQR needs at least one active matrix and
 each nonzero NCVT, NRU, NCC ≥ min(n,64). Existing argument, workspace,
 precision, device, memory and disable checks always take precedence.
