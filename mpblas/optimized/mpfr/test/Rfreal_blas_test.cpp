@@ -35,6 +35,7 @@
 // calls they decline (NaN, Inf, another precision, a complex division,
 // overflow, rounding mode) give the MPFR result.
 
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
@@ -56,6 +57,7 @@
 #include "../openmp/Rfreal_blas.h"
 #include <mpblas.h>
 #include <mplapack.h>
+#include "../../common/Rblas_split_common.h"
 
 #include "../openmp/Rgemm_freal.h"
 #define MPFREAL_NS scalar_test
@@ -471,6 +473,116 @@ void level3(long m, long n, long k)
                         }
                 }
         }
+}
+
+void panel_schedule()
+{
+    using namespace mplapack_blas;
+    auto check = [](bool ok, const char *what) {
+        ++checks;
+        if (!ok) {
+            ++failures;
+            std::printf("FAIL panel schedule: %s\n", what);
+        }
+    };
+    const char *env = std::getenv("MPLAPACK_BLAS_OMP");
+    const std::string saved = env ? env : "";
+    const bool present = env != nullptr;
+    for (auto bucket : {std::pair<int, int>{128, 512}, {256, 256}, {512, 160}, {1024, 64}, {2048, 32}}) {
+        unsetenv("MPLAPACK_BLAS_OMP_MIN");
+        setenv("MPLAPACK_BLAS_OMP", "1", 1);
+        const long g = mplapack_freal_panel_grain(bucket.first);
+        check(g == bucket.second, "precision grain");
+        for (int t : {1, 2, 3, 4, 8, 32, 128}) {
+            const int launch = t <= 4 ? 2 : t / 2;
+            for (int k = 2; k <= t + 1; ++k) {
+                check(blas_split_threads(k * g - 1, 256, g, t, false) == (k <= launch ? 1 : k - 1), "below boundary");
+                check(blas_split_threads(k * g, 256, g, t, false) == (k < launch ? 1 : std::min(k, t)), "at boundary");
+            }
+            for (int parts : {0, 1, 2, 3})
+                check(blas_split_threads(256 * g, parts, g, t, false) == std::max(1, std::min(parts, t)), "output cap");
+        }
+        setenv("MPLAPACK_BLAS_OMP", "0", 1);
+        check(blas_split_threads(256 * g, 256, g, 128, false) == 1, "disabled");
+        setenv("MPLAPACK_BLAS_OMP", "1", 1);
+        setenv("MPLAPACK_BLAS_OMP_MIN", "9999", 1);
+        const long legacy = mplapack_freal_panel_grain(bucket.first);
+        check(legacy == 0 && blas_split_threads(9998, 8, legacy, 4, false) == 1 &&
+              blas_split_threads(9999, 2, legacy, 4, true) == 4, "explicit threshold");
+    }
+    unsetenv("MPLAPACK_BLAS_OMP_MIN");
+#ifdef _OPENMP
+    const int threads = omp_get_max_threads();
+    if (threads >= 2 && omp_get_thread_limit() >= 2) {
+        const int levels = omp_get_max_active_levels(), dynamic = omp_get_dynamic();
+        omp_set_dynamic(0);
+        omp_set_num_threads(2);
+        const long g = mplapack_freal_panel_grain(512);
+        auto check_nested = [&](bool active, const char *what) {
+            omp_set_num_threads(2); // Override the nested limit in e.g. OMP_NUM_THREADS=2,1.
+            check(omp_get_level() != 0 && !!omp_in_parallel() == active &&
+                  !blas_split(4096, 64, [](long, long) {}, g), what);
+            check(blas_split(65536, 64, [](long, long) {}), "legacy nesting");
+        };
+        for (int limit : {1, 2}) {
+            omp_set_max_active_levels(limit);
+#pragma omp parallel if(0)
+            { check_nested(false, "grain split inside parallel if(0)"); }
+#pragma omp parallel num_threads(1)
+            { check_nested(false, "grain split inside parallel num_threads(1)"); }
+#pragma omp parallel
+            {
+#pragma omp single
+                { check_nested(true, "nested grain split"); }
+            }
+        }
+        const int team = std::min({threads, omp_get_thread_limit(), 4});
+        omp_set_num_threads(team);
+        std::atomic<int> seen{0}, calls{0};
+        const bool split = blas_split(2 * g, 63, [&](long lo, long hi) {
+            ++calls;
+            const int id = omp_get_thread_num();
+            if (omp_get_num_threads() == team && ((id == 0 && lo == 0 && hi == 32) || (id == 1 && lo == 32 && hi == 63)))
+                seen.fetch_or(1 << id);
+        }, g);
+        check(split && calls == 2 && seen == 3, "two static chunks on full team");
+        omp_set_max_active_levels(levels);
+        omp_set_num_threads(threads);
+        omp_set_dynamic(dynamic);
+    }
+#endif
+    if (present)
+        setenv("MPLAPACK_BLAS_OMP", saved.c_str(), 1);
+    else
+        unsetenv("MPLAPACK_BLAS_OMP");
+}
+
+// Exercise the default (not forced) panel splits against the serial code.
+void panel_edges(long grain)
+{
+    unsetenv("MPLAPACK_BLAS_OMP_MIN");
+    const long n = 4;
+    const R a = rs(3), b = rs(3);
+    const C c = cs(3), d = cs(3);
+    for (long workers : {2, 3, 4}) {
+        for (long center : {workers * grain / n, workers * grain / (4 * n)}) {
+            for (long m : {center - 1, center, center + 1}) {
+                const long lda = m + 1;
+                for (long iy : {1, -2}) {
+                    const extent y(m, iy);
+                    const std::string w = tag({"panel"}, {m, n, iy});
+                    for (const char *t : TR) {
+                        run_case("Rgemv", w + t, {lda * n, m, y}, {}, false, [&](bufs &x, bool lib) { CALL(Rgemv, (t, m, n, a, x.r[0].data(), lda, x.r[1].data(), 1, b, x.r[2].data(), iy)); });
+                        run_case("Cgemv", w + t, {}, {lda * n, m, y}, false, [&](bufs &x, bool lib) { CALL(Cgemv, (t, m, n, c, x.c[0].data(), lda, x.c[1].data(), 1, d, x.c[2].data(), iy)); });
+                    }
+                    run_case("Rger", w, {m, y, lda * n}, {}, false, [&](bufs &x, bool lib) { CALL(Rger, (m, n, a, x.r[0].data(), 1, x.r[1].data(), iy, x.r[2].data(), lda)); });
+                    run_case("Cgerc", w, {}, {m, y, lda * n}, false, [&](bufs &x, bool lib) { CALL(Cgerc, (m, n, c, x.c[0].data(), 1, x.c[1].data(), iy, x.c[2].data(), lda)); });
+                    run_case("Cgeru", w, {}, {m, y, lda * n}, false, [&](bufs &x, bool lib) { CALL(Cgeru, (m, n, c, x.c[0].data(), 1, x.c[1].data(), iy, x.c[2].data(), lda)); });
+                }
+            }
+        }
+    }
+    setenv("MPLAPACK_BLAS_OMP_MIN", "1", 1);
 }
 
 void level2(long m, long n, long kl, long ku)
@@ -1392,6 +1504,7 @@ int main()
 #define CHECK_SCALARS(P) scalar_test::div_sqrt<P>();
     MPFREAL_PRECISIONS(CHECK_SCALARS)
 #undef CHECK_SCALARS
+    panel_schedule();
     gmp_randinit_default(gstate);
     gmp_randseed_ui(gstate, 20261123);
     setenv("MPLAPACK_MPFR_CPU_FREAL_MIN", "1", 1);
@@ -1414,6 +1527,8 @@ int main()
             level3(9, 12, 6);
             if (big)
                 level3(33, 31, 17);
+            if (omp && (p == 128 || p == 512))
+                panel_edges(p == 128 ? 512 : 160);
             level2(9, 7, 2, 1);
             if (big)
                 level2(40, 33, 3, 5);

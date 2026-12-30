@@ -53,5 +53,18 @@ bool Rgemv_omp(const char *trans, INTEGER const m, INTEGER const n, REAL const a
     blas_call<REAL> c;
     if (!make_gemv<REAL>(c, ls, trans, m, n, alpha, a, lda, x, incx, beta, y, incy))
         return false;
+#ifdef MPLAPACK_FREAL_INSTANCE
+    // Split reference calls, not individual lanes: reuse alpha*x(j) across rows.
+    if (const long grain = panel::grain()) {
+        const long parts = c.s.trans ? n : m;
+        return blas_split(c.work, parts, [&](long lo, long hi) {
+            REAL *out = y + (incy > 0 ? lo : hi - parts) * incy;
+            if (c.s.trans)
+                Rgemv_reference_cpu(trans, m, hi - lo, alpha, a + lo * lda, lda, x, incx, beta, out, incy);
+            else
+                Rgemv_reference_cpu(trans, hi - lo, n, alpha, a + lo, lda, x, incx, beta, out, incy);
+        }, grain);
+    }
+#endif
     return blas_cpu(c);
 }

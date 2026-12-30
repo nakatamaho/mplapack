@@ -53,5 +53,13 @@ bool Rger_omp(INTEGER const m, INTEGER const n, REAL const alpha, REAL *x, INTEG
     blas_call<REAL> c;
     if (!make_rank<REAL>(c, ls, 0, "U", m, n, alpha, x, incx, y, incy, a, lda))
         return false;
+#ifdef MPLAPACK_FREAL_INSTANCE
+    if (const long grain = panel::grain()) {
+        return blas_split(c.work, n, [&](long lo, long hi) {
+            REAL *ys = y + (incy > 0 ? lo : hi - n) * incy;
+            Rger_reference_cpu(m, hi - lo, alpha, x, incx, ys, incy, a + lo * lda, lda);
+        }, grain);
+    }
+#endif
     return blas_cpu(c);
 }

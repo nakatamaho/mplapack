@@ -37,7 +37,10 @@
  * [0, parts) from OpenMP threads that carry the caller's MPFR/GMP precision
  * context (Rblas_cpu_common.h).  It returns false (the caller then makes one
  * reference call) when OpenMP is off (MPLAPACK_BLAS_OMP=0), there is one
- * thread, parts < 2 or work < MPLAPACK_BLAS_OMP_MIN.
+ * thread, parts < 2 or work < MPLAPACK_BLAS_OMP_MIN (legacy policy).
+ * A positive grain replaces that threshold: decline inside any parallel region
+ * or below the full team's launch budget, then limit static chunks by
+ * work/grain and independent outputs, never resizing the team.
  */
 
 #ifndef _MPLAPACK_RBLAS_SPLIT_COMMON_H_
@@ -48,24 +51,48 @@
 
 namespace mplapack_blas {
 
-template <class F> bool blas_split(double work, long parts, F run)
+// One means the caller should use its serial fallback. Only the positive
+// grain policy excludes nested launches; preserve legacy nesting.
+inline int blas_split_threads(double work, long parts, long grain, int available, bool nested)
+{
+    if (available < 2 || parts < 2 || blas_env_long("MPLAPACK_BLAS_OMP", 1) == 0)
+        return 1;
+    if (grain <= 0)
+        return work < (double)blas_env_long("MPLAPACK_BLAS_OMP_MIN", 32768) ? 1 : available;
+    // Warm libgomp launches cost about 1.5-1.8 us for 2-4 threads.
+    // Budget two ~12 us grains through four, then conservatively scale
+    // that launch floor linearly with the requested team (16 at 32).
+    if (nested || work < grain * std::max(2.0, available / 2.0))
+        return 1;
+    return (int)std::min<double>(std::min<long>(parts, available), work / grain);
+}
+
+template <class F> bool blas_split(double work, long parts, F run, long grain = 0)
 {
 #ifndef _OPENMP
-    (void)work, (void)parts, (void)run;
+    (void)work, (void)parts, (void)run, (void)grain;
     return false;
 #else
-    if (blas_env_long("MPLAPACK_BLAS_OMP", 1) == 0 || omp_get_max_threads() < 2 || parts < 2)
+    // libgomp cannot reuse idle workers even inside an inactive parallel region.
+    const int threads = blas_split_threads(work, parts, grain, omp_get_max_threads(), grain > 0 && omp_get_level() != 0);
+    if (threads < 2)
         return false;
-    if (work < (double)blas_env_long("MPLAPACK_BLAS_OMP_MIN", 32768))
-        return false;
-    const long chunks = std::min(parts, 4L * omp_get_max_threads());
+    const long chunks = grain > 0 ? threads : (threads > parts / 4 ? parts : 4L * threads);
+    const long width = parts / chunks, extra = parts % chunks;
     const blas_thread_context ctx;
-#pragma omp parallel for schedule(dynamic, 1)
-    for (long q = 0; q < chunks; q++) {
+    auto chunk = [&](long q) {
         const blas_thread_context::scope sc(ctx);
-        const long p0 = parts * q / chunks, p1 = parts * (q + 1) / chunks;
-        if (p1 > p0)
-            run(p0, p1);
+        const long p0 = width * q + std::min(q, extra);
+        run(p0, p0 + width + (q < extra));
+    };
+    if (grain > 0) {
+#pragma omp parallel for schedule(static, 1)
+        for (long q = 0; q < chunks; q++)
+            chunk(q);
+    } else {
+#pragma omp parallel for schedule(dynamic, 1)
+        for (long q = 0; q < chunks; q++)
+            chunk(q);
     }
     return true;
 #endif
