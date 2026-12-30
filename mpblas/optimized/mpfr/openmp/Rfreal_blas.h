@@ -52,6 +52,16 @@
 #define _MPLAPACK_RFREAL_BLAS_H_
 
 #include <mpblas_mpfr.h>
+#include <cstdlib>
+
+// Zero selects the original split policy, including real lanes.
+inline long mplapack_freal_panel_grain(long bits)
+{
+    const char *limit = std::getenv("MPLAPACK_BLAS_OMP_MIN");
+    if (limit && *limit)
+        return 0;
+    return bits <= 128 ? 512 : bits <= 256 ? 256 : bits <= 512 ? 160 : bits <= 1024 ? 64 : 32;
+}
 
 // X(name, (parameters), (arguments))
 #define MPLAPACK_FREAL_ROUTINES(X) \

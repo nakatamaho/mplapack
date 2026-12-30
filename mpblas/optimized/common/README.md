@@ -265,6 +265,26 @@ as their operations) and Level 1 only on one thread. Not here: `Rcopy`,
 (diagonal elements, pivots) are `mpc_div` and `mpc_abs` themselves.
 The freal paths do not preserve MPFR exception flags.
 
+Fixed-precision `Rgemv`, `Cgemv`, `Rger`, `Cgerc` and `Cgeru` split independent
+outputs only. By default one grain is 512, 256, 160, 64 or 32 real
+multiply-adds for precisions up to 128, 256, 512, 1024 or 2048 bits
+respectively (a complex update counts as four). With T requested threads,
+work below max(2, T/2) grains stays serial. Two grains budget about 24 us
+against a warm launch of about 2 us through four threads; above four we
+conservatively extrapolate launch cost linearly, not from oversubscribed runs.
+The usual team executes min(T, whole grains, independent outputs) static
+chunks (columns for rank-one updates); fewer than two chunks means serial.
+Idle threads wait at the barrier rather than resizing the team and risking
+repeated worker creation as panel sizes change. This also
+applies inside fixed-precision LAPACK panels, where the operands are already
+converted. The default split is disabled inside any OpenMP parallel region,
+including inactive regions such as `parallel if(0)` and `parallel num_threads(1)`,
+because libgomp does not reuse idle workers for nested launches.
+`Cgemv`, `Cgerc` and `Cgeru` stay serial for negative `incy` (the output
+stride for `Cgemv`, the input y stride for rank-one updates).
+Setting `MPLAPACK_BLAS_OMP_MIN` restores the common split policy
+with the specified threshold. Conversion limits and reductions are unchanged.
+
 The optimized LAPACK routines (`mplapack/optimized/common`: `Rgetrf`,
 `Rgetrf2`, `Rpotrf`, `Rtrtri`, `Rlauum` and the complex ones) run entirely in
 `fr` / `fc` from one copy of the matrix: the same files are compiled in the
@@ -529,7 +549,7 @@ increments always run the reference code.
 | `MPLAPACK_BLAS_SIMD=0` | dd/td/qd: lanes instead of the AVX2 columns/row blocks |
 | `MPLAPACK_BLAS_SIMD_COLS=N` | dd/td/qd: columns per unit of the column forms (8) |
 | `MPLAPACK_BLAS_SIMD_PLANES=0` | dd/td/qd: real column forms on the interleaved words instead of planes |
-| `MPLAPACK_BLAS_OMP_MIN=N` | smallest number of multiply-adds for OpenMP (32768; Level 1 needs 4N) |
+| `MPLAPACK_BLAS_OMP_MIN=N` | smallest number of multiply-adds for OpenMP (32768 except fixed MPFR GEMV/GER as above; Level 1 needs 4N) |
 | `<P>_BLAS_CUDA=0` | dd/td/qd: no GPU |
 | `<P>_BLAS_CUDA_MIN=N` | smallest number of multiply-adds sent to the GPU (32768) |
 | `<P>_BLAS_CUDA_L12=1` | also Level 1 and 2 on the GPU (off: transfer-bound, for debugging) |

@@ -123,6 +123,21 @@ namespace Rtrsm_ns {
 namespace Rgemmtr_ns {
 #include "../../common/blas/Rgemmtr_omp.cpp"
 }
+// Allow about 12 us of arithmetic per worker, several warm OpenMP
+// regions. GEMV and GER count a complex update as four real updates.
+// A user threshold selects the original split (including real lanes).
+namespace panel {
+inline long grain()
+{
+    return mplapack_freal_panel_grain(FRB_PB);
+}
+
+template <class F> bool blas_split(double work, long parts, F run)
+{
+    return ::mplapack_blas::blas_split(work, parts, run, grain());
+}
+} // namespace panel
+
 namespace Rgemv_ns {
 #include "../../common/blas/Rgemv_omp.cpp"
 }
@@ -219,6 +234,7 @@ namespace Cgemmtr_ns {
 #include "../../common/blas/Cgemmtr_omp.cpp"
 }
 namespace Cgemv_ns {
+using panel::blas_split;
 #include "../../common/blas/Cgemv_omp.cpp"
 }
 namespace Cgbmv_ns {
@@ -234,9 +250,11 @@ namespace Chpmv_ns {
 #include "../../common/blas/Chpmv_omp.cpp"
 }
 namespace Cgeru_ns {
+using panel::blas_split;
 #include "../../common/blas/Cgeru_omp.cpp"
 }
 namespace Cgerc_ns {
+using panel::blas_split;
 #include "../../common/blas/Cgerc_omp.cpp"
 }
 namespace Cher_ns {

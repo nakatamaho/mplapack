@@ -19,6 +19,8 @@
 
 - Stage MPFR complex CUDA BLAS matrices without leading-dimension padding on host and device. Thin submatrices in `Cgemm` and `Ctrmm` now use storage proportional to their logical size.
 
+- Fixed-precision MPFR GEMV and GER/GERC/GERU now split independent outputs by precision, work and OpenMP launch cost, including in LAPACK panels. Small panels can use fewer chunks without resizing the team. An explicit `MPLAPACK_BLAS_OMP_MIN` retains the prior policy.
+
 - Speed up correctly rounded fixed-precision division and square root in the optimized MPFR CPU path using GMP integer quotients and remainders.
 
 - Bound host fixed-precision vector staging of the optimized MPFR library to at most two slots per element regardless of stride, reducing allocation and first-touch costs for matrix rows in LQ and SVD on CPU and CUDA builds.
