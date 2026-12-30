@@ -14,7 +14,7 @@ extern decltype(TRD_DRIVER) cpu;
 bool TRD_DIRECT(const char *u, INTEGER n, TRD_VALUE *a, INTEGER ld, REAL *d, REAL *e, TRD_VALUE *tau, TRD_VALUE *work,
                 INTEGER lw, INTEGER &info) {
     const char *mode = std::getenv(TRD_ENV "SYTRD_CUDA");
-    if (!mode || std::strcmp(mode, "1") || !u || n <= 32 || n > 32768 || ld < n || lw < n * 32 || !a || !d || !e ||
+    if ((mode && std::strcmp(mode, "1")) || !u || n <= 32 || n > 32768 || ld < n || lw < n * 32 || !a || !d || !e ||
         !tau || !work)
         return false;
     if (size_t(ld) > PTRDIFF_MAX / sizeof(TRD_VALUE) / n)

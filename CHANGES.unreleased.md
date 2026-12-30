@@ -10,10 +10,10 @@
 
 - Add [`mplapack_cuda_calibrate`](benchmark/README.calibrate.md) for single-GPU DD, TD and QD factor, inverse, QR, reduction and rotation thresholds. Produces an optional shell profile; calibration changes no library defaults.
 - Fix unnecessary CPU fallback for DD, TD, QD and MPFR CUDA users on Linux hosts with little free RAM but a large reclaimable page cache. Rotation and reduction routines (including MPFR `Cbdsqr`) and DD/TD/QD QR now budget staging against `MemAvailable`. Routine `VERBOSE` output reports the bytes needed and the limit on host-memory refusal.
-- Add opt-in single-GPU bidiagonal reduction for 512-bit MPFR `Rgebrd` and `Cgebrd`. Set `MPLAPACK_MPFR_GEBRD_CUDA=1` for blocked reductions with min(m,n) > 128. The default remains CPU.
+- Add single-GPU bidiagonal reduction for 512-bit MPFR `Rgebrd` and `Cgebrd`, the default from min(m,n) = 192 with up to 8 CPU threads. `MPLAPACK_MPFR_GEBRD_CUDA=0` disables it, `1` requests it for every blocked size.
 
 - Select [resident LAPACK defaults](mplapack/optimized/common/CUDA_DEFAULTS.md) per call for 1–8 versus 9+ OpenMP threads. Eligible 512-bit MPFR STEQR/BDSQR rotations are automatic with few threads. Add per-routine order and standalone RHS overrides, including `never`. BLAS gates are unchanged.
-- Add opt-in single-GPU tridiagonal reduction for 512-bit MPFR `Rsytrd` and `Chetrd`, both triangles. Set `MPLAPACK_MPFR_SYTRD_CUDA=1` with optimal workspace. The default remains CPU.
+- Add single-GPU tridiagonal reduction for 512-bit MPFR `Rsytrd` and `Chetrd`, both triangles, the default from n = 128 with up to 8 CPU threads and optimal workspace. `MPLAPACK_MPFR_SYTRD_CUDA=0` disables it, `1` requests it from n = 33.
 
 ## BLAS
 

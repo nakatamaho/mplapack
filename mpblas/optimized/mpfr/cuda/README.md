@@ -71,10 +71,11 @@ wave; skipped identities and the per-operation exponent checks are unchanged.
 
 ## Resident bidiagonal reduction (GEBRD)
 
-Set `MPLAPACK_MPFR_GEBRD_CUDA=1` to enable `Rgebrd_mpfr_cuda` and
-`Cgebrd_mpfr_cuda` on one GPU. The inclusive `MPLAPACK_MPFR_GEBRD_CUDA_MIN`
-defaults to 129 for min(m,n), the first blocked size. Neither this nor
-an individual RGEBRD/CGEBRD minimum enables the path by itself. The
+`Rgebrd_mpfr_cuda` and `Cgebrd_mpfr_cuda` run on one GPU, automatically
+from min(m,n) = 192 at 1 to 8 threads. `MPLAPACK_MPFR_GEBRD_CUDA=0`
+disables them; `1` requests them for every blocked size (129 and more) and
+any number of threads. `MPLAPACK_MPFR_GEBRD_CUDA_MIN` changes the order (at
+9 and more threads only together with `MPLAPACK_MPFR_GEBRD_CUDA=1`). The
 [shared policy](../../../../mplapack/optimized/common/CUDA_DEFAULTS.md),
 global vetoes and BDSQR 512-bit arithmetic checks apply. Use optimal
 workspace (32 times m+n); smaller blocks selected by the CPU driver are
@@ -100,10 +101,13 @@ transfer failures.
 
 ## Resident tridiagonal reduction (SYTRD/HETRD)
 
-Set `MPLAPACK_MPFR_SYTRD_CUDA=1` to enable `Rsytrd_mpfr_cuda` and
-`Chetrd_mpfr_cuda` on one GPU. Both triangles are supported. The switch
-is required even with a minimum override. `MPLAPACK_MPFR_SYTRD_CUDA_MIN`
-defaults to 33, the first blocked order, not a performance crossover.
+`Rsytrd_mpfr_cuda` and `Chetrd_mpfr_cuda` run on one GPU, for both
+triangles, automatically from n = 128 at 1 to 8 threads.
+`MPLAPACK_MPFR_SYTRD_CUDA=0` disables them; `1` requests them from n = 33,
+the first blocked order, at any number of threads.
+`MPLAPACK_MPFR_SYTRD_CUDA_MIN` changes the order (at 9 and more threads only
+together with `MPLAPACK_MPFR_SYTRD_CUDA=1`). `Rsyevr` passes less than the
+required workspace with the length it reports: give it at least 37n.
 The [shared policy](../../../../mplapack/optimized/common/CUDA_DEFAULTS.md)
 also applies. Use optimal workspace (at least 32n). The BDSQR CPU plan,
 512-bit precision, rounding and exponent checks below apply. The stored

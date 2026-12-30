@@ -29,19 +29,18 @@ and solves share the gates across supported precisions. MPFR rotations require
 | GETRI | 192/256 → 512 | 128 → 512 | 128 → 512 | – → – | V → E |
 | STEQR | 64 → 128 | 64 → 128 | 64 → 128 | 64 → – | V → E |
 | BDSQR | 64 → 128 | 64 → 128 | 64 → 128 | 512 → – | V → E |
-| SYTRD/HETRD | 160 → 512 | 160 → 512 | 160 → 512 | – → – | V → E |
-| GEBRD | 160 → 512 | 160 → 512 | 160 → 512 | – → – | V → E |
+| SYTRD/HETRD | 160 → 512 | 160 → 512 | 160 → 512 | 128 → – | V → E |
+| GEBRD | 160 → 512 | 160 → 512 | 160 → 512 | 192 → – | V → E |
 | GEQRF, ORGQR/UNGQR | 192 → 1024 | 192 → 1024 | 192 → 1024 | NA | V → E |
 
-MPFR SYTRD/HETRD is strictly opt-in: `MPLAPACK_MPFR_SYTRD_CUDA=1` is
-required even with an order override. The forced minimum defaults to 33
-(one full panel and a tail), not 129. Both routines require one GPU,
-optimal workspace and the 512-bit BDSQR arithmetic plan.
-
-MPFR GEBRD likewise requires `MPLAPACK_MPFR_GEBRD_CUDA=1`, one GPU
-and the 512-bit plan. The forced minimum defaults to 129. Neither
-`MPLAPACK_MPFR_GEBRD_CUDA_MIN` nor a real/complex routine override
-can enable dispatch alone or enable an unblocked reduction.
+MPFR SYTRD/HETRD and GEBRD require one GPU and the 512-bit BDSQR arithmetic
+plan. SYTRD/HETRD also needs optimal workspace; GEBRD accepts smaller blocks,
+but the default is measured with block size 32 only. Measured with 4 threads and one V100, the
+GPU is 1.4 to 1.5 times faster than the CPU library at the SYTRD/HETRD
+default, 1.3 (real) and 1.8 (complex) times at the GEBRD default, and 2.8
+to 4 times at n = 512. The forced minimum of SYTRD/HETRD is 33 (one full
+panel and a tail), not 129. No setting enables an unblocked GEBRD. There
+is no measurement for 9 or more threads, hence no default.
 
 * V: Xeon Gold 5122 (4 threads) + V100, factor-sweep, solve-thresholds,
   inverse-sweep, resident-defaults and resident-qr. V* orders below 512 are
@@ -117,8 +116,9 @@ R or C, e.g. `MPLAPACK_DD_RGETRI_CUDA_MIN=192`,
    `<P>_{STEQR,BDSQR,SYTRD,GEBRD,QR}_CUDA_MIN` (SYTRD includes HETRD, QR
    includes Q generation). Invalid legacy eigen minima decline. The corresponding
    `_CUDA` switches retain `0` disable and `1` explicit mode (minimum 2 for
-   rotations except MPFR BDSQR 512; 129 for reductions and QR; skips BDSQR width).
-   At 9+ threads a legacy MPFR rotation minimum alone cannot enable the path;
+   rotations except MPFR BDSQR 512; 129 for reductions and QR except MPFR
+   SYTRD/HETRD 33; skips BDSQR width).
+   At 9+ threads a legacy MPFR rotation or reduction minimum alone cannot enable the path;
    use the switch or an explicit real/complex routine override.
 4. `<P>_LAPACK_CUDA_MIN` covers factors, drivers, solves and inverses only.
 5. Otherwise use the table. Explicit solve order settings retain the original

@@ -33,10 +33,23 @@ int main() {
     unsetenv(mpfr_key);
     unsetenv("MPLAPACK_MPFR_CUDA");
     unsetenv(minimum);
+#ifdef _OPENMP
+    omp_set_num_threads(9); // no measured default: only the switch opts in
     CHECK(!trd(1024));
     setenv(minimum,"1",1);
     CHECK(!trd(1024));
+    setenv(mpfr_key,"1",1);
+    CHECK(trd(1));
+    unsetenv(mpfr_key);
     unsetenv(minimum);
+    omp_set_num_threads(4);
+#endif
+    CHECK(!trd(127) && trd(128));
+    setenv(minimum,"200",1);
+    CHECK(!trd(199) && trd(200));
+    unsetenv(minimum);
+    setenv(mpfr_key,"0",1);
+    CHECK(!trd(1024));
     setenv(mpfr_key,"1",1);
     CHECK(!trd(32) && trd(33));
     unsetenv(mpfr_key);
@@ -44,12 +57,18 @@ int main() {
         return eligible(Routine::gebrd,"MPLAPACK_MPFR_GEBRD_CUDA",minimum,"MPLAPACK_MPFR_CUDA",n);
     };
     unsetenv("MPLAPACK_MPFR_GEBRD_CUDA");
-    setenv(minimum,"1",1);
-    CHECK(!brd(1024));
+    CHECK(!brd(191) && brd(192));
+    setenv(minimum,"150",1);
+    CHECK(!brd(149) && brd(150));
     unsetenv(minimum);
     setenv("MPLAPACK_MPFR_GEBRD_CUDA","1",1);
     CHECK(!brd(128) && brd(129));
     unsetenv("MPLAPACK_MPFR_GEBRD_CUDA");
+#ifdef _OPENMP
+    omp_set_num_threads(9);
+    CHECK(!brd(1024));
+    omp_set_num_threads(4); // the checks below use the few-thread table
+#endif
     for (auto r : {Routine::steqr, Routine::bdsqr, Routine::sytrd, Routine::gebrd, Routine::qr}) {
         auto on = [&](int n, int vt = 64, int u = 0, int c = 0) {
             return eligible(r, key, minimum, cuda, n, vt, u, c);
