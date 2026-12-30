@@ -98,6 +98,50 @@ void directions() {
         STEQR_LASR("R", "V", dir, m, n, c, s, a.data(), m);
         same(a, b, dir);
     }
+    // Cross capacity, reverse on a partial packet, then download without
+    // an explicit drain. The first signed-zero lane sees only identities.
+    auto gpu = mplapack_rotations::make_rows<REAL, SteqrElement>(m, n, 16);
+    Matrix b = a;
+    gpu->upload(b.data());
+    for (const char *dir : {"F", "B"}) for (int k = 0; k < 55; ++k) {
+        INTEGER width = n - (k % 2);
+        gpu->sweep(0, width, *dir == 'F', c, s);
+        STEQR_LASR("R", "V", dir, m, width, c, s, a.data(), m);
+    }
+    gpu->download(b.data());
+    same(a, b, "window");
+}
+void moving_windows() {
+    constexpr INTEGER m = 65, n = 44;
+    const INTEGER intervals[][2] = {{2,20}, {5,21}, {25,41}, {6,22}, {1,18}};
+    Matrix cpu(m*n);
+    for (INTEGER i = 0; i < m*n; ++i)
+        cpu[i] = i % m ? element(1.+i%29, (i%17-8)*1e-23) : element(-0., -0.);
+    Matrix gpu = cpu;
+    auto rows = mplapack_rotations::make_rows<REAL, SteqrElement>(m, n, 16);
+    rows->upload(gpu.data());
+    Vec c(18), s(18);
+    for (const char *dir : {"F", "B"}) {
+        // One full window and nine pending sweeps at reversal and ROT.
+        for (int k = 0; k < 25; ++k) {
+            const auto &span = intervals[k%5];
+            const INTEGER first = span[0], width = span[1]-first+1;
+            for (INTEGER j = 0; j < width-1; ++j) {
+                c[j] = (j+k)%5 ? expansion(.6, 0x1.1p-56) : REAL(1.);
+                s[j] = (j+k)%5 ? ((j+k)%2 ? .8 : -.8) : -0.;
+            }
+            rows->sweep(first, width, *dir == 'F', c.data(), s.data());
+            STEQR_LASR("R", "V", dir, m, width, c.data(), s.data(), cpu.data()+first*m, m);
+        }
+    }
+    rows->adjacent(8, REAL(.8), REAL(.6));
+#ifdef MPLAPACK_STEQR_COMPLEX
+    CRrot(m, cpu.data()+8*m, 1, cpu.data()+9*m, 1, REAL(.8), REAL(.6));
+#else
+    Rrot(m, cpu.data()+8*m, 1, cpu.data()+9*m, 1, REAL(.8), REAL(.6));
+#endif
+    rows->download(gpu.data());
+    same(cpu, gpu, "moving windows incl gaps");
 }
 struct Case {
     INTEGER n, ld, info = -42;
@@ -138,9 +182,15 @@ void run(Case x) {
     cpu.dispatch();
     require(cpu.info == 0, "CPU convergence");
     setenv(enable,"1",1);
-    if (x.n == 1) { decline(x); x.dispatch(); }
-    else require(x.entry(), "expected actual GPU solve");
-    cpu.compare(x);
+    const char *key = STEQR_ENV "STEQR_CUDA_WAVE";
+    for (const char *mode : {"0", "1", ""}) {
+        if (*mode) setenv(key, mode, 1);
+        else unsetenv(key);
+        Case gpu = x;
+        if (x.n == 1) { decline(gpu); gpu.dispatch(); }
+        else require(gpu.entry(), "expected actual GPU solve");
+        cpu.compare(gpu);
+    }
 }
 #ifdef STEQR_TEST_MXCSR
 void mxcsr_fallback() {
@@ -195,6 +245,7 @@ int main() {
     int count = 0;
     if (cudaGetDeviceCount(&count) != cudaSuccess || !count) return 77;
     directions();
+    moving_windows();
     unsetenv(enable);
     unsetenv(minimum);
     decline(Case(63,false));

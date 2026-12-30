@@ -252,7 +252,12 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
     mplapack_eigen_cuda::Attempt attempt;
     const char *verbose_name = flag(BDSQR_ENV "_VERBOSE") ? BDSQR_STRING(BDSQR_PUBLIC_ENTRY) : nullptr;
 #ifndef MPLAPACK_BUILD_WITH_MPFR
-    if (!attempt.rotations(n, sizeof(BdsqrElement), ncvt, nru, ncc, verbose_name)) return false;
+    // Only DD passed the BDSQR gate.
+    const size_t depth = mplapack_rotations::wave_depth<REAL>(BDSQR_ENV "_WAVE", sizeof(REAL) == 16);
+    // At most n sign corrections on VT and n-1 swaps on each target.
+    if (size_t(n) > SIZE_MAX / sizeof(Replay) / 4) return false;
+    const size_t records = 4 * size_t(n) - 3;
+    if (!attempt.rotations(n, sizeof(BdsqrElement), ncvt, nru, ncc, verbose_name, depth, records * sizeof(Replay))) return false;
 #endif
     try {
         using Clock = std::chrono::steady_clock;
@@ -269,7 +274,7 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
         Matrix::Rows reserved[3];
         const INTEGER lanes[] = {ncvt, nru, ncc};
         for (int i = 0; i < 3; ++i) if (lanes[i])
-            reserved[i] = mplapack_rotations::make_rows<REAL, BdsqrElement>(lanes[i], n);
+            reserved[i] = mplapack_rotations::make_rows<REAL, BdsqrElement>(lanes[i], n, depth);
 #endif
         for (auto &a : operands) for (auto &b : operands) if (&a < &b && a.overlaps(b)) return false;
 #ifdef MPLAPACK_BUILD_WITH_MPFR
@@ -286,6 +291,9 @@ bool BDSQR_ENTRY(const char *uplo, INTEGER n, INTEGER ncvt, INTEGER nru, INTEGER
                       {u, size_t(ldu), size_t(nru), size_t(n), false, reserved[1]},
                       {c, size_t(ldc), size_t(ncc), size_t(n), true, reserved[2]}};
         ResidentBdsqr ctx{t, scratch.data(), h, lower ? size_t(!!nru + !!ncc) : 0};
+#ifndef MPLAPACK_BUILD_WITH_MPFR
+        ctx.log_events.reserve(records);
+#endif
         const auto packed = Clock::now();
         for (auto &a : t) if (a.gpu) a.gpu->upload(a.packed());
         const auto uploaded = Clock::now();

@@ -49,19 +49,22 @@ bool Attempt::reserve(size_t host, size_t device, const char *verbose_name, size
     return true;
 }
 
-bool Attempt::rotations(size_t n, size_t element, size_t vt, size_t u, size_t c, const char *verbose_name) {
-    // As for MPFR BDSQR, charge all live operands before staging. Bound
-    // D/E/work and replay growth; largest packet is two qd4 and a flag.
-    constexpr size_t linear = 512, packet = 72;
-    if (!n || n > SIZE_MAX / linear) return false;
-    size_t host = n * linear, device = 0;
+bool Attempt::rotations(size_t n, size_t element, size_t vt, size_t u, size_t c, const char *verbose_name, size_t depth, size_t replay_bytes) {
+    // BDSQR: D/E/work use at most 6n QD scalars, plus a fixed replay
+    // reservation. Keep STEQR's allowance for its own swap log.
+    const size_t linear = replay_bytes ? 6 * 32 : 512;
+    constexpr size_t packet = 72; // two qd4 and a flag
+    if (!depth || depth > 32 || !n || n > (SIZE_MAX - replay_bytes) / linear) return false;
+    const size_t device_stride = packet * depth;
+    const size_t host_stride = device_stride * (depth == 1 ? 8 : 2);
+    size_t host = n * linear + replay_bytes, device = 0;
     auto charge = [&](size_t lanes, size_t copies) {
         if (!lanes) return true;
-        if (n > (SIZE_MAX-host) / (8*packet)) return false;
-        host += n*8*packet;
+        if (n > (SIZE_MAX-host) / host_stride) return false;
+        host += n*host_stride;
         if (lanes > (SIZE_MAX-host) / copies / element / n) return false;
         host += lanes*n*element*copies;
-        device += lanes*n*element + n*packet; // bounded by host
+        device += lanes*n*element + n*device_stride; // bounded by host
         return true;
     };
     return charge(vt,3) && charge(u,2) && charge(c,3) && reserve(host,device,verbose_name);

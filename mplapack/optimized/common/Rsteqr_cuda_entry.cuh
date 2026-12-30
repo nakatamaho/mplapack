@@ -63,11 +63,13 @@ bool STEQR_ENTRY(const char *compz, INTEGER n, REAL *d, REAL *e, SteqrElement *z
         size_t(ldz) > PTRDIFF_MAX / sizeof(SteqrElement) / m) return false;
     mplapack_eigen_cuda::Attempt attempt;
     const bool verbose = steqr_flag(STEQR_ENV "STEQR_CUDA_VERBOSE");
-    if (!attempt.rotations(m, sizeof(SteqrElement), 0, m, 0, verbose ? STEQR_STRING(STEQR_PUBLIC_ENTRY) : nullptr)) return false;
+    // DD and TD passed the STEQR gate for both real and complex vectors.
+    const size_t depth = mplapack_rotations::wave_depth<REAL>(STEQR_ENV "STEQR_CUDA_WAVE", sizeof(REAL) <= 24);
+    if (!attempt.rotations(m, sizeof(SteqrElement), 0, m, 0, verbose ? STEQR_STRING(STEQR_PUBLIC_ENTRY) : nullptr, depth)) return false;
     try {
         using Clock = std::chrono::steady_clock;
         const auto start = Clock::now();
-        auto gpu = mplapack_rotations::make_rows<REAL, SteqrElement>(m, m);
+        auto gpu = mplapack_rotations::make_rows<REAL, SteqrElement>(m, m, depth);
         std::vector<REAL> diag(d, d + n), off(e, e + (n - 1)), scratch(2 * (m - 1));
         std::vector<SteqrElement> shadow(m * m);
         for (size_t j = 0; j < m; ++j) std::copy_n(z + j * ldz, m, shadow.data() + j * m);

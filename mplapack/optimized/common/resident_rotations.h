@@ -1,9 +1,18 @@
 #pragma once
 #include <cstddef>
+#include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <stdexcept>
 
 namespace mplapack_rotations {
+// Use the same packet depth for preflight and every resident target.
+template<class Scalar> size_t wave_depth(const char *key, bool default_on) {
+    const char *value = std::getenv(key);
+    const bool enabled = value ? std::strcmp(value, "1") == 0 : default_on;
+    return enabled ? (sizeof(Scalar) == 16 ? 32 : 16) : 1;
+}
+
 // Host-facing interface: packed, column-major private matrix. A sweep
 // consumes the coefficients before returning, not the host matrix.
 template<class Scalar, class Element = Scalar> struct Resident {
@@ -17,5 +26,5 @@ template<class Scalar, class Element = Scalar> struct Resident {
     virtual void download(Element *) = 0;
 };
 template<class Scalar, class Element>
-std::unique_ptr<Resident<Scalar, Element>> make_rows(size_t rows, size_t cols);
+std::unique_ptr<Resident<Scalar, Element>> make_rows(size_t rows, size_t cols, size_t depth = 1);
 }

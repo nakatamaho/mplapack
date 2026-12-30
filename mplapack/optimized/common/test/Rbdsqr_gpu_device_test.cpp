@@ -76,7 +76,8 @@ void unfinished_dqds(INTEGER n, REAL *, REAL *e, REAL *, INTEGER &info) {
 }
 // The normal error handler exits; intercept only in this private dispatcher.
 void Mxerbla(const char *, INTEGER arg) { invalid = int(arg); }
-#define MPLAPACK_BDSQR_TEST_HOOK() (++hits)
+size_t records, capacity;
+#define MPLAPACK_BDSQR_TEST_HOOK() (++hits, late::records = ctx.log_events.size(), late::capacity = ctx.log_events.capacity())
 #define BDSQR_ENTRY failing
 #define Rlasq1 unfinished_dqds
 #include "../bdsqr_cuda_dispatch.h"
@@ -107,8 +108,8 @@ struct Case {
     Vec d, e;
     std::vector<BdsqrElement> vt, u, c;
     Vec w;
-    Case(INTEGER order, int mask, const char *up = "U")
-        : side(up), n(order), v(mask & 1 ? n+3 : 0), r(mask & 2 ? n+7 : 0), k(mask & 4 ? 5 : 0),
+    Case(INTEGER order, int mask, const char *up = "U", bool narrow = false)
+        : side(up), n(order), v(mask & 1 ? (narrow ? 5 : n+3) : 0), r(mask & 2 ? (narrow ? 5 : n+7) : 0), k(mask & 4 ? 5 : 0),
           ldv(v ? n+2 : 1), ldu(r ? r+3 : 1), ldc(k ? n+4 : 1), d(n ? n : 1), e(n > 1 ? (mask ? n-1 : n) : 1, REAL(.25)),
           vt(span(n,v,ldv)), u(span(r,n,ldu)), c(span(n,k,ldc)), w(n > 1 ? (mask ? 4*(n-1) : 4*n) : 1, REAL(-123.)) {
         for (INTEGER i = 0; i < n; ++i) d[i] = (i%3 ? 1. : -1.) * (2. + double(i)/n);
@@ -142,8 +143,14 @@ void success(Case x) {
     Case cpu = x, dispatch = x;
     cpu.run(oracle::solve);
     require(!cpu.info,"oracle convergence");
-    require(x.run(BDSQR_PUBLIC_ENTRY),"expected true");
-    cpu.compare(x);
+    const char *key = BDSQR_ENV "_WAVE";
+    for (const char *mode : {"0", "1", ""}) {
+        if (*mode) setenv(key, mode, 1);
+        else unsetenv(key);
+        Case gpu = x;
+        require(gpu.run(BDSQR_PUBLIC_ENTRY),"expected true");
+        cpu.compare(gpu);
+    }
     dispatch.run(BDSQR_DRIVER);
     cpu.compare(dispatch);
 }
@@ -177,6 +184,17 @@ int main() {
     int devices = 0;
     if (cudaGetDeviceCount(&devices) != cudaSuccess || !devices) return 77;
 #ifdef MPLAPACK_BUILD_WITH_QD
+    {
+        // All n signs and all three swaps at every selection-sort step.
+        Case worst(1025, 7, "L", true);
+        worst.d[0] = -1.;
+        for (INTEGER i = 1; i < worst.n; ++i) worst.d[i] = -double(worst.n + 1 - i);
+        std::fill(worst.e.begin(), worst.e.end(), REAL(0.));
+        require(!worst.run(late::failing), "forced replay failure");
+        require(late::records == 4097 && late::capacity == 4097, "bounded replay storage");
+        late::hits = 0;
+        success(worst);
+    }
     // Noncanonical one: LASR compares after renormalization and must not
     // touch signed zeros. ROT performs arithmetic even for this identity.
     REAL cs(1.), sn(0.);
@@ -255,6 +273,7 @@ int main() {
     before.run(oracle::solve);
     before.compare(x);
 
+    success(Case(71,7,"L")); // partial row groups, multiple packets and ROT boundaries
     for (int mask = 1; mask <= 7; ++mask) for (auto side : {"U","L"}) success(Case(13,mask,side));
     for (bool reverse : {false,true}) for (bool small : {false,true}) {
         Case a(65,1);

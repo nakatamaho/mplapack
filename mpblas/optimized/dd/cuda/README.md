@@ -88,6 +88,13 @@ The routine's `VERBOSE` switch reports the need and limit in bytes on refusal.
 | `BLAS_CUDA` | independent; does not veto these paths |
 | `CUDA_NGPUS` | unset or `1` only |
 
+# Rotation batching (dd)
+
+`MPLAPACK_DD_STEQR_CUDA_WAVE=1` and `MPLAPACK_DD_BDSQR_CUDA_WAVE=1`
+are the defaults for real and complex routines. They batch up to 32 sweeps
+in shared memory. Set either switch to `0` to restore single sweeps.
+These switches do not enable CUDA dispatch by themselves.
+
 # BDSQR singular-vector rotations (dd)
 
 `Rbdsqr` and `Cbdsqr` use resident VT/U/C updates

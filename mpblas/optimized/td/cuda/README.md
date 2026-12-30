@@ -119,6 +119,13 @@ calls or a `Rsytrd_td_resident` or `Chetrd_td_resident` commit with panel count 
 adds synchronization. Leave verbose off for end-to-end measurements.
 Both CTest and make check run the device test with and without profiling.
 
+# Rotation batching (td)
+
+`MPLAPACK_TD_STEQR_CUDA_WAVE=1` and `MPLAPACK_TD_BDSQR_CUDA_WAVE=0`
+are the defaults for real and complex routines. `1` batches up to 16 sweeps
+in shared memory; `0` uses the original single-sweep path.
+These switches do not enable CUDA dispatch by themselves.
+
 # STEQR eigenvector rotations (td)
 
 `Rsteqr_td_cuda` and `Csteqr_td_cuda` keep Z on the calling thread's current CUDA device while
