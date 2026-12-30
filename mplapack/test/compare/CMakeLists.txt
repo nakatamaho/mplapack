@@ -1,3 +1,14 @@
+# The fixed-type threshold check needs neither MPFR nor reference LAPACK.
+foreach(_b IN LISTS MPLAPACK_BACKENDS)
+  if(TARGET mplapack_${_b} AND NOT _b MATCHES "^(mpfr|gmp)$")
+    find_package(Threads REQUIRED)
+    set(_exe LartgLimits_compare_${_b})
+    add_executable(${_exe} common/LartgLimits.cpp)
+    target_link_libraries(${_exe} PRIVATE mplapack_${_b} Threads::Threads)
+    add_test(NAME compare_${_b}_LartgLimits COMMAND ${_exe})
+  endif()
+endforeach()
+
 # MPLAPACK "compare" tests, ported from the autotools mplapack/test/compare
 # harness.  Each common/<Routine>.test.cpp exercises one MPLAPACK routine and
 # compares it against the reference Fortran LAPACK/BLAS (dgesv_ etc., declared in

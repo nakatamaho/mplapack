@@ -332,6 +332,7 @@ nodist_mplapack_include_HEADERS = include/mplapack_config.h
 # Internal headers used by tests/benchmarks; keep them in dist tarballs.
 noinst_HEADERS = \
     include/mplapack_arithmetic_params.h \
+    include/mplapack_lartg.h \
     include/mplapack_debug.h \
     include/mplapack_utils.h \
     include/mpblas.h \

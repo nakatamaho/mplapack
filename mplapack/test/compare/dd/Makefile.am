@@ -373,3 +373,8 @@ iMparmq_test_dd_CXXFLAGS = $(test_cxxflags)
 
 include $(top_srcdir)/mplapack/test/compare/Makefile.backend.am
 include $(top_srcdir)/mplapack/test/compare/Makefile.tests.am
+
+compare_tests += LartgLimits.test_dd
+TESTS += LartgLimits.test_dd
+LartgLimits_test_dd_SOURCES = ../common/LartgLimits.cpp
+LartgLimits_test_dd_CXXFLAGS = $(test_cxxflags) -pthread

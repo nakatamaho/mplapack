@@ -352,3 +352,4 @@ iMparmq_test_%%b%%_CXXFLAGS = $(test_cxxflags)
 
 include $(top_srcdir)/mplapack/test/compare/Makefile.backend.am
 include $(top_srcdir)/mplapack/test/compare/Makefile.tests.am
+%%block compare_lartg_limits%%

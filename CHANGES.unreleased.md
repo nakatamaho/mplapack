@@ -29,6 +29,8 @@ MPFR CUDA factorization and inverse memory checks now count only stack growth, a
 
 ## Eigenvalue solvers and QR
 
+- Compute the scaling thresholds for `Rlartg` and `Clartg` once per fixed-precision backend. MPFR and GMP still derive them on each call.
+
 - Fix MPFR and GMP eigenvalue bisection in `Rstebz`, `Rlarrd` and drivers that use them. Bisection could fail near zero even for a 2×2 matrix of ones, or at precisions above about 100,000 bits, sometimes leaving eigenvectors missing despite `INFO=0`. The search now narrows wide exponent gaps directly and uses iteration limits based on working precision and exponent range.
 
 The dd, td and qd CUDA libraries now automatically use resident real and complex

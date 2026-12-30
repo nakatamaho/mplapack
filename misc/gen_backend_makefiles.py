@@ -314,6 +314,13 @@ def values(name, traits, conf):
         + (" $(DD_CXXFLAGS)" if nofma else ""))
 
     # mplapack/test/compare
+    v["compare_lartg_limits"] = [] if mpfr or gmp else [
+        "",
+        "compare_tests += LartgLimits.test_%%b%%",
+        "TESTS += LartgLimits.test_%%b%%",
+        "LartgLimits_test_%%b%%_SOURCES = ../common/LartgLimits.cpp",
+        "LartgLimits_test_%%b%%_CXXFLAGS = $(test_cxxflags) -pthread",
+    ]
     env = c.get("compare_test_env", "").split()
     if env:
         v["compare_env"] = (
