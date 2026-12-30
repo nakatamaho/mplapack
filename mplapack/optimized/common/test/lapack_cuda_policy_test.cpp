@@ -80,7 +80,7 @@ int main() {
 #ifdef _OPENMP
     omp_set_num_threads(8);
 #endif
-    CHECK(!rot(511,64) && !rot(512,63) && rot(512,64));
+    CHECK(!rot(63,64) && !rot(64,63) && rot(64,64));
     CHECK(!solver("MPLAPACK_MPFR",false,false,true,'N',128,1));
     setenv("MPLAPACK_MPFR_CGETRS_CUDA_MIN_RHS","1",1);
     CHECK(solver("MPLAPACK_MPFR",false,false,true,'N',128,1));
@@ -105,7 +105,7 @@ int main() {
     unsetenv("MPLAPACK_MPFR_BDSQR_CUDA_MIN");
 #endif
     setenv("MPLAPACK_MPFR_BDSQR_CUDA","1",1);
-    CHECK(!rot(511,1) && rot(512,1));
+    CHECK(!rot(1,1) && rot(2,1));
     setenv("MPLAPACK_MPFR_CBDSQR_CUDA_MIN","5",1);
     CHECK(rot(5,1));
     setenv("MPLAPACK_MPFR_CUDA","0",1);

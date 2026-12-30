@@ -169,7 +169,7 @@ template<class T> void suite(bool factors_only=false) {
         run<T>(potrs,256,256);
         if (!factors_only && type==lapack_cuda::mpfr) {
             run<T>(steqr,64);
-            run<T>(bdsqr,512);
+            run<T>(bdsqr,64);
             run<T>(sytrd,128);
             run<T>(gebrd,192);
         }
@@ -217,8 +217,8 @@ int main() {
     run<REAL>(posv,512,128,false,0,"N",forced);
     run<REAL>(steqr,64);
     run<COMPLEX>(steqr,64);
-    run<REAL>(bdsqr,512);
-    run<COMPLEX>(bdsqr,512);
+    run<REAL>(bdsqr,64);
+    run<COMPLEX>(bdsqr,64);
     if (thread_count<=8) {
         // The defaults apply in the narrow range, too.
         run<REAL>(sytrd,128);

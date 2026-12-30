@@ -28,7 +28,7 @@ and solves share the gates across supported precisions. MPFR rotations require
 | POTRI | 192/128 → 512 | 192/128 → 512 | 128 → 512 | – → – | V → E |
 | GETRI | 192/256 → 512 | 128 → 512 | 128 → 512 | – → – | V → E |
 | STEQR | 64 → 128 | 64 → 128 | 64 → 128 | 64 → – | V → E |
-| BDSQR | 64 → 128 | 64 → 128 | 64 → 128 | 512 → – | V → E |
+| BDSQR | 64 → 128 | 64 → 128 | 64 → 128 | 64 → – | V → E |
 | SYTRD/HETRD | 160 → 512 | 160 → 512 | 160 → 512 | 128 → – | V → E |
 | GEBRD | 160 → 512 | 160 → 512 | 160 → 512 | 192 → – | V → E |
 | GEQRF, ORGQR/UNGQR | 192 → 1024 | 192 → 1024 | 192 → 1024 | NA | V → E |
@@ -44,8 +44,9 @@ is no measurement for 9 or more threads, hence no default.
 
 * V: Xeon Gold 5122 (4 threads) + V100, factor-sweep, solve-thresholds,
   inverse-sweep, resident-defaults and resident-qr. V* orders below 512 are
-  estimates from driver timings (POTRF extrapolates L to U). MPFR BDSQR is
-  based on full-vector rotations, not a measured crossover at smaller sizes.
+  estimates from driver timings (POTRF extrapolates L to U). MPFR BDSQR with
+  both vector sets is 9 (real) and 13 (complex) times faster than the CPU
+  library at n = 64, and already 5 times at n = 32 (4 threads, one V100).
 * A: Threadripper 3970X (32 threads) + A100, gate-retune and goal 08b.
 * E: estimates, not A100 measurements. Inverses combine A CPU and newer V GPU
   times. Eigen/SVD/QR extrapolate V assuming faster host computation, with
@@ -116,8 +117,8 @@ R or C, e.g. `MPLAPACK_DD_RGETRI_CUDA_MIN=192`,
    `<P>_{STEQR,BDSQR,SYTRD,GEBRD,QR}_CUDA_MIN` (SYTRD includes HETRD, QR
    includes Q generation). Invalid legacy eigen minima decline. The corresponding
    `_CUDA` switches retain `0` disable and `1` explicit mode (minimum 2 for
-   rotations except MPFR BDSQR 512; 129 for reductions and QR except MPFR
-   SYTRD/HETRD 33; skips BDSQR width).
+   rotations; 129 for reductions and QR except MPFR SYTRD/HETRD 33; skips
+   BDSQR width).
    At 9+ threads a legacy MPFR rotation or reduction minimum alone cannot enable the path;
    use the switch or an explicit real/complex routine override.
 4. `<P>_LAPACK_CUDA_MIN` covers factors, drivers, solves and inverses only.
