@@ -170,6 +170,8 @@ template<class T> void suite(bool factors_only=false) {
         if (!factors_only && type==lapack_cuda::mpfr) {
             run<T>(steqr,64);
             run<T>(bdsqr,512);
+            run<T>(sytrd,128);
+            run<T>(gebrd,192);
         }
         return;
     }
@@ -217,6 +219,11 @@ int main() {
     run<COMPLEX>(steqr,64);
     run<REAL>(bdsqr,512);
     run<COMPLEX>(bdsqr,512);
+    if (thread_count<=8) {
+        // The defaults apply in the narrow range, too.
+        run<REAL>(sytrd,128);
+        run<COMPLEX>(gebrd,192);
+    }
     for (auto op : {sytrd,gebrd}) {
         const char *key=op==sytrd ? "MPLAPACK_MPFR_SYTRD_CUDA" : "MPLAPACK_MPFR_GEBRD_CUDA";
         setenv(key,"1",1);

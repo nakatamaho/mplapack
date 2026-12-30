@@ -24,11 +24,11 @@ inline bool eligible(Routine routine, const char *key, const char *minimum, cons
     auto b = lapack_cuda::backend(cuda);
     auto op = static_cast<lapack_cuda::Op>(routine);
     const bool mpfr_trd = b==lapack_cuda::mpfr && op==lapack_cuda::sytrd;
-    if ((mpfr_trd || (b==lapack_cuda::mpfr && op==lapack_cuda::gebrd)) && !mode) return false; // minima alone cannot opt in
     long threshold = lapack_cuda::specific(b,op,complex);
     if (threshold == lapack_cuda::absent) {
         if (const char *s = std::getenv(minimum)) {
-            if (!mode && rotations && b==lapack_cuda::mpfr && lapack_cuda::threads()>8) return false;
+            // No measured MPFR default for many threads: a minimum alone cannot opt in.
+            if (!mode && b==lapack_cuda::mpfr && lapack_cuda::threads()>8) return false;
             char *end;
             errno = 0;
             threshold = std::strtol(s, &end, 10);
