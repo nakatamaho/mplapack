@@ -102,8 +102,15 @@ STEQR requires COMPZ=V. Automatic BDSQR needs at least one active matrix and
 each nonzero NCVT, NRU, NCC ≥ min(n,64). Existing argument, workspace,
 precision, device, memory and disable checks always take precedence.
 MPFR rotations preflight packed planes and packets against free device memory
-and share a 3 GiB host staging cap per library, subject to available memory
-and BDSQR's tighter local budget. These checks cannot guarantee allocations
+and share half of currently available host memory with concurrent staging in
+this library (3 GiB fallback if unknown), subject to BDSQR's optional local
+limit. Linux clamps `MemAvailable` or free pages to the least headroom of
+visible finite memory cgroups from the process to the mount root. For v2,
+`inactive_file` estimates reclaimable cache; v1 uses charged usage without
+credit. Unreadable limits are ignored. If the process's memory cgroup cannot
+be located (e.g. a mount root containing `..`), availability is unknown and
+the fixed 2/3 GiB fallback applies. Outstanding reservations count in full
+even if already resident. These checks cannot guarantee allocations
 under contention. Resident attempts decline on a pending CUDA error and clear
 their own runtime last-error state after cleanup.
 
