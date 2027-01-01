@@ -65,7 +65,12 @@ template <class V> struct Reduction {
     }
     Reduction(const Reduction &) = delete;
     Reduction &operator=(const Reduction &) = delete;
-    ~Reduction() { cudaFree(matrix); }
+    ~Reduction() { if (matrix) cudaFree(matrix); }
+    void release() {
+        auto status = cudaFree(matrix);
+        matrix = nullptr;
+        check(status);
+    }
     void verify() {
         check(cudaGetLastError());
         int failed;

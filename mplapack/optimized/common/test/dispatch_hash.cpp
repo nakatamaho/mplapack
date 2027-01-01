@@ -51,7 +51,7 @@ struct Hash {
 
 enum Mode { automatic, forced, pending };
 template<class T> uint64_t run(Op op,INTEGER n,INTEGER rhs=0,bool upper=false,INTEGER fail=0,
-                               const char *trans="N",Mode mode=automatic) {
+                               const char *trans="N",Mode mode=automatic,bool sparse=false) {
     constexpr bool c=std::is_same<T,COMPLEX>::value;
     const char *u=upper?"U":"L";
     bool chol=op==potrf || op==posv || op==potrs;
@@ -96,8 +96,21 @@ template<class T> uint64_t run(Op op,INTEGER n,INTEGER rhs=0,bool upper=false,IN
         if (chol) a[(fail-1)*(ld+1)]=T(-1);
         else for (INTEGER i=0;i<n;++i) a[i+(fail-1)*ld]=T(-0.0);
     }
-    // Reflect in successive coordinate planes for the standalone Q generator.
+    // Standalone Q generator: dense projections and coordinate reflectors.
     if (op==orgqr) for (INTEGER i=0;i<n;++i) {
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+        if (!sparse) {
+            REAL norm=1;
+            for (INTEGER j=i+1;j<n;++j) {
+                T v=scalar(j,i)+T(0.03125);
+                a[j+i*ld]=v;
+                if constexpr (c) norm+=v.real()*v.real()+v.imag()*v.imag();
+                else norm+=v*v;
+            }
+            tau[i]=T(REAL(2)/norm);
+            continue;
+        }
+#endif
         tau[i]=T(2);
         for (INTEGER j=i+1;j<n;++j) a[j+i*ld]=T(0);
     }
@@ -152,6 +165,8 @@ template<class T> void suite(bool factors_only=false) {
             if (n!=m && (many || m>=512 || op==gesv || op==posv)) continue;
             INTEGER rhs=op>=gesv && op<=potrs ? fixture::width(type,op,c,thread_count,n) : 0;
             auto hash=run<T>(op,n,rhs);
+            if (type==lapack_cuda::mpfr && op==orgqr && n>=m)
+                run<T>(op,n,0,false,0,"N",automatic,true);
             if (op==potrf && !many) run<T>(op,n,0,true);
             if (n!=m || many || !rhs) continue;
             if (m<=512 && hash!=run<T>(op,n,rhs,false,0,"N",forced)) std::abort();

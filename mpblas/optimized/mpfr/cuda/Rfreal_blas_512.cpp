@@ -24,11 +24,12 @@ __attribute__((visibility("hidden"))) void request_brd(bool enabled) { gebrd_ns:
 }
 
 namespace frb512 {
-namespace {
 #undef Rlamch
 #undef Mxerbla
 #define Rlamch FRB_NS::freal_rlamch
 #define Mxerbla FRB_NS::freal_xerbla
+#include "org_fixed.h"
+namespace {
 namespace real_z {
 using SteqrElement = REAL;
 #include "../../../../mplapack/optimized/common/resident_steqr.h"
