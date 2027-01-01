@@ -155,5 +155,8 @@ component checks; fast tests check products/inverse residuals.
 
 The other CPU LAPACK routines (`Rgetrs`, `Rsygst`, ...) are the reference ones; they spend their time in the Level 3
 BLAS (`Rgemm`, `Rtrsm`, `Rsyrk`, `Rtrmm`, `Cherk`, ...), which the optimized
-libraries run in parallel (and with AVX2 for dd, td, qd) with the reference
-results bit for bit, so these routines are faster with unchanged results.
+libraries run in parallel (and with AVX2 for dd, td, qd) with numerically
+unchanged results. With MPFR, the optimized CPU `Rgemm` can differ from the
+reference in the signs of zeros. Fixed-precision Level 3 BLAS on the GPU can
+also differ from the optimized CPU library in the
+[signs of zeros](../../../mpblas/optimized/mpfr/cuda/README.md#signs-of-zero).
