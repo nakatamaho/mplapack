@@ -224,8 +224,8 @@ The kernels are in `blas3_kernel_cuda.h`, the host side in
 operations of the reference BLAS (`mpblas/reference/R*.cpp`, which the MPFR
 libraries use for these routines) in the same order. Each operation is
 correctly rounded to the working precision, so the result is the reference
-result bit for bit. Except in `Rtrsm`, zeros are always `+0` on the
-`cu_freal` engine.
+result bit for bit, except for the signs of zeros on the `cu_freal` engine
+outside `Rtrsm`; see [Signs of zero](#signs-of-zero).
 
 The work is split into independent lanes:
 
@@ -254,7 +254,7 @@ Each routine is written once against an arithmetic engine:
   exponent outside that range, leaving the caller's outputs untouched.
   Only Rtrsm preserves signed zeros in the otherwise unused sign field of
   zero fixed values, so its results remain bit-identical including zeros.
-  Other fixed BLAS retain their documented +0 convention. Fixed Rtrsm now
+  For other fixed BLAS see [Signs of zero](#signs-of-zero). Fixed Rtrsm now
   raises the stack only to a precision-dependent limit (4 KiB at 256/512 bits,
   8 KiB at 768/1024, 16 KiB at 2048), retaining the largest limit used to avoid
   expensive per-BLAS-call resizing. It no longer requests a 64-KiB/thread
@@ -279,7 +279,7 @@ Limitations:
 - with side L or side R the parallelism is the number of columns or rows only;
 - a call copies its operands to the GPU and back;
 - `Rtrsm` timings are in `external/mpc_cuda/patches/README.md`; the other
-  routines have no timings recorded here.
+  routines have no systematic timings recorded here.
 
 ## Complex BLAS
 
@@ -301,8 +301,8 @@ nearest, never fused, and the device types perform the same call:
   `rreal`/`rcomplex`, the MPFR/MPC functions of libmpc_cuda themselves
   (`cu_mpfr_add`, `cu_mpc_mul`, `cu_mpc_div`, ...), signed zeros included.
 
-So the results are the reference ones bit for bit, and elements the routine
-leaves unchanged keep their sign. The host side is `Cblas_mpfr_bridge_cuda.cpp` on
+So the results are the reference ones bit for bit, except for the signs of
+zeros at the fixed precisions. The host side is `Cblas_mpfr_bridge_cuda.cpp` on
 `../../common/blas_cuda/Cblas_bridge_body.h`, with the dispatchers of
 `../../common/blas_cuda/C*.cpp`.
 
@@ -321,6 +321,27 @@ when:
 - the same settings as for the real routines (`MPLAPACK_MPFR_CUDA`,
   `MPLAPACK_MPFR_CUDA_L3`, `MPLAPACK_MPFR_CUDA_L12`,
   `MPLAPACK_MPFR_CUDA_MIN_MNK`, rounding mode) exclude them.
+
+## Signs of zero
+
+At the fixed precisions, the conventional Level 3 BLAS on the GPU agree
+numerically with the optimized CPU library, but, except for real `Rtrsm`, the
+signs of zeros are not guaranteed.
+
+The fixed engine computes zeros as `+0`. The real routines other than `Rtrsm`
+and `Rgemmtr` return these zeros as `+0`. The complex routines and `Rgemmtr`
+leave numerically unchanged elements in place, with their old signs even where
+the CPU would change them. If either component of a complex element changes
+numerically, both components are written.
+
+This also affects LAPACK routines that use these BLAS, for example `Rorgqr`
+and `Cungqr` with zero reflector tails. For the zero signs of the optimized
+CPU library, set `MPLAPACK_MPFR_CUDA_FORCE_RUNTIME=1` or keep these BLAS calls
+on the CPU. The runtime engine was 18 % slower for `Rgemm` and 16 % slower for
+`Cgemm` in two small 512-bit tests on a V100, including host setup and
+teardown.
+
+The device-resident LAPACK implementations preserve signed zeros.
 
 ## Building
 
@@ -444,7 +465,7 @@ cleanup without altering calculation status.
 
 `mpfr_cuda_Rgemm_{host,device}[_runtime]` compare the GPU `Rgemm` bit for bit
 with the CPU `Rgemm` at 256, 512, 768, 1024, 2048 (fixed) and 64, 200, 333,
-4096 (runtime) bits, for all
+4096 (runtime) bits, allowing only other signs of zeros on the fixed engine, for all
 transpose combinations and several `alpha`/`beta`, with zeros and mixed
 magnitudes, and check that ineligible calls fall back. `_runtime` runs every
 precision through the `cu_mpfr` kernels.
@@ -454,7 +475,8 @@ precision through the `cu_mpfr` kernels.
 - `device`: the kernels run on the GPU; skipped when no device is present.
 
 `mpfr_cuda_blas3_{host,device}[_runtime]` compare the Level 3 routines bit
-for bit with the reference. They cover every side, uplo, trans and diag,
+for bit with the reference, allowing only other signs of zeros on the fixed
+engine outside `Rtrsm`. They cover every side, uplo, trans and diag,
 `alpha` in {1, -1/2, random}, `beta` in {0, 1, 3/4, -5/4}, and odd sizes and
 leading dimensions, at 256, 512, 768, 1024, 2048, 64, 200 and 333 bits.
 Elements outside the referenced part must be left untouched.
@@ -1059,5 +1081,5 @@ fixed-tier precision. Device-pointer schedules use `Rtrisolve_jobs.h`;
 - One thread per element of `C`, no shared-memory tiling yet.
 - The Winograd variant exists for the fixed precisions only (not for the
   `cu_mpfr` kernels) and allocates its temporaries with `cudaMalloc` at every level.
-- `Rtrsm` has been measured on A100 (see the patch README); no timings for
-  the remaining BLAS routines are recorded here.
+- `Rtrsm` has been measured on A100 (see the patch README); no systematic
+  timings for the remaining BLAS routines are recorded here.
