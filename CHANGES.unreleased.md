@@ -6,6 +6,8 @@
 
 ## CUDA LAPACK dispatch
 
+- Keep the growing orthogonal or unitary matrix on one GPU for MPFR-512 QR, LQ and QL vector formation. `MPLAPACK_MPFR_QR_CUDA` controls all six routines; default on from 255 reflectors with up to eight threads.
+
 - Add shared-memory rotation windows for dd, td and qd CUDA `Rsteqr`, `Csteqr`, `Rbdsqr` and `Cbdsqr`. Batch sweeps by default for dd STEQR and BDSQR and td STEQR. Set `MPLAPACK_<T>_{STEQR,BDSQR}_CUDA_WAVE=1` to opt in elsewhere or `0` to restore single sweeps.
 
 - Limit new and outstanding CUDA LAPACK staging per backend to half of currently available host memory, including visible Linux cgroup v2/v1 limits. Use 2 GiB (DD/TD/QD) or 3 GiB (MPFR) only when availability is unknown. Device checks and `MPLAPACK_MPFR_BDSQR_CUDA_HOST_BYTES` still apply.

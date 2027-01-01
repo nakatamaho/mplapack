@@ -31,7 +31,15 @@ and solves share the gates across supported precisions. MPFR rotations require
 | BDSQR | 64 → 128 | 64 → 128 | 64 → 128 | 64 → – | V → E |
 | SYTRD/HETRD | 160 → 512 | 160 → 512 | 160 → 512 | 128 → – | V → E |
 | GEBRD | 160 → 512 | 160 → 512 | 160 → 512 | 192 → – | V → E |
-| GEQRF, ORGQR/UNGQR | 192 → 1024 | 192 → 1024 | 192 → 1024 | NA | V → E |
+| GEQRF | 192 → 1024 | 192 → 1024 | 192 → 1024 | NA | V → E |
+| ORGQR/UNGQR | 192 → 1024 | 192 → 1024 | 192 → 1024 | 255 → – | V → E |
+
+MPFR includes LQ and QL formation under the same QR switches and
+RORGQR/CUNGQR minimum keys. The threshold counts reflectors, not the
+parent order: BR and TR at 256 use 255 or 256. The 255 cutoff was
+measured on square matrices with four threads and extrapolated to
+other thread counts in the 1–8 range. One GPU, 512 bits,
+optimal workspace and the fixed CPU plan are required.
 
 MPFR SYTRD/HETRD and GEBRD require one GPU and the 512-bit BDSQR arithmetic
 plan. SYTRD/HETRD also needs optimal workspace; GEBRD accepts smaller blocks,
@@ -136,7 +144,8 @@ R or C, e.g. `MPLAPACK_DD_RGETRI_CUDA_MIN=192`,
    `_CUDA` switches retain `0` disable and `1` explicit mode (minimum 2 for
    rotations; 129 for reductions and QR except MPFR SYTRD/HETRD 33; skips
    BDSQR width).
-   At 9+ threads a legacy MPFR rotation or reduction minimum alone cannot enable the path;
+   At 9+ threads a legacy MPFR family minimum alone cannot enable rotations,
+   reductions or QR formation;
    use the switch or an explicit real/complex routine override.
 4. `<P>_LAPACK_CUDA_MIN` covers factors, drivers, solves and inverses only.
 5. Otherwise use the table. Explicit solve order settings retain the original

@@ -12,4 +12,6 @@ template <class T> void mv(bool upper, int n, int ld, T *a, T *x, T *scaled, T *
 template <class T> void rank2k(bool upper, int n, int k, int ld, T *a, T *b, T *c, T minus_one, Status);
 template <class T> void general_mv(bool trans, int m, int n, int ld, T *a, T *x, T *s, T *p, T *y, T one, Status);
 template <class T> void general_update(bool trans, int m, int n, int k, T *a, T *b, T *c, int ld, T alpha, Status);
+template<class T> void reflect(bool row, bool back, int m, int n, int k, T *v, T *t, T *c, int ld,
+                               T *w, T *y, T one, T minus, Status);
 } // namespace mpfr_trd

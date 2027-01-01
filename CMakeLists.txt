@@ -553,7 +553,13 @@ if(MPLAPACK_ENABLE_MPFR_CUDA)
   foreach(_routine Rtrtri Ctrtri Rlauum Clauum Rpotri Cpotri Rgetri Cgetri)
     list(APPEND _inverse_mpfr_sources "${_mplapack_mpfr_cuda_dir}/${_routine}.cpp")
   endforeach()
+  # Keep the original ORG/UNG bodies as fallbacks only in this target.
+  foreach(_form Rorgqr Rorglq Rorgql Cungqr Cunglq Cungql)
+    set_property(SOURCE "mplapack/reference/${_form}.cpp" APPEND PROPERTY COMPILE_DEFINITIONS
+      "$<$<STREQUAL:$<TARGET_PROPERTY:NAME>,mplapack_mpfr_opt_cuda>:${_form}=${_form}_mpfr_fallback>")
+  endforeach()
   mplapack_add_accelerator_backend(mpfr cuda ${_solver_mpfr_sources} ${_inverse_mpfr_sources}
+    "${_mplapack_mpfr_cuda_dir}/org.cpp"
     "${_mplapack_mpfr_cuda_dir}/Rsytrd.cpp"
     "${_mplapack_mpfr_cuda_dir}/Chetrd.cpp"
     "${_mplapack_mpfr_cuda_dir}/sytrd_device_cuda.cu"
@@ -1126,6 +1132,13 @@ if(MPLAPACK_BUILD_TESTS)
     add_test(NAME mpfr_cuda_sytrd_device_quiet COMMAND mpfr_cuda_sytrd_device_test --quiet)
     set_tests_properties(mpfr_cuda_sytrd_device mpfr_cuda_sytrd_device_quiet PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300
       ENVIRONMENT "OMP_NUM_THREADS=1;MPFRXX_DEFAULT_PRECISION_BITS=512")
+    add_executable(mpfr_cuda_org_bounds_test "${_mplapack_mpfr_cuda_dir}/test/org_bounds_test.cpp")
+    add_test(NAME mpfr_cuda_org_bounds COMMAND mpfr_cuda_org_bounds_test)
+    add_executable(mpfr_cuda_org_device_test "${_mplapack_mpfr_cuda_dir}/test/org_device_test.cpp")
+    target_link_libraries(mpfr_cuda_org_device_test PRIVATE mplapack_mpfr_opt_cuda CUDA::cudart ${CMAKE_DL_LIBS})
+    add_test(NAME mpfr_cuda_org_device COMMAND mpfr_cuda_org_device_test)
+    set_tests_properties(mpfr_cuda_org_device PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300
+      ENVIRONMENT "OMP_NUM_THREADS=1;MPFRXX_DEFAULT_PRECISION_BITS=512")
     add_executable(mpfr_cuda_gebrd_device_test "${_mplapack_mpfr_cuda_dir}/test/gebrd_device_test.cpp")
     target_include_directories(mpfr_cuda_gebrd_device_test PRIVATE "${MPLAPACK_MPC_CUDA_INCLUDE_DIR}")
     target_link_libraries(mpfr_cuda_gebrd_device_test PRIVATE mplapack_mpfr_opt_cuda CUDA::cudart ${CMAKE_DL_LIBS})
@@ -1134,7 +1147,7 @@ if(MPLAPACK_BUILD_TESTS)
     add_test(NAME mpfr_cuda_gebrd_device_threshold COMMAND mpfr_cuda_gebrd_device_test --threshold)
     set_tests_properties(mpfr_cuda_gebrd_device mpfr_cuda_gebrd_device_quiet mpfr_cuda_gebrd_device_threshold PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300
       ENVIRONMENT "OMP_NUM_THREADS=1;MPFRXX_DEFAULT_PRECISION_BITS=512")
-    foreach(_red sytrd gebrd)
+    foreach(_red sytrd gebrd org)
       set(_test mpfr_cuda_${_red}_device)
       target_link_options(${_test}_test PRIVATE "-Wl,--export-dynamic-symbol=cudaMemcpy" "-Wl,--export-dynamic-symbol=cudaMemcpy2D")
       add_test(NAME ${_test}_omp COMMAND ${_test}_test)

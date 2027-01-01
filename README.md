@@ -126,7 +126,9 @@ The [MPFR CUDA library](mpblas/optimized/mpfr/cuda/README.md) reduces
 matrices on one GPU at 512 bits with 1 to 8 CPU threads: `Rsytrd` and `Chetrd`
 from n = 128, `Rgebrd` and `Cgebrd` from min(m,n) = 192.
 `MPLAPACK_MPFR_SYTRD_CUDA` and `MPLAPACK_MPFR_GEBRD_CUDA` disable (`0`) or
-force (`1`, needed with 9 and more threads) them. See the [resident LAPACK policy](mplapack/optimized/common/CUDA_DEFAULTS.md)
+force (`1`, needed with 9 and more threads) them. `MPLAPACK_MPFR_QR_CUDA`
+controls real and complex QR, LQ and QL vector formation from 255 reflectors
+by default with 1 to 8 threads. See the [resident LAPACK policy](mplapack/optimized/common/CUDA_DEFAULTS.md)
 for other operations and overrides.
 
 # Compiler Support

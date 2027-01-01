@@ -69,6 +69,22 @@ use the original kernel. Two pinned slots feed one stream-ordered device
 batch. Independent rows stay in one block throughout each global-memory
 wave; skipped identities and the per-operation exponent checks are unchanged.
 
+## Forming orthogonal and unitary matrices
+
+`Rorgqr`, `Rorglq`, `Rorgql` and `Cungqr`, `Cunglq`, `Cungql` share
+`MPLAPACK_MPFR_QR_CUDA`. With 1–8 threads the default is on from k = 255
+(the shifted problems in square BR and TR of order 256). Set `0` to disable,
+`1` to request from 129, including at 9+ threads. `MPLAPACK_MPFR_QR_CUDA_MIN`
+sets the minimum reflector count; `MPLAPACK_MPFR_QR_CUDA_VERBOSE=1` logs
+completed calls. These switches do not enable QR factorization.
+
+One GPU, the 512-bit CPU FREAL plan, emin ≤ −512, emax ≥ 54, block size 32,
+crossover 128 and optimal workspace are required. The CPU generates each
+panel and triangular factor in private fixed arithmetic. Only the tail and
+new panels, V and T go up; the GPU retains the growing result between
+reflectors. A failed attempt discards private results and runs the original
+routine. As in LAPACK, only the first workspace entry is an output.
+
 ## Resident bidiagonal reduction (GEBRD)
 
 `Rgebrd_mpfr_cuda` and `Cgebrd_mpfr_cuda` run on one GPU, automatically

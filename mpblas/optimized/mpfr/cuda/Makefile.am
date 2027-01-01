@@ -39,7 +39,11 @@ MPLAPACK_MPFR_CUDA_CPPFLAGS = $(GMPFRXX_MKII_CPPFLAGS) -I. -I$(srcdir) -I$(top_s
 AM_CPPFLAGS = $(MPLAPACK_MPFR_CUDA_CPPFLAGS)
 
 lib_LTLIBRARIES = libmplapack_mpfr_opt_cuda.la
-libmplapack_mpfr_opt_cuda_la_CPPFLAGS = $(MPLAPACK_MPFR_CUDA_CPPFLAGS) -DMPLAPACK_CUDA_THREAD_HELPER
+# Rename just these six generated sources, not calls from other drivers.
+org_name = $(patsubst libmplapack_mpfr_opt_cuda_la-%.lo,%,$(notdir $@))
+org_fallback = $(filter Rorgqr Rorglq Rorgql Cungqr Cunglq Cungql,$(org_name))
+org_define = $(if $(org_fallback),-D$(org_fallback)=$(org_fallback)_mpfr_fallback)
+libmplapack_mpfr_opt_cuda_la_CPPFLAGS = $(MPLAPACK_MPFR_CUDA_CPPFLAGS) -DMPLAPACK_CUDA_THREAD_HELPER $(org_define)
 libmplapack_mpfr_opt_cuda_la_SOURCES = \
 ../../common/blas_cuda/Rcopy.cpp ../Rcopy_ref.cpp ../openmp/Rcopy_omp.cpp \
 ../../common/blas_cuda/Rdot.cpp ../Rdot_ref.cpp  ../openmp/Rdot_omp.cpp \
@@ -123,6 +127,7 @@ Rfreal_blas.cpp ../openmp/Rfreal_blas_128.cpp ../openmp/Rfreal_blas_192.cpp ../o
 ../../common/blas_cuda/iRamax.cpp ../../common/blas/iRamax_omp.cpp \
 ../../../reference/mplapackinit.cpp \
 $(MPLAPACK_ACCEL_WITHOUT_BDSQR_TRD) Rbdsqr.cpp Cbdsqr.cpp \
+org.cpp org_bounds.h org_device.cuh org_fixed.h \
 Rsytrd.cpp Chetrd.cpp sytrd_device_cuda.cu ../../../../mplapack/optimized/sytrd/host.cpp \
 Rgetri.cpp Cgetri.cpp Rpotri.cpp Cpotri.cpp Rtrtri.cpp Ctrtri.cpp Rlauum.cpp Clauum.cpp \
 Rinverse_bridge_cuda.cpp Rinverse_device_cuda.cu Rinverse_rt_cuda.cu Rinverse_dynamic_cuda.cu \
@@ -248,6 +253,15 @@ bdsqr_device_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
 bdsqr_device_test_mpfr_LDADD = $(stack_device_ldadd)
 bdsqr_device_test_mpfr_LDFLAGS = $(stack_device_ldflags)
 TESTS += bdsqr_device_test_mpfr
+check_PROGRAMS += org_bounds_test_mpfr org_device_test_mpfr
+org_bounds_test_mpfr_SOURCES = test/org_bounds_test.cpp
+org_bounds_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
+org_device_test_mpfr_SOURCES = test/org_device_test.cpp test/reduction_trace.h
+org_device_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
+org_device_test_mpfr_LDADD = $(stack_device_ldadd) -ldl
+org_device_test_mpfr_LDFLAGS = $(stack_device_ldflags) -Wl,--export-dynamic-symbol=cudaMemcpy -Wl,--export-dynamic-symbol=cudaMemcpy2D \
+    -Wl,--export-dynamic-symbol=cudaFree -Wl,--export-dynamic-symbol=mplapack_mpfr_org_trace
+TESTS += org_bounds_test_mpfr org_device_test_mpfr
 check_PROGRAMS += sytrd_device_test_mpfr
 sytrd_device_test_mpfr_SOURCES = test/sytrd_device_test.cpp test/sytrd_proxy.cpp test/sytrd_proxy.h
 sytrd_device_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17

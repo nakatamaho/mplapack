@@ -181,4 +181,5 @@ template void general_mv(bool, int, int, int, F *, F *, F *, F *, F *, F, Status
 template void general_update(bool, int, int, int, F *, F *, F *, int, F, Status);
 template void general_mv(bool, int, int, int, Z *, Z *, Z *, Z *, Z *, Z, Status);
 template void general_update(bool, int, int, int, Z *, Z *, Z *, int, Z, Status);
+#include "org_device.cuh"
 } // namespace mpfr_trd
