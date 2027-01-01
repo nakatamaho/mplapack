@@ -562,6 +562,7 @@ if(MPLAPACK_ENABLE_MPFR_CUDA)
     "${_mplapack_mpfr_cuda_dir}/org.cpp"
     "${_mplapack_mpfr_cuda_dir}/Rsytrd.cpp"
     "${_mplapack_mpfr_cuda_dir}/Chetrd.cpp"
+    "${_mplapack_mpfr_cuda_dir}/panel_overlap.h"
     "${_mplapack_mpfr_cuda_dir}/sytrd_device_cuda.cu"
     "${_mplapack_mpfr_cuda_dir}/Rbdsqr.cpp"
     "${_mplapack_mpfr_cuda_dir}/Cbdsqr.cpp"
@@ -1147,9 +1148,11 @@ if(MPLAPACK_BUILD_TESTS)
     add_test(NAME mpfr_cuda_gebrd_device_threshold COMMAND mpfr_cuda_gebrd_device_test --threshold)
     set_tests_properties(mpfr_cuda_gebrd_device mpfr_cuda_gebrd_device_quiet mpfr_cuda_gebrd_device_threshold PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300
       ENVIRONMENT "OMP_NUM_THREADS=1;MPFRXX_DEFAULT_PRECISION_BITS=512")
+    target_link_options(mpfr_cuda_gebrd_device_test PRIVATE "-Wl,--export-dynamic-symbol=mplapack_mpfr_gebrd_pending")
     foreach(_red sytrd gebrd org)
       set(_test mpfr_cuda_${_red}_device)
-      target_link_options(${_test}_test PRIVATE "-Wl,--export-dynamic-symbol=cudaMemcpy" "-Wl,--export-dynamic-symbol=cudaMemcpy2D")
+      target_link_options(${_test}_test PRIVATE "-Wl,--export-dynamic-symbol=cudaMemcpy" "-Wl,--export-dynamic-symbol=cudaMemcpy2D"
+        "-Wl,--export-dynamic-symbol=cudaFree" "-Wl,--export-dynamic-symbol=cudaStreamSynchronize")
       add_test(NAME ${_test}_omp COMMAND ${_test}_test)
       set_tests_properties(${_test}_omp PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300
         ENVIRONMENT "OMP_NUM_THREADS=4;MPFRXX_DEFAULT_PRECISION_BITS=512")

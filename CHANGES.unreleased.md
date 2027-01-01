@@ -6,6 +6,8 @@
 
 ## CUDA LAPACK dispatch
 
+- Enable resident MPFR-512 reduction panel overlap by default for `Chetrd`, `Rsytrd`, `Cgebrd` and `Rgebrd`. Set `MPLAPACK_MPFR_CUDA_PANEL_OVERLAP=0` to restore sequential order.
+
 - Keep the growing orthogonal or unitary matrix on one GPU for MPFR-512 QR, LQ and QL vector formation. `MPLAPACK_MPFR_QR_CUDA` controls all six routines; default on from 255 reflectors with up to eight threads.
 
 - Add shared-memory rotation windows for dd, td and qd CUDA `Rsteqr`, `Csteqr`, `Rbdsqr` and `Cbdsqr`. Batch sweeps by default for dd STEQR and BDSQR and td STEQR. Set `MPLAPACK_<T>_{STEQR,BDSQR}_CUDA_WAVE=1` to opt in elsewhere or `0` to restore single sweeps.

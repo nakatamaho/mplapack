@@ -1,5 +1,6 @@
 // Compiled in the generic CPU dispatcher, not in the BMI2/ADX instance.
 #include "mpfr_pack_cuda.h"
+#include "org_bounds.h"
 #include "mpfr_cuda_stack.h"
 #include "sytrd_launch.h"
 #include <mplapack_mpfr.h>
@@ -15,7 +16,7 @@ bool try_brd(mplapackint m, mplapackint n, V *a, mplapackint ld, mpfr_class *d, 
     constexpr size_t bytes = z ? sizeof(mpfr_trd::Z) : sizeof(mpfr_trd::F);
     auto k = std::min(m, n);
     const char *name = z ? "Cgebrd" : "Rgebrd";
-    if (k <= 128 || m > 32768 || n > 32768 || ld < m || size_t(ld) > PTRDIFF_MAX / sizeof(V) / n ||
+    if (k <= 128 || m > 32768 || n > 32768 || ld < m || !mpfr_org::span(m, n, ld, sizeof(V)) ||
         lw < std::max(m, n) || !a || !d || !e || !q || !p || !w ||
         !eligible(Routine::gebrd, "MPLAPACK_MPFR_GEBRD_CUDA", "MPLAPACK_MPFR_GEBRD_CUDA_MIN", "MPLAPACK_MPFR_CUDA", k,
                   0, 0, 0, z) ||

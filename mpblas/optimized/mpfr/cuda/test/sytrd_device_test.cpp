@@ -103,12 +103,19 @@ template <class T> struct Case {
         prod.check(ref);
         if (!proxy)
             return;
+        for (int fault : {trace::sync_error, trace::free_error}) {
+            trace::counts = {};
+            trace::counts.fault = fault;
+            decline();
+            REQUIRE(trace::counts.injected && trace::counts.released && cudaPeekAtLastError() == cudaSuccess);
+        }
         Case enabled = *this;
         trace::counts = {};
         enabled.driver();
         REQUIRE(!enabled.info && trace::counts.verifies == 66);
         enabled.check(ref);
-        for (Event fault : {allocation, upload, multiply, update, download, none}) {
+        for (Event fault : {allocation, upload, pending, multiply, update, download, none}) {
+            if (fault == pending && std::getenv("MPLAPACK_MPFR_CUDA_PANEL_OVERLAP")) continue;
             Case copy = *this;
             stats = {};
             stats.fault = fault;
@@ -250,7 +257,11 @@ int main(int argc, char **argv) {
     setenv("MPLAPACK_MPFR_SYTRD_CUDA_VERBOSE", quiet ? "0" : "1", 1);
     // Exercise both the default mixed panel path and freal below its usual threshold.
     setenv("MPLAPACK_MPFR_CPU_FREAL_MIN", quiet ? "0" : "512", 1);
-    suite<REAL>();
-    suite<COMPLEX>();
+    for (bool sequential : {true, false}) {
+        if (sequential) setenv("MPLAPACK_MPFR_CUDA_PANEL_OVERLAP", "0", 1);
+        else unsetenv("MPLAPACK_MPFR_CUDA_PANEL_OVERLAP");
+        suite<REAL>();
+        suite<COMPLEX>();
+    }
     std::puts("MPFR SYTRD/HETRD passed");
 }

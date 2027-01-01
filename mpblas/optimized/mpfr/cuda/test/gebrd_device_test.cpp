@@ -11,6 +11,15 @@
 #include <type_traits>
 #include "reduction_trace.h"
 
+extern "C" void mplapack_mpfr_gebrd_pending() {
+    auto &c = trace::counts;
+    if (c.fault == trace::pending_error) {
+        c.injected = true;
+        c.synced = c.released = false;
+        throw "pending product";
+    }
+}
+
 namespace {
 using trace::counts;
 constexpr auto key = "MPLAPACK_MPFR_GEBRD_CUDA";
@@ -112,11 +121,12 @@ template <class T> struct Case {
         const auto expected = counts;
         if (!inject)
             return;
-        for (int fault = 1; fault <= 4; fault++) {
+        for (int fault : {1, 2, 3, 4, trace::sync_error, trace::free_error, trace::pending_error}) {
+            if (fault == trace::pending_error && std::getenv("MPLAPACK_MPFR_CUDA_PANEL_OVERLAP")) continue;
             counts = {};
             counts.fault = fault;
             decline();
-            REQUIRE(counts.injected && cudaPeekAtLastError() == cudaSuccess);
+            REQUIRE(counts.injected && counts.released && cudaPeekAtLastError() == cudaSuccess);
         }
         for (int fault : {0, 3}) {
             Case enabled = *this;
@@ -276,7 +286,11 @@ int main(int argc, char **argv) {
     setenv("MPLAPACK_MPFR_GEBRD_CUDA_VERBOSE", quiet ? "0" : "1", 1);
     // Run with both a nonzero and a zero freal work threshold.
     setenv("MPLAPACK_MPFR_CPU_FREAL_MIN", quiet ? "0" : "512", 1);
-    suite<REAL>();
-    suite<COMPLEX>();
+    for (bool sequential : {true, false}) {
+        if (sequential) setenv("MPLAPACK_MPFR_CUDA_PANEL_OVERLAP", "0", 1);
+        else unsetenv("MPLAPACK_MPFR_CUDA_PANEL_OVERLAP");
+        suite<REAL>();
+        suite<COMPLEX>();
+    }
     std::puts("MPFR GEBRD passed");
 }

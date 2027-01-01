@@ -1,5 +1,6 @@
 // Included inside frb512::gebrd_ns. The generated drivers retain their
 // fcall, norm setup and commit. Only redirect the staged reduction.
+extern "C" void mplapack_mpfr_gebrd_pending() __attribute__((weak));
 static thread_local bool resident_requested = false;
 namespace {
 using mpfr_trd::F;
@@ -37,7 +38,9 @@ void decode(COMPLEX &x, const Z &v) {
     decode(x.im, v.im);
 }
 
+#include "panel_overlap.h"
 template <class V> struct Reduction {
+    PanelOverlap<V> overlap;
     static constexpr bool complex_case = std::is_same_v<V, COMPLEX>;
     using T = std::conditional_t<complex_case, Z, F>;
     int rows, cols;
@@ -65,12 +68,14 @@ template <class V> struct Reduction {
     }
     Reduction(const Reduction &) = delete;
     Reduction &operator=(const Reduction &) = delete;
-    ~Reduction() { if (matrix) cudaFree(matrix); }
-    void release() {
+    ~Reduction() { if (matrix) cleanup(); }
+    cudaError_t cleanup() noexcept {
+        auto sync = cudaStreamSynchronize(nullptr);
         auto status = cudaFree(matrix);
         matrix = nullptr;
-        check(status);
+        return sync != cudaSuccess ? sync : status;
     }
+    void release() { check(cleanup()); }
     void verify() {
         check(cudaGetLastError());
         int failed;
@@ -105,11 +110,7 @@ template <class V> struct Reduction {
     void exchange(const char *op, INTEGER m, INTEGER n, V alpha, V *a, INTEGER ld, V *x, INTEGER ix, V beta, V *y,
                   INTEGER iy) {
         if (m <= 32 || n <= 32) {
-            if constexpr (complex_case)
-                Cgemv(op, m, n, alpha, a, ld, x, ix, beta, y, iy);
-            else
-                Rgemv(op, m, n, alpha, a, ld, x, ix, beta, y, iy);
-            return;
+            return overlap.short_mv({op,m,n,alpha,a,ld,x,ix,beta,y,iy}, [this](V *dst) { finish(dst); });
         }
         // The long GEMVs read a still pristine suffix. For an upper
         // reduction the first product excludes the current column;
@@ -123,8 +124,20 @@ template <class V> struct Reduction {
         T *in = trans ? left : right, *out = trans ? right : left;
         send(in, x, 1, trans ? m : n, ix);
         mpfr_trd::general_mv(trans, m, n, ld, matrix + (a - base), in, scaled, products, out, one, {bad, range});
+        pending = out;
+        length = trans ? n : m;
+        if (overlap.enabled) {
+            if (mplapack_mpfr_gebrd_pending) mplapack_mpfr_gebrd_pending();
+            return overlap.begin(x,y);
+        }
+        finish(y);
+    }
+    T *pending;
+    int length;
+    void finish(V *y) {
         verify();
-        int len = trans ? n : m;
+        int len = length;
+        T *out = pending;
         check(cudaMemcpy(buf.data(), out, len * sizeof(T), cudaMemcpyDeviceToHost));
         for (int i = 0; i < len; i++)
             decode(y[i], buf[i]);
@@ -176,6 +189,7 @@ template <class V> struct Reduction {
         gpu.NAME(m, n, a, ld, d, e, q, p, w, lw, info);                                                                \
         if (!gpu.panels || info)                                                                                       \
             throw "no panels";                                                                                         \
+        gpu.release();                                                                                                 \
     }
 BRD_FIXED(Rgebrd, REAL)
 BRD_FIXED(Cgebrd, COMPLEX)

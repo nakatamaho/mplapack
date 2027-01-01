@@ -1,5 +1,6 @@
 // Included once per driver. Keep the same workspace and crossover gates as
 // the reference SYTRD hook, including when called through the direct ABI.
+#include "org_bounds.h"
 #include <mpblas.h>
 #include <mplapack.h>
 #include <mpblas_mpfr_cuda.h>
@@ -17,14 +18,15 @@ bool TRD_DIRECT(const char *u, INTEGER n, TRD_VALUE *a, INTEGER ld, REAL *d, REA
     if ((mode && std::strcmp(mode, "1")) || !u || n <= 32 || n > 32768 || ld < n || lw < n * 32 || !a || !d || !e ||
         !tau || !work)
         return false;
-    if (size_t(ld) > PTRDIFF_MAX / sizeof(TRD_VALUE) / n)
+    const size_t matrix = mpfr_org::span(n, n, ld, sizeof(*a));
+    if (!matrix)
         return false;
     // Conservative bounds include inter-column padding, not the gap after A.
     struct Region {
         const void *ptr;
         size_t bytes;
     };
-    Region regions[] = {{a, ((n - 1) * ld + n) * sizeof(*a)},
+    Region regions[] = {{a, matrix},
                         {d, n * sizeof(*d)},
                         {e, (n - 1) * sizeof(*e)},
                         {tau, (n - 1) * sizeof(*tau)},

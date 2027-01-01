@@ -1,7 +1,7 @@
 #pragma once
 #include <mpblas.h>
 namespace trd_test {
-enum Event { allocation, upload, multiply, update, download, none };
+enum Event { allocation, upload, pending, multiply, update, download, none };
 struct Stats {
     int count[none]{};
     Event fault = none;

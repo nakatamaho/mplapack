@@ -17,13 +17,6 @@ extern "C" void mplapack_mpfr_org_trace(bool done) {
         if (check_original) check_original();
     }
 }
-extern "C" cudaError_t cudaFree(void *p) {
-    static auto release = reinterpret_cast<decltype(&cudaFree)>(dlsym(RTLD_NEXT,"cudaFree"));
-    auto status = release(p);
-    if (p && status==cudaSuccess && trace::counts.fault==6 && trace::counts.panels>=3)
-        return trace::fail();
-    return status;
-}
 
 namespace {
 constexpr auto key = "MPLAPACK_MPFR_QR_CUDA";

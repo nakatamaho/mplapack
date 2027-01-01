@@ -85,6 +85,15 @@ new panels, V and T go up; the GPU retains the growing result between
 reflectors. A failed attempt discards private results and runs the original
 routine. As in LAPACK, only the first workspace entry is an output.
 
+## Reduction panel scheduling
+
+By default, resident MPFR-512 SYTRD/HETRD and GEBRD overlap matrix-vector
+products with the two short CPU projections. Set
+`MPLAPACK_MPFR_CUDA_PANEL_OVERLAP=0` to restore sequential order. This does not
+change dispatch thresholds, CPU thread counts or correction order. In
+overlap mode the SYTRD `symv` counter covers submission and exposed wait,
+not elapsed kernel time.
+
 ## Resident bidiagonal reduction (GEBRD)
 
 `Rgebrd_mpfr_cuda` and `Cgebrd_mpfr_cuda` run on one GPU, automatically

@@ -4,14 +4,35 @@
 namespace trace {
 struct Transfers {
     int sends = 0, verifies = 0, vectors = 0, panels = 0, fault = 0;
-    bool injected = false;
+    bool injected = false, synced = false, released = false;
 };
 static thread_local Transfers counts;
 static cudaError_t fail() {
     counts.injected = true;
     return cudaSetDevice(-1);
 }
+constexpr int sync_error = 7, free_error = 8, pending_error = 9;
 } // namespace trace
+extern "C" cudaError_t cudaStreamSynchronize(cudaStream_t stream) {
+    static auto sync = reinterpret_cast<decltype(&cudaStreamSynchronize)>(dlsym(RTLD_NEXT, "cudaStreamSynchronize"));
+    auto status = sync(stream);
+    auto &c = trace::counts;
+    if (!stream && status == cudaSuccess) {
+        c.synced = true;
+        if (c.fault == trace::sync_error) return trace::fail();
+    }
+    return status;
+}
+extern "C" cudaError_t cudaFree(void *p) {
+    static auto release = reinterpret_cast<decltype(&cudaFree)>(dlsym(RTLD_NEXT, "cudaFree"));
+    auto status = release(p);
+    auto &c = trace::counts;
+    if (p && status == cudaSuccess) {
+        c.released = c.synced;
+        if (c.fault == trace::free_error || (c.fault == 6 && c.panels >= 3)) return trace::fail();
+    }
+    return status;
+}
 extern "C" cudaError_t cudaMemcpy(void *to, const void *from, size_t bytes, cudaMemcpyKind kind) {
     static auto copy = reinterpret_cast<decltype(&cudaMemcpy)>(dlsym(RTLD_NEXT, "cudaMemcpy"));
     auto &c = trace::counts;

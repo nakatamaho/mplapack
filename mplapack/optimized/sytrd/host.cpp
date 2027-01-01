@@ -16,6 +16,7 @@
 #include <xmmintrin.h>
 #endif
 #include "dispatch.h"
+#include "../../../mpblas/optimized/mpfr/cuda/org_bounds.h"
 #ifdef MPLAPACK_BUILD_WITH_MPFR
 #include "../../../mpblas/optimized/mpfr/cuda/sytrd_transport.h"
 __attribute__((visibility("hidden"))) bool bdsqr_plan(INTEGER);
@@ -118,19 +119,53 @@ using Clock = std::chrono::steady_clock;
 double elapsed(Clock::time_point start) {
     return std::chrono::duration<double>(Clock::now()-start).count();
 }
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+#include "../../../mpblas/optimized/mpfr/cuda/panel_overlap.h"
+#endif
 template<class V> struct panel {
     TRD_NS::device<std::is_same_v<V,COMPLEX>> *gpu;
     V *matrix;
     INTEGER ld, remaining;
     bool upper;
     double calls=0;
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+    PanelOverlap<V> overlap{};
+    INTEGER initial = remaining;
+    void short_mv(const char *op, INTEGER m, INTEGER n, V alpha, V *a, INTEGER lda,
+                  V *x, INTEGER ix, V beta, V *y, INTEGER iy) {
+        overlap.short_mv({op,m,n,alpha,a,lda,x,ix,beta,y,iy}, [this](V *dst) {
+            auto start = Clock::now();
+            TRD_NS::finish(gpu,remaining,dst);
+            TRD_EVENT(multiply);
+            calls += elapsed(start);
+        });
+    }
+#pragma push_macro("Rgemv")
+#pragma push_macro("Cgemv")
+#undef Rgemv
+#undef Cgemv
+#define Rgemv short_mv
+#define Cgemv short_mv
+#endif
     void exchange(const char *u, INTEGER m, V alpha, V *a, INTEGER lda, V *v,
                INTEGER inc, V beta, V *w, INTEGER out_inc) {
         auto start=Clock::now();
         if (m!=--remaining || !Mlsame(u,upper?"U":"L") || lda!=ld ||
             a!=matrix+(upper?0:(ld-m)*(ld+1)) || inc!=1 || out_inc!=1 || alpha!=V(1) || beta!=V(0))
             throw "unexpected LATRD call";
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+        TRD_NS::submit(gpu,m,v);
+        // Upper LATRD skips the four GEMVs on the first column.
+        if (overlap.enabled && !(upper && m == initial-1)) {
+            overlap.begin(v,w);
+            TRD_EVENT(pending);
+            calls += elapsed(start);
+            return;
+        }
+        TRD_NS::finish(gpu,m,w);
+#else
         TRD_NS::multiply(gpu,m,v,w);
+#endif
         TRD_EVENT(multiply);
         calls+=elapsed(start);
     }
@@ -140,6 +175,10 @@ template<class V> struct panel {
 #include "../../reference/Clatrd.cpp"
 #undef Chemv
 #undef Rsymv
+#ifdef MPLAPACK_BUILD_WITH_MPFR
+#pragma pop_macro("Cgemv")
+#pragma pop_macro("Rgemv")
+#endif
 };
 
 bool one(const char *key, bool fallback=false) {
@@ -204,7 +243,7 @@ template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *
         return false;
     };
     constexpr INTEGER b=32;
-    if (sizeof(long)<8 || sizeof(size_t)<8 || n<=b || n>32768 || lda<n || lda>PTRDIFF_MAX/INTEGER(sizeof(V))/n || !supported(n))
+    if (sizeof(long)<8 || sizeof(size_t)<8 || n<=b || n>32768 || lda<n || !mpfr_org::span(n,n,lda,sizeof(V)) || !supported(n))
         return decline("policy");
     mplapack_eigen_cuda::Attempt attempt;
     try {
@@ -267,6 +306,8 @@ template<class V> bool resident(bool upper, INTEGER n, V *a, INTEGER lda, REAL *
         if (info) return decline("tail");
         if (!finite_array(A) || !finite_array(D) || !finite_array(E) || !finite_array(T)) return decline("arithmetic");
 #ifdef MPLAPACK_BUILD_WITH_MPFR
+        TRD_NS::check(gpu->cleanup());
+        gpu.reset();
         // Swap owning scalars only after all fallible work has completed.
         auto commit=[](auto &x,auto &y) {
             if constexpr (std::is_same_v<decltype(x),REAL&>) mpfr_swap(x.get_mpfr_t(),y.get_mpfr_t());
