@@ -9,6 +9,10 @@
 #include "reduction_trace.h"
 
 static int completed, declined;
+static std::vector<int> verifies_at_panel;
+extern "C" void mplapack_mpfr_org_panel_trace() {
+    verifies_at_panel.push_back(trace::counts.verifies);
+}
 static std::function<void()> check_original;
 extern "C" void mplapack_mpfr_org_trace(bool done) {
     if (done) ++completed;
@@ -29,11 +33,14 @@ bool same(const COMPLEX &a, const COMPLEX &b) {
     return same(mpc_realref(a.mpc_data()),mpc_realref(b.mpc_data())) &&
            same(mpc_imagref(a.mpc_data()),mpc_imagref(b.mpc_data()));
 }
-template<class V, class Fn> void exercise(Fn fn, bool row, int pass) {
+template<class V, class Fn> void exercise(Fn fn, bool row, int pass, bool overlap) {
     const bool zeros = pass==1 || pass==3;
-    constexpr int faults[] = {0,0,4,0,1,5,6}; // download, upload, last verify, release
+    constexpr int faults[] = {0,0,4,0,1,5,6,0,0,0}; // download, upload, last verify, release
     const int fault = faults[pass];
-    INTEGER m = row ? 173 : 185, n = row ? 185 : 173, k = 161, ld = m+7, lw = 32*173;
+    INTEGER k = pass==7 ? 17 : pass==8 ? 129 : 161;
+    INTEGER m=k+24, n=k+12;
+    if (row) std::swap(m,n);
+    INTEGER ld=m+7, lw=32*(k+12);
     std::vector<V> a(ld*n,V(-5.)), tau(k), w(lw,V(7.));
     std::mt19937_64 rng(12);
     auto fill = [&](mpfr_ptr x) {
@@ -61,6 +68,7 @@ template<class V, class Fn> void exercise(Fn fn, bool row, int pass) {
     CHECK(info==0);
     setenv(key,"1",1);
     trace::counts={};
+    verifies_at_panel.clear();
     trace::counts.fault=fault;
     completed=declined=0;
     info=-1;
@@ -72,10 +80,17 @@ template<class V, class Fn> void exercise(Fn fn, bool row, int pass) {
     };
     fn(m,n,k,a.data(),ld,tau.data(),w.data(),lw,info);
     check_original={};
-    CHECK(completed==!fault && declined==bool(fault));
+    bool fallback = fault || k<=128;
+    CHECK(completed==!fallback && declined==fallback);
+    CHECK(fault!=5 || (trace::counts.drained && !trace::counts.drain_failed && !trace::counts.freed_undrained));
     CHECK(info==0 && same(w[0],work[0]));
-    CHECK(trace::counts.verifies==(fault==1 ? 0 : 2));
-    if (fault==1 || fault==5) CHECK(!trace::counts.panels);
+    int blocks = k<=128 ? 0 : (k-128+31)/32;
+    CHECK(trace::counts.verifies==(fault==1 ? 0 : blocks));
+    // A failed final verify prevents the last panel only in sequential mode.
+    int panels = fault==1 ? 0 : blocks - (fault==5 && !overlap);
+    CHECK(int(verifies_at_panel.size())==panels);
+    for (int i=0;i<panels;++i) CHECK(verifies_at_panel[i]==i+!overlap);
+    if (fault==1 || fault==5 || k<=128) CHECK(!trace::counts.panels);
     else CHECK(trace::counts.panels>=3);
     CHECK(trace::counts.injected==bool(fault) && cudaPeekAtLastError()==cudaSuccess);
     for (size_t i=0;i<a.size();++i) {
@@ -128,20 +143,26 @@ int main() {
     setenv("MPLAPACK_MPFR_CUDA_L12","0",1);
     setenv("MPLAPACK_MPFR_CUDA_MIN_MNK","999999999",1);
     setenv("MPLAPACK_MPFR_QR_CUDA_MIN","129",1);
-    for (int pass=0;pass<7;++pass) {
-        auto lo=mpfr_get_emin(), hi=mpfr_get_emax();
-        if (pass==0) { mpfr_set_emin(-4096); mpfr_set_emax(4096); }
-#define RUN(F,V,L) exercise<V>(F,L,pass)
-        RUN(Cungqr,COMPLEX,false);
-        RUN(Cunglq,COMPLEX,true);
-        RUN(Cungql,COMPLEX,false);
-        RUN(Rorgqr,REAL,false);
-        RUN(Rorglq,REAL,true);
-        RUN(Rorgql,REAL,false);
+    constexpr auto pipeline = "MPLAPACK_MPFR_QR_CUDA_PIPELINE";
+    const char *modes[] = {"0", "1", nullptr};
+    for (const char *mode : modes) {
+        CHECK((mode ? setenv(pipeline,mode,1) : unsetenv(pipeline))==0);
+        const bool overlap = !mode || *mode=='1';
+        for (int pass=0;pass<10;++pass) {
+            auto lo=mpfr_get_emin(), hi=mpfr_get_emax();
+            if (pass==0) { mpfr_set_emin(-4096); mpfr_set_emax(4096); }
+#define RUN(F,V,L) exercise<V>(F,L,pass,overlap)
+            RUN(Cungqr,COMPLEX,false);
+            RUN(Cunglq,COMPLEX,true);
+            RUN(Cungql,COMPLEX,false);
+            RUN(Rorgqr,REAL,false);
+            RUN(Rorglq,REAL,true);
+            RUN(Rorgql,REAL,false);
 #undef RUN
-        mpfr_set_emin(lo); mpfr_set_emax(hi);
+            mpfr_set_emin(lo); mpfr_set_emax(hi);
+        }
+        decline(true);
+        decline(false);
     }
-    decline(true);
-    decline(false);
     std::puts("MPFR ORG passed");
 }

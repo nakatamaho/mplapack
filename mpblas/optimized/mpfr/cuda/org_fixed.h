@@ -1,6 +1,7 @@
 // Included in frb512. Reuse GEBRD's checked transport and CPU panel
 // bindings. Only LARFB crosses to the device; leave the blocked schedules
 // (including the crossover, zero fills and WORK(1)) to LAPACK.
+extern "C" void mplapack_mpfr_org_panel_trace() __attribute__((weak, visibility("default")));
 namespace gebrd_ns {
 namespace {
 #include "../../../../mplapack/reference/Rlacpy.cpp"
@@ -25,6 +26,23 @@ template<class V> struct Formation : Reduction<V> {
     using D::base;
     using D::matrix;
     using D::buf;
+    static bool pipeline_enabled() {
+        const char *p = std::getenv("MPLAPACK_MPFR_QR_CUDA_PIPELINE");
+        return !(p && p[0] == '0' && !p[1]);
+    }
+    const bool pipeline = pipeline_enabled();
+    bool pending = false;
+
+    // The generated panel or next LARFT can throw. Drain the launch
+    // stream before Reduction frees the arena, even on launch errors.
+    ~Formation() {
+        if (pending) cudaStreamSynchronize(nullptr);
+    }
+    void finish() {
+        if (!pending) return;
+        this->verify(); // blocking D2H of sticky status in the launch stream
+        pending = false;
+    }
     int previous = -1;
     V *last = nullptr;
     int height, width;
@@ -53,6 +71,7 @@ template<class V> struct Formation : Reduction<V> {
         bool row = *store == 'R', back = *direct == 'B';
         int length = row ? n : m, count = row ? m : n;
         if (k != 32 || lv != rows || ld != rows || length <= k || !count) throw "ORG shape";
+        finish(); // before extending C or recycling V, T and both W buffers
         if (previous < 0) {
             check(cudaMemset(this->bad, 0, sizeof(int)));
             upload(row, row ? (c-base)%rows : (c-base)/rows*rows, count);
@@ -70,10 +89,25 @@ template<class V> struct Formation : Reduction<V> {
         this->send(tri, t, k, k, lt);
         encode(one, V(1.));
         encode(minus, -V(1.));
+        // V and T are now private device snapshots. The generated
+        // unblocked panel and next LARFT touch no columns (LQ: rows)
+        // of C. Keep those CPU calls on the original OpenMP caller.
+        pending = true;
         mpfr_trd::reflect(row, back, length, count, k, u, tri, matrix + (c-base), rows, w, w + k*count,
                           one, minus, {this->bad, this->range});
-        this->verify();
+        if (!pipeline) finish();
     }
+    // Let device tests sample the verification count at each panel call,
+    // excluding the initial unblocked tail (before the first apply).
+    void trace_panel() const {
+        if (previous >= 0 && mplapack_mpfr_org_panel_trace) mplapack_mpfr_org_panel_trace();
+    }
+#define Rorg2r(...) (trace_panel(), Rorg2r(__VA_ARGS__))
+#define Rorg2l(...) (trace_panel(), Rorg2l(__VA_ARGS__))
+#define Rorgl2(...) (trace_panel(), Rorgl2(__VA_ARGS__))
+#define Cung2r(...) (trace_panel(), Cung2r(__VA_ARGS__))
+#define Cung2l(...) (trace_panel(), Cung2l(__VA_ARGS__))
+#define Cungl2(...) (trace_panel(), Cungl2(__VA_ARGS__))
 #define Rlarfb apply
 #define Clarfb apply
 #include "../../../../mplapack/reference/Rorgqr.cpp"
@@ -84,6 +118,12 @@ template<class V> struct Formation : Reduction<V> {
 #include "../../../../mplapack/reference/Cunglq.cpp"
 #undef Rlarfb
 #undef Clarfb
+#undef Rorg2r
+#undef Rorg2l
+#undef Rorgl2
+#undef Cung2r
+#undef Cung2l
+#undef Cungl2
 };
 } // namespace
 } // namespace gebrd_ns
@@ -110,6 +150,7 @@ template<class Host> __attribute__((visibility("hidden"))) bool form(char op, IN
             (d.*fn)(m,n,k,A.p,A.ld,P.p,scratch.data(),lw,info);
         }
         if (info || !d.last) throw "ORG schedule";
+        d.finish();
         d.fetch(d.last,d.height,d.width);
         d.release();
         W.p[0] = scratch[0];

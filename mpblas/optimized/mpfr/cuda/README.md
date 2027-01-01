@@ -78,6 +78,12 @@ wave; skipped identities and the per-operation exponent checks are unchanged.
 sets the minimum reflector count; `MPLAPACK_MPFR_QR_CUDA_VERBOSE=1` logs
 completed calls. These switches do not enable QR factorization.
 
+By default (or with `MPLAPACK_MPFR_QR_CUDA_PIPELINE=1`), the unblocked CPU
+panel and next triangular factor overlap the GPU block update. Set `0` to
+restore sequential order, waiting immediately after each update.
+Both orders use the same OpenMP settings, device
+snapshots of V and T, and one outstanding update at most.
+
 One GPU, the 512-bit CPU FREAL plan, emin ≤ −512, emax ≥ 54, block size 32,
 crossover 128 and optimal workspace are required. The CPU generates each
 panel and triangular factor in private fixed arithmetic. Only the tail and

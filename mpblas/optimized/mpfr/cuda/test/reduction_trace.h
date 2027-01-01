@@ -5,6 +5,8 @@ namespace trace {
 struct Transfers {
     int sends = 0, verifies = 0, vectors = 0, panels = 0, fault = 0;
     bool injected = false, synced = false, released = false;
+    // After an injected failure: synchronized, failed to, freed without.
+    bool drained = false, drain_failed = false, freed_undrained = false;
 };
 static thread_local Transfers counts;
 static cudaError_t fail() {
@@ -17,6 +19,8 @@ extern "C" cudaError_t cudaStreamSynchronize(cudaStream_t stream) {
     static auto sync = reinterpret_cast<decltype(&cudaStreamSynchronize)>(dlsym(RTLD_NEXT, "cudaStreamSynchronize"));
     auto status = sync(stream);
     auto &c = trace::counts;
+    if (!stream && c.injected)
+        (status == cudaSuccess ? c.drained : c.drain_failed) = true;
     if (!stream && status == cudaSuccess) {
         c.synced = true;
         if (c.fault == trace::sync_error) return trace::fail();
@@ -25,8 +29,9 @@ extern "C" cudaError_t cudaStreamSynchronize(cudaStream_t stream) {
 }
 extern "C" cudaError_t cudaFree(void *p) {
     static auto release = reinterpret_cast<decltype(&cudaFree)>(dlsym(RTLD_NEXT, "cudaFree"));
-    auto status = release(p);
     auto &c = trace::counts;
+    if (p && c.injected && !c.drained) c.freed_undrained = true;
+    auto status = release(p);
     if (p && status == cudaSuccess) {
         c.released = c.synced;
         if (c.fault == trace::free_error || (c.fault == 6 && c.panels >= 3)) return trace::fail();

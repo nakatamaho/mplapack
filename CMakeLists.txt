@@ -1137,6 +1137,9 @@ if(MPLAPACK_BUILD_TESTS)
     add_test(NAME mpfr_cuda_org_bounds COMMAND mpfr_cuda_org_bounds_test)
     add_executable(mpfr_cuda_org_device_test "${_mplapack_mpfr_cuda_dir}/test/org_device_test.cpp")
     target_link_libraries(mpfr_cuda_org_device_test PRIVATE mplapack_mpfr_opt_cuda CUDA::cudart ${CMAKE_DL_LIBS})
+    target_link_options(mpfr_cuda_org_device_test PRIVATE "-Wl,--export-dynamic-symbol=cudaStreamSynchronize"
+      "-Wl,--export-dynamic-symbol=cudaFree" "-Wl,--export-dynamic-symbol=mplapack_mpfr_org_trace"
+      "-Wl,--export-dynamic-symbol=mplapack_mpfr_org_panel_trace")
     add_test(NAME mpfr_cuda_org_device COMMAND mpfr_cuda_org_device_test)
     set_tests_properties(mpfr_cuda_org_device PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300
       ENVIRONMENT "OMP_NUM_THREADS=1;MPFRXX_DEFAULT_PRECISION_BITS=512")

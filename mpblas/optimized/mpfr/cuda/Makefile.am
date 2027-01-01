@@ -260,7 +260,8 @@ org_device_test_mpfr_SOURCES = test/org_device_test.cpp test/reduction_trace.h
 org_device_test_mpfr_CXXFLAGS = $(AM_CXXFLAGS) -std=c++17
 org_device_test_mpfr_LDADD = $(stack_device_ldadd) -ldl
 org_device_test_mpfr_LDFLAGS = $(stack_device_ldflags) -Wl,--export-dynamic-symbol=cudaMemcpy -Wl,--export-dynamic-symbol=cudaMemcpy2D \
-    -Wl,--export-dynamic-symbol=cudaFree -Wl,--export-dynamic-symbol=mplapack_mpfr_org_trace
+    -Wl,--export-dynamic-symbol=cudaStreamSynchronize -Wl,--export-dynamic-symbol=cudaFree -Wl,--export-dynamic-symbol=mplapack_mpfr_org_trace \
+    -Wl,--export-dynamic-symbol=mplapack_mpfr_org_panel_trace
 TESTS += org_bounds_test_mpfr org_device_test_mpfr
 check_PROGRAMS += sytrd_device_test_mpfr
 sytrd_device_test_mpfr_SOURCES = test/sytrd_device_test.cpp test/sytrd_proxy.cpp test/sytrd_proxy.h
