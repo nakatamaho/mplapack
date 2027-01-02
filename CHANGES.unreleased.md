@@ -17,6 +17,7 @@
 - Add a fixed 512-bit host QR iteration for MPFR CUDA `Rbdsqr` and `Cbdsqr` with vectors. `MPLAPACK_MPFR_BDSQR_CUDA_FIXED=1` is the default; `0` restores the general MPFR iteration. Scalar range failures discard private results and retry on CPU. The GPU path is now the default from n = 64 instead of 512 with up to 8 CPU threads.
 
 - Add streaming rotation waves for MPFR-512 CUDA `Rsteqr` and `Csteqr` (`COMPZ=V`) and `Rbdsqr` and `Cbdsqr` (VT, U and C). `MPLAPACK_MPFR_STEQR_CUDA_WAVE` and `MPLAPACK_MPFR_BDSQR_CUDA_WAVE` default to `1` for real and complex; `0` restores single sweeps. Report packet waits separately.
+- Use shared-memory windows for eligible MPFR CUDA rotation waves on sm_70. `MPLAPACK_MPFR_CUDA_ROTATION_WINDOW=1` requests windows for eligible waves; `0` keeps all waves global. Spans too long for signed ticks stay global.
 
 - Allow narrower MPFR exponent ranges for fixed-precision CUDA `Rgetrf`, `Rpotrf`, `Rgetrs`, `Rpotrs`, `Rgesv` and `Rposv`, and for 512-bit `Rsteqr`, `Csteqr`, `Rbdsqr`, `Cbdsqr`, `Rsytrd`, `Chetrd`, `Rgebrd` and `Cgebrd`. Retry on CPU if any rounded intermediate leaves the host range.
 

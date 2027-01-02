@@ -68,8 +68,17 @@ of both components before updating either plane.
 Set `0` for one launch per sweep. Direction changes, large span changes and
 the final drain flush pending packets. Groups below three sweeps or 16 edges
 use the original kernel. Two pinned slots feed one stream-ordered device
-batch. Independent rows stay in one block throughout each global-memory
-wave; skipped identities and the per-operation exponent checks are unchanged.
+batch. Independent rows stay in one block throughout each wave; skipped
+identities and per-operation exponent checks are unchanged.
+
+`MPLAPACK_MPFR_CUDA_ROTATION_WINDOW=1` requests a rolling shared-memory
+window for eligible STEQR and BDSQR waves; `0` selects the original
+global-memory wave. A span too long for the signed tick counter keeps the
+global-memory wave. By default the window is used for eligible real and
+complex waves on sm_70 (measured on V100); other architectures retain the
+original wave. The selector has no effect on single sweeps.
+The window uses at most 43,520 bytes of dynamic shared memory per CTA and
+leaves matrix and packet allocations, arithmetic, and fallback unchanged.
 
 ## Forming orthogonal and unitary matrices
 
@@ -212,7 +221,8 @@ STEQR wave schedule, choosing the batch limit independently by NCVT, NRU
 or NCC. Each target reserves two pinned batches and one device batch. ROT
 flushes that target first and always executes separately, even for identity.
 Set `0` for the original one-launch-per-sweep path, independently of the
-host iteration switch.
+host iteration switch. `MPLAPACK_MPFR_CUDA_ROTATION_WINDOW` separately
+selects shared staging vs. global memory when waves are enabled, as for STEQR.
 The direct device test checks the bool result
 also in quiet mode.
 

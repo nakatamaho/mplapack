@@ -11,7 +11,9 @@
 
 #ifdef STEQR_TEST_INTERNAL_TRANSPORT
 #include "../steqr_transport.h"
+#include "../mpfr_pack_cuda.h"
 #include <cstring>
+#include <stdexcept>
 #endif
 
 namespace {
@@ -134,6 +136,13 @@ template<class T> struct Case {
     }
 };
 #ifdef STEQR_TEST_INTERNAL_TRANSPORT
+void check_waves(const mplapack_mpfr_cuda::SteqrStats &stats,size_t expected,size_t n) {
+    if (stats.waves!=expected) fail("wave count",n);
+    if (const char *mode=std::getenv("MPLAPACK_MPFR_CUDA_ROTATION_WINDOW")) {
+        if (!std::strcmp(mode,"1") && stats.window_waves!=stats.waves) fail("forced window dispatch",n);
+        if (!std::strcmp(mode,"0") && stats.window_waves!=0) fail("forced global dispatch",n);
+    }
+}
 // Link the device object directly for this test: the factory is hidden
 // in shared builds. Exact identities need not occur in a QR trace.
 void identities() {
@@ -153,38 +162,89 @@ void identities() {
             rows->apply(0,n-1,forward);
         }
         rows->download(z.data()); // also flushes the partial backward batch
-        if (rows->stats.waves!=(k==1 ? 0u : 2u)) fail("identity waves",n);
+        check_waves(rows->stats,k==1 ? 0u : 2u,n);
         for (size_t i=0;i<z.size();++i)
             if (!z[i].is_zero() || z[i].sign!=(i%2 ? 1 : -1)) fail("identity wire",n);
     }
     // Move the holes between overlapping sweeps so the next sweep must
     // consume results from both sides of an inactive edge.
-    for (bool forward:{true,false}) {
+    // Alternating disjoint intervals with a small gap stay in one batch.
+    // The intervening columns must pass through without arithmetic.
+    // A full batch over 2*W+3 columns forces circular slot reuse.
+    for (unsigned full:{16,32}) for (bool disjoint:{false,true}) for (bool both:{false,true}) for (bool forward:{true,false}) {
+        const size_t cols=2*(2*full+2)+3, plane=n*cols;
         std::vector<Limb512> serial;
-        for (unsigned k:{1,16,32}) {
-            std::vector<Limb512> z(2*n*n,one);
+        for (unsigned k:{1u,full}) {
+            std::vector<Limb512> z((1+both)*plane,one);
             for (size_t i=0;i<z.size();++i) {
                 z[i].m[7] |= (i+1)<<48;
                 z[i].sign = i%3 ? 1 : -1;
             }
-            auto rows=steqr_transport(n,true,{-4096,3072},k);
+            auto unpack=[](const Limb512 &f,mpfr_ptr out) {
+                if (f.is_zero()) mpfr_set_zero(out,f.sign);
+                else mplapack_mpfr_cuda_host::unpack<512>(f,out);
+            };
+            std::vector<REAL> real(both ? 0 : plane), c(cols), sine(cols);
+            std::vector<COMPLEX> complex(both ? plane : 0);
+            auto host_part=[&](size_t i) {
+                if (!both) return part(real[i]);
+                return i<plane ? part(complex[i]) : mpc_imagref(complex[i-plane].mpc_data());
+            };
+            for (size_t i=0;i<z.size();++i) {
+                if (i%5==0) { z[i].set_zero(); z[i].sign=i%2 ? -1 : 1; }
+                unpack(z[i],host_part(i));
+            }
+            auto rows=bdsqr_transport(n,cols,both,{-4096,3072},k);
             rows->upload(z.data());
-            for (size_t s=0;s<7;++s) {
-                const size_t first=s/2, count=n-1-s;
+            for (size_t s=0;s<full;++s) {
+                const size_t half=(cols-1)/2;
+                const size_t first=disjoint ? (s%2)*(half+2) : s/2;
+                const size_t count=disjoint ? half-2 : cols-1-s;
                 auto p=rows->acquire(first,count,forward);
-                for (size_t j=0;j<count;++j)
-                    p[j] = (first+j+s)%4 == 2 ? Rotation512{one,zero,0} : Rotation512{zero,one,1};
+                for (size_t j=0;j<count;++j) {
+                    const bool active=(first+j+s)%4 != 2;
+                    p[j] = active ? Rotation512{zero,one,1} : Rotation512{one,zero,0};
+                    c[j]=active ? 0 : 1;
+                    sine[j]=active ? 1 : 0;
+                }
                 rows->apply(first,count,forward);
+                const char *dir=forward ? "F" : "B";
+                if (both) Clasr("R","V",dir,n,count+1,c.data(),sine.data(),complex.data()+first*n,n);
+                else Rlasr("R","V",dir,n,count+1,c.data(),sine.data(),real.data()+first*n,n);
             }
             rows->download(z.data());
+            REAL got;
+            for (size_t i=0;i<z.size();++i) {
+                unpack(z[i],part(got));
+                if (!equal_part(part(got),host_part(i))) fail("mixed CPU LASR",cols);
+            }
+            check_waves(rows->stats,k==1 ? 0u : 1u,cols);
             if (k==1) serial=z;
             else {
-                if (rows->stats.waves!=1) fail("mixed waves",n);
                 for (size_t i=0;i<z.size();++i)
                     if (z[i].sign!=serial[i].sign || z[i].exp!=serial[i].exp ||
-                        std::memcmp(z[i].m,serial[i].m,sizeof(z[i].m))) fail("mixed wire",n);
+                        std::memcmp(z[i].m,serial[i].m,sizeof(z[i].m))) fail("mixed wire",cols);
             }
         }
+    }
+    // Make the checked product fail inside a wave, not the small-batch
+    // path: exp=3 times 1 lies above the artificial upper limit of 2.
+    for (bool both:{false,true}) for (unsigned k:{16,32}) {
+        std::vector<Limb512> z((1+both)*n*n,one);
+        auto rows=steqr_transport(n,both,{-2,2},k);
+        rows->upload(z.data());
+        Limb512 large=one;
+        large.exp=3;
+        for (int i=0;i<3;++i) {
+            auto p=rows->acquire(0,n-1,true);
+            for (size_t j=0;j<n-1;++j) p[j]={large,zero,1};
+            rows->apply(0,n-1,true);
+        }
+        bool refused=false;
+        try { rows->download(z.data()); }
+        catch (const std::range_error &) { refused=true; }
+        if (!refused) fail("wave range status",n);
+        check_waves(rows->stats,1,n);
     }
 }
 #endif

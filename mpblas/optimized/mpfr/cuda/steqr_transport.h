@@ -7,7 +7,7 @@ namespace mplapack_mpfr_cuda {
 using Limb512 = real_t<512>;
 struct Rotation512 { Limb512 c, s; int active; };
 struct SteqrStats {
-    size_t batches = 0, waves = 0, waits = 0;
+    size_t batches = 0, waves = 0, window_waves = 0, waits = 0;
     double wait = 0, drain = 0;
 };
 struct SteqrTransport {

@@ -14,6 +14,9 @@
 #ifdef BDSQR_INSTRUMENTED
 #include "bdsqr_proxy.h"
 #endif
+#ifdef BDSQR_TEST_INTERNAL_TRANSPORT
+#include "../steqr_transport.h"
+#endif
 
 namespace {
 constexpr auto gate = "MPLAPACK_MPFR_BDSQR_CUDA";
@@ -23,6 +26,33 @@ bool expect_fixed() {
     return !setting || std::string(setting)=="1";
 }
 int errors;
+#ifdef BDSQR_TEST_INTERNAL_TRANSPORT
+void check_window_dispatch() {
+    using namespace mplapack_mpfr_cuda;
+    const char *setting=std::getenv("MPLAPACK_MPFR_CUDA_ROTATION_WINDOW");
+    const std::string mode=setting ? setting : "";
+    if (mode!="0" && mode!="1") return;
+    constexpr size_t rows=7, cols=9;
+    Limb512 one{}, zero{};
+    one.sign=1; one.exp=1; one.m[7]=1ULL<<63;
+    zero.set_zero(); zero.sign=1;
+    for (bool both:{false,true}) {
+        std::vector<Limb512> z(rows*cols*(1+both),zero);
+        auto device=bdsqr_transport(rows,cols,both,{-4096,3072},16);
+        device->upload(z.data());
+        for (int s=0;s<3;++s) {
+            auto p=device->acquire(0,cols-1,true);
+            for (size_t j=0;j<cols-1;++j) p[j]={one,zero,0};
+            device->apply(0,cols-1,true);
+        }
+        device->drain();
+        if (device->stats.waves!=1 || device->stats.window_waves!=(mode=="1" ? 1u : 0u)) {
+            std::fprintf(stderr,"FAIL BDSQR window dispatch (mode %s, complex=%d)\n",mode.c_str(),both);
+            ++errors;
+        }
+    }
+}
+#endif
 bool same(mpfr_srcptr a, mpfr_srcptr b) {
     return mpfr_get_prec(a)==mpfr_get_prec(b) && mpfr_signbit(a)==mpfr_signbit(b) &&
            (mpfr_equal_p(a,b) || (mpfr_nan_p(a) && mpfr_nan_p(b)));
@@ -296,6 +326,9 @@ int main(int argc,char **argv) {
     if (gmpfrxx_mkII::detail::build_options::enable_fma) return 77;
     int count=0;
     if (cudaGetDeviceCount(&count)!=cudaSuccess || !count) return 77;
+#ifdef BDSQR_TEST_INTERNAL_TRANSPORT
+    check_window_dispatch();
+#endif
     mpfrxx::set_default_precision_bits(512);
     setenv("MPLAPACK_MPFR_CUDA_L12","0",1); // keep the oracle on CPU
     setenv("MPLAPACK_MPFR_CPU_FREAL",mode=="disabled"?"0":"1",1);

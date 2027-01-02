@@ -1121,8 +1121,12 @@ if(MPLAPACK_BUILD_TESTS)
     target_include_directories(mpfr_cuda_bdsqr_device_test PRIVATE "${MPLAPACK_MPC_CUDA_INCLUDE_DIR}")
     target_compile_definitions(mpfr_cuda_bdsqr_device_test PRIVATE BDSQR_INSTRUMENTED)
     target_link_libraries(mpfr_cuda_bdsqr_device_test PRIVATE mplapack_mpfr_opt_cuda CUDA::cudart)
+    target_compile_definitions(mpfr_cuda_bdsqr_device_test PRIVATE BDSQR_TEST_INTERNAL_TRANSPORT)
     add_test(NAME mpfr_cuda_bdsqr_device COMMAND mpfr_cuda_bdsqr_device_test)
     add_test(NAME mpfr_cuda_bdsqr_default COMMAND mpfr_cuda_bdsqr_device_test default)
+    add_test(NAME mpfr_cuda_bdsqr_device_window COMMAND mpfr_cuda_bdsqr_device_test)
+    set_tests_properties(mpfr_cuda_bdsqr_device_window PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300
+      ENVIRONMENT "OMP_NUM_THREADS=1;MPFRXX_DEFAULT_PRECISION_BITS=512;MPLAPACK_MPFR_CUDA_ROTATION_WINDOW=1")
     set_tests_properties(mpfr_cuda_bdsqr_device mpfr_cuda_bdsqr_default PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300
       ENVIRONMENT "OMP_NUM_THREADS=1;MPFRXX_DEFAULT_PRECISION_BITS=512")
     add_executable(mpfr_cuda_sytrd_device_test "${_mplapack_mpfr_cuda_dir}/test/sytrd_device_test.cpp"
@@ -1162,7 +1166,25 @@ if(MPLAPACK_BUILD_TESTS)
     endforeach()
     add_executable(mpfr_cuda_steqr_device_test "${_mplapack_mpfr_cuda_dir}/test/steqr_device_test.cpp")
     target_link_libraries(mpfr_cuda_steqr_device_test PRIVATE mplapack_mpfr_opt_cuda CUDA::cudart)
+    target_compile_definitions(mpfr_cuda_steqr_device_test PRIVATE STEQR_TEST_INTERNAL_TRANSPORT)
+    target_include_directories(mpfr_cuda_steqr_device_test PRIVATE "${MPLAPACK_MPC_CUDA_INCLUDE_DIR}")
+    get_target_property(_mpfr_cuda_type mplapack_mpfr_opt_cuda TYPE)
+    if(_mpfr_cuda_type STREQUAL "SHARED_LIBRARY")
+      # The transport factories are hidden in the shared library.
+      foreach(_test mpfr_cuda_steqr_device_test mpfr_cuda_bdsqr_device_test)
+        target_sources(${_test} PRIVATE "${_mplapack_mpfr_cuda_dir}/steqr_device_cuda.cu")
+        target_compile_options(${_test} PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:-fmad=false>")
+        set_target_properties(${_test} PROPERTIES CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON
+          CUDA_ARCHITECTURES "${MPLAPACK_CUDA_ARCHITECTURES}" CUDA_SEPARABLE_COMPILATION ON)
+      endforeach()
+    endif()
     add_test(NAME mpfr_cuda_steqr_device COMMAND mpfr_cuda_steqr_device_test)
+    add_test(NAME mpfr_cuda_steqr_device_window COMMAND mpfr_cuda_steqr_device_test)
+    set_tests_properties(mpfr_cuda_steqr_device_window PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800
+      ENVIRONMENT "OMP_NUM_THREADS=1;MPFRXX_DEFAULT_PRECISION_BITS=512;MPLAPACK_MPFR_CUDA_ROTATION_WINDOW=1")
+    add_test(NAME mpfr_cuda_steqr_device_global COMMAND mpfr_cuda_steqr_device_test)
+    set_tests_properties(mpfr_cuda_steqr_device_global PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800
+      ENVIRONMENT "OMP_NUM_THREADS=1;MPFRXX_DEFAULT_PRECISION_BITS=512;MPLAPACK_MPFR_CUDA_ROTATION_WINDOW=0")
     add_test(NAME mpfr_cuda_steqr_device_disabled COMMAND mpfr_cuda_steqr_device_test disabled)
     add_test(NAME mpfr_cuda_steqr_device_minimum COMMAND mpfr_cuda_steqr_device_test minimum)
     set_tests_properties(mpfr_cuda_steqr_device mpfr_cuda_steqr_device_disabled mpfr_cuda_steqr_device_minimum

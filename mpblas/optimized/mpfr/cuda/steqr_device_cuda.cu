@@ -1,5 +1,8 @@
 #include "steqr_transport.h"
 #include <chrono>
+#include <climits>
+#include <cstdlib>
+#include <cstring>
 #include <stdexcept>
 #include "blas3_kernel_cuda.h"
 #include "mpfr_cuda_stack.h"
@@ -97,6 +100,79 @@ __global__ void wave(F *z, size_t n, const Rotation512 *pairs, int *bad, eigen_r
     if (!e.ok) atomicExch(bad, 1);
 }
 
+template<unsigned K, bool Complex>
+constexpr size_t window_bytes = (2*K+2)*(128/K)*(1+Complex)*sizeof(F);
+
+// Column coordinate increases in sweep order. Stage s rotates (t-2s,t-2s+1).
+// Incident edges in a later stage run at least one tick later. The active
+// slot interval [t-2(used-1)-1,t+2] includes retirement and prefetch and has
+// fewer than 2*K+2 steps between endpoints, so they cannot alias a live pair.
+template<unsigned K, bool Complex>
+__global__ void window(F *z, size_t n, const Rotation512 *pairs, int *bad, eigen_range range,
+                       size_t plane, Batch batch, unsigned used, bool forward, size_t lo, size_t hi) {
+    static_assert(alignof(F) <= 16);
+    extern __shared__ __align__(16) unsigned long long scratch[];
+    F *buf = reinterpret_cast<F *>(scratch);
+    constexpr unsigned R = 128/K, W = 2*K+2, P = R*W;
+    const unsigned s = threadIdx.x % K, r = threadIdx.x / K;
+    const size_t row = size_t(blockIdx.x)*R + r;
+    const int len = int(hi-lo);
+    auto column = [&](int a) { return forward ? lo+a : hi-a; };
+    auto slot = [&](int a) { return buf + r*W + unsigned(a)%W; };
+    auto load = [&](int a) {
+        const F *src = z + column(a)*n + row;
+        F *dst = slot(a);
+        *dst = *src;
+        if constexpr (Complex) dst[P] = src[plane];
+    };
+    if (row < n && s < 2) load(s);
+    __syncthreads();
+    const Span span = batch.spans[s];
+    Engine e{range};
+    for (int t = 0; t <= len + 2*int(used-1) + 1; ++t) {
+        if (row < n) {
+            if (s == 0 && t+2 <= len) load(t+2);
+            if (s == 1) {
+                const int a = t - 2*int(used-1) - 1;
+                if (a >= 0) {
+                    F *dst = z + column(a)*n + row;
+                    const F *src = slot(a);
+                    *dst = *src;
+                    if constexpr (Complex) dst[plane] = src[P];
+                }
+            }
+            const int a = t - 2*int(s);
+            if (s < used && a >= 0 && a < len) {
+                const size_t j = forward ? lo+a : hi-a-1;
+                const size_t index = j - span.first;
+                if (index < span.count) {
+                    const auto &p = pairs[span.offset + index];
+                    if (p.active) {
+                        F *x = slot(a), *y = slot(a+1);
+                        if (!forward) { F *v = x; x = y; y = v; }
+                        rotate_pair(e, x, y, p, Complex ? P : 0);
+                    }
+                }
+            }
+        }
+        __syncthreads(); // publishes pairs and prefetch; orders slot reuse
+    }
+    if (!e.ok) atomicExch(bad, 1);
+}
+
+// Leave unmeasured architectures on the original wave. Sample the override
+// once per transport: 1 requests the window for eligible waves only.
+bool select_window() {
+    if (const char *v = std::getenv("MPLAPACK_MPFR_CUDA_ROTATION_WINDOW")) {
+        if (!std::strcmp(v,"0")) return false;
+        if (!std::strcmp(v,"1")) return true;
+    }
+    int device, major, minor;
+    return cudaGetDevice(&device) == cudaSuccess &&
+           cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, device) == cudaSuccess && major == 7 &&
+           cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, device) == cudaSuccess && minor == 0;
+}
+
 template<bool rectangular> struct Rows final : SteqrTransport {
     size_t n, cols, bytes;
     bool complex_z;
@@ -111,7 +187,7 @@ template<bool rectangular> struct Rows final : SteqrTransport {
     Batch batch{};
     unsigned capacity, used = 0;
     size_t total = 0;
-    bool direction = false;
+    bool direction = false, use_window = false;
     long long begin = 0, end = 0;
     Rotation512 *slot = nullptr;
     Rows(size_t m, size_t k, bool c, eigen_range r, unsigned cap = 1)
@@ -126,6 +202,7 @@ template<bool rectangular> struct Rows final : SteqrTransport {
     }
     void upload(const F *a) override {
         if (stack.error) throw std::runtime_error("STEQR stack");
+        use_window = capacity > 1 && select_window();
         check(cudaStreamCreateWithFlags(&stream, cudaStreamNonBlocking));
         check(cudaMalloc(&matrix, bytes));
         check(cudaMalloc(&bad, sizeof(int)));
@@ -167,6 +244,30 @@ template<bool rectangular> struct Rows final : SteqrTransport {
         total += count;
         if (++used == capacity) flush();
     }
+    template<unsigned K>
+    void launch_wave(const Rotation512 *p) {
+        constexpr unsigned R = 128/K;
+        const size_t blocks = (n+R-1)/R;
+        const size_t plane = complex_z ? n*cols : 0;
+        if (use_window) {
+            size_t lo = batch.spans[0].first, hi = lo + batch.spans[0].count;
+            for (unsigned s = 1; s < used; ++s) {
+                const Span &a = batch.spans[s];
+                if (a.first < lo) lo = a.first;
+                if (a.first+a.count > hi) hi = a.first+a.count;
+            }
+            // Keep the global wave if the span is too long for signed ticks.
+            if (hi-lo <= INT_MAX - 2*K - 2) {
+                if (complex_z)
+                    window<K,true><<<blocks,128,window_bytes<K,true>,stream>>>(matrix,n,p,bad,range,plane,batch,used,direction,lo,hi);
+                else
+                    window<K,false><<<blocks,128,window_bytes<K,false>,stream>>>(matrix,n,p,bad,range,plane,batch,used,direction,lo,hi);
+                ++stats.window_waves;
+                return;
+            }
+        }
+        wave<K><<<blocks,128,0,stream>>>(matrix,n,p,bad,range,plane,batch,used,direction,begin,end);
+    }
     void flush() override {
         if (!used) return;
         auto *p = packets.submit(total, stream);
@@ -178,11 +279,8 @@ template<bool rectangular> struct Rows final : SteqrTransport {
             }
         } else {
             ++stats.waves;
-            const size_t plane = complex_z ? n*cols : 0;
-            if (capacity == 32)
-                wave<32><<<(n+3)/4,128,0,stream>>>(matrix,n,p,bad,range,plane,batch,used,direction,begin,end);
-            else
-                wave<16><<<(n+7)/8,128,0,stream>>>(matrix,n,p,bad,range,plane,batch,used,direction,begin,end);
+            if (capacity == 32) launch_wave<32>(p);
+            else launch_wave<16>(p);
             check(cudaGetLastError());
         }
         used = 0;
