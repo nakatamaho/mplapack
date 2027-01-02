@@ -20,6 +20,8 @@ real/complex `trtri`, `lauum`, `potri`, and `getri` entries are described in
 See [current resident LAPACK defaults and per-routine overrides](../../../../mplapack/optimized/common/CUDA_DEFAULTS.md).
 The historical factor and solve measurements below predate the 1–8 thread gates.
 
+On shared machines, use one fewer OpenMP thread than cores, or set `OMP_WAIT_POLICY=passive`. With one thread per core, waiting threads may spin and compete with other busy processes, which can slow the CPU part severalfold. On four cores, `Rsyev` with vectors at n = 256 took 0.61 s alone and 1.9–2.6 s with one other busy process. With that process running, passive waiting took 0.90 s and using three threads took 0.65 s. Passive waiting alone took 0.72 s.
+
 ## Resident eigenvectors (STEQR)
 
 `MPLAPACK_MPFR_STEQR_CUDA=1` enables `Rsteqr_mpfr_cuda` and
